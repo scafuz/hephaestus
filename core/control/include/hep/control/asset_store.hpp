@@ -29,6 +29,8 @@ struct AssetInfo {
     std::uint32_t channels = 0; // IR only
     double seconds = 0.0;       // IR only
     std::string metadataJson = "{}"; // NAM: architecture, version and known metadata fields
+    std::string category;   // a path of the library tree (asset_categories.hpp), "" = not filed
+    std::string collection; // the pack it came from, e.g. "Celestion Vox" (display only)
 };
 
 class AssetStore final : public AssetResolver {
@@ -50,8 +52,33 @@ public:
     explicit AssetStore(std::filesystem::path dir);
     AssetStore(std::filesystem::path dir, Limits limits);
 
-    // Kind from the extension (.wav → IR, .nam → NAM), then checked against the bytes.
-    ImportResult import(std::string_view fileName, std::span<const std::uint8_t> bytes);
+    // Where an imported file is filed.
+    struct Placement {
+        std::string category;
+        std::string collection;
+    };
+
+    // Kind from the extension (.wav → IR, .nam → NAM), then checked against the
+    // bytes. A file already in the store keeps its entry; a placement given now
+    // fills only what it lacks. Codes: invalid_asset, invalid_category,
+    // too_large, io_error.
+    ImportResult import(std::string_view fileName, std::span<const std::uint8_t> bytes, const Placement& placement = {});
+
+    // Rename, move to another category or collection: the file is untouched.
+    struct Update {
+        std::optional<std::string> name;
+        std::optional<std::string> category;
+        std::optional<std::string> collection;
+    };
+    struct ChangeResult {
+        bool ok = false;
+        std::string code; // not_found, invalid_category, invalid_name, io_error
+        std::string message;
+        AssetInfo info;
+    };
+    ChangeResult update(std::string_view id, const Update& update);
+    // Deletes the file and its entry. Graphs already running keep their copy.
+    ChangeResult remove(std::string_view id);
 
     std::vector<AssetInfo> list() const;
     std::optional<AssetInfo> info(std::string_view id) const;

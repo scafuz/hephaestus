@@ -271,3 +271,48 @@ TEST_F(Fixture, DeepOrHugeMessagesAreRefusedWithoutParsing) {
     const std::string big = R"({"type":"ping","pad":")" + std::string(2 << 20, 'a') + R"("})";
     EXPECT_EQ(only(handler.handle(big))["code"], "too_large");
 }
+
+TEST_F(AssetFixture, ImportFilesIntoACategoryAndListsTheTree) {
+    const auto ack = only(handler.handle(json{{"type", "asset.import"}, {"id", 1}, {"name", "cab.wav"}, {"data", irBase64()},
+                                              {"category", "cabinets/guitar/4x12"}, {"collection", "Pack"}}.dump()));
+    ASSERT_EQ(ack["type"], "ack") << ack.dump();
+    EXPECT_EQ(ack["asset"]["category"], "cabinets/guitar/4x12");
+    const json assets = json::parse(handler.welcome().at(4));
+    EXPECT_EQ(assets["categories"]["ir"][0], "cabinets");
+    EXPECT_EQ(assets["assets"][0]["collection"], "Pack");
+    EXPECT_EQ(only(handler.handle(json{{"type", "asset.import"}, {"id", 2}, {"name", "cab.wav"}, {"data", irBase64()},
+                                       {"category", 5}}.dump()))["code"], "bad_request");
+}
+
+TEST_F(AssetFixture, UpdateRenamesAndMovesThenBroadcasts) {
+    const std::string id = import("cab.wav", irBase64())["asset"]["id"];
+    const auto out = handler.handle(json{{"type", "asset.update"}, {"id", 4}, {"asset", id}, {"name", "Greenback"},
+                                         {"category", "cabinets/guitar/2x12"}}.dump());
+    const json ack = only(out);
+    ASSERT_EQ(ack["type"], "ack") << ack.dump();
+    EXPECT_EQ(ack["asset"]["name"], "Greenback");
+    EXPECT_EQ(ack["asset"]["category"], "cabinets/guitar/2x12");
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    EXPECT_EQ(only(handler.handle(json{{"type", "asset.update"}, {"id", 5}, {"asset", id}, {"category", "x"}}.dump()))["code"],
+              "invalid_category");
+    EXPECT_EQ(only(handler.handle(json{{"type", "asset.update"}, {"id", 6}, {"asset", "nope"}}.dump()))["code"], "not_found");
+}
+
+TEST_F(AssetFixture, RemoveRefusesAFileTheGraphUses) {
+    const std::string id = import("cab.wav", irBase64())["asset"]["id"];
+    const json load = {{"type", "graph.load"}, {"id", 3},
+                       {"graph", {{"version", 1}, {"io", {{"inputs", 1}, {"outputs", 1}}},
+                                  {"nodes", {{{"id", "cab"}, {"type", "hep.ir"}, {"assets", {{"ir", id}}}}}},
+                                  {"connections", {{{"from", "in:0"}, {"to", "cab:0"}}, {{"from", "cab:0"}, {"to", "out:0"}}}}}}};
+    ASSERT_EQ(only(handler.handle(load.dump()))["type"], "ack");
+    const json refused = only(handler.handle(json{{"type", "asset.remove"}, {"id", 7}, {"asset", id}}.dump()));
+    EXPECT_EQ(refused["code"], "in_use");
+    const json empty = {{"type", "graph.load"}, {"id", 8},
+                        {"graph", {{"version", 1}, {"io", {{"inputs", 1}, {"outputs", 1}}}, {"nodes", json::array()},
+                                   {"connections", {{{"from", "in:0"}, {"to", "out:0"}}}}}}};
+    ASSERT_EQ(only(handler.handle(empty.dump()))["type"], "ack");
+    const auto out = handler.handle(json{{"type", "asset.remove"}, {"id", 9}, {"asset", id}}.dump());
+    EXPECT_EQ(only(out)["type"], "ack");
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    EXPECT_TRUE(json::parse(out.broadcast[0])["assets"].empty());
+}

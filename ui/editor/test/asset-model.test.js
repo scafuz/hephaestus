@@ -58,3 +58,55 @@ test('base64 of bytes matches the standard encoding', () => {
   const big = new Uint8Array(100000).map((_, i) => i * 7);
   assert.equal(A.toBase64(big), Buffer.from(big).toString('base64'));
 });
+
+// ---- library (file manager) ----------------------------------------------------
+
+const lib = [
+  { id: 'a', kind: 'ir', name: 'Vox SM57 Thin.wav', collection: 'Celestion VOX', category: 'cabinets/guitar/4x12', sampleRate: 48000, channels: 1, seconds: 0.5 },
+  { id: 'b', kind: 'ir', name: 'Orange 121.wav', collection: 'Celestion Orange', category: 'cabinets/guitar/2x12', sampleRate: 48000, channels: 1, seconds: 0.5 },
+  { id: 'c', kind: 'ir', name: 'Hall.wav', collection: '', category: '', sampleRate: 48000, channels: 2, seconds: 2 },
+  { id: 'd', kind: 'nam', name: 'Lead.nam', collection: '', category: '', sampleRate: 48000, metadata: {} },
+  { id: 'e', kind: 'ir', name: 'Vox SM57 Dark.wav', collection: 'Celestion VOX', category: 'cabinets/guitar/4x12', sampleRate: 48000, channels: 1, seconds: 0.5 },
+];
+const tree = ['cabinets', 'cabinets/guitar', 'cabinets/guitar/2x12', 'cabinets/guitar/4x12', 'reverbs', 'reverbs/halls'];
+
+test('treeOf gives depth and last segment, in order', () => {
+  assert.deepEqual(A.treeOf(tree).slice(0, 3), [
+    { path: 'cabinets', depth: 0, segment: 'cabinets' },
+    { path: 'cabinets/guitar', depth: 1, segment: 'guitar' },
+    { path: 'cabinets/guitar/2x12', depth: 2, segment: '2x12' },
+  ]);
+});
+
+test('counts include every ancestor, all files and the unfiled ones', () => {
+  const c = A.counts(lib, 'ir');
+  assert.equal(c.get('cabinets'), 3);
+  assert.equal(c.get('cabinets/guitar/4x12'), 2);
+  assert.equal(c.get(A.ALL), 4);
+  assert.equal(c.get(A.UNFILED), 1);
+  assert.equal(c.get('reverbs'), undefined);
+});
+
+test('filter by branch, unfiled and words of name or collection', () => {
+  const ids = (f) => A.filter(lib, f).map((a) => a.id);
+  assert.deepEqual(ids({ kind: 'ir', category: 'cabinets/guitar' }), ['b', 'e', 'a']);
+  assert.deepEqual(ids({ kind: 'ir', category: A.UNFILED }), ['c']);
+  assert.deepEqual(ids({ kind: 'ir', category: A.ALL, query: 'vox dark' }), ['e']);
+  assert.deepEqual(ids({ kind: 'ir', category: A.ALL, query: 'orange' }), ['b']);
+  assert.deepEqual(ids({ kind: 'nam', category: A.ALL }), ['d']);
+  assert.deepEqual(ids({ kind: 'ir', category: 'cabinets/guitar/4' }), [], 'whole segments only');
+});
+
+test('byCollection groups and sorts; files without one come last', () => {
+  const groups = A.byCollection(A.filter(lib, { kind: 'ir', category: A.ALL }));
+  assert.deepEqual(groups.map((g) => g.collection), ['Celestion Orange', 'Celestion VOX', '']);
+  assert.deepEqual(groups[1].items.map((a) => a.id), ['e', 'a']);
+});
+
+test('shortName drops the extension; sparkline draws the stored curve', () => {
+  assert.equal(A.shortName('Vox SM57 Thin.wav'), 'Vox SM57 Thin');
+  assert.equal(A.shortName('model.nam'), 'model');
+  const d = A.sparkline({ db: [0, -10, -20, -30] }, 90, 30);
+  assert.match(d, /^M0\.0 0\.0 L30\.0 /);
+  assert.equal(A.sparkline(null, 90, 30), '');
+});

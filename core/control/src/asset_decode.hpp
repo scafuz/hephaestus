@@ -22,7 +22,11 @@ struct Decoded {
 // .wav → IR, .nam → NAM (case-insensitive); anything else: none.
 std::optional<AssetKind> kindFromName(std::string_view fileName);
 
-// File name for display: no directories, no control characters, at most 120 bytes.
+// Text for display (names, collections): valid UTF-8 without controls or
+// direction marks, no surrounding spaces, at most 120 bytes. May be empty.
+std::string cleanText(std::string_view raw);
+
+// File name for display: cleanText of the part after any directory; "untitled" if empty.
 std::string displayName(std::string_view raw);
 
 Decoded decodeAsset(AssetKind kind, std::span<const std::uint8_t> bytes, double maxIrSeconds);

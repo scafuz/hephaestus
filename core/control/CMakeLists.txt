@@ -4,10 +4,12 @@ add_library(hep_control STATIC
     src/device_json.cpp
     src/telemetry_json.cpp
     src/protocol.cpp
+    src/protocol_assets.cpp
     src/encoding.cpp
     src/json_limits.cpp
     src/asset_decode.cpp
     src/asset_store.cpp
+    src/asset_categories.cpp
 )
 add_library(hep::control ALIAS hep_control)
 target_include_directories(hep_control PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

@@ -61,7 +61,7 @@
     let flushTimer = null;
     let closed = false;
 
-    const state = { connected: false, hello: null, catalog: null, setup: null, graph: null, telemetry: null, assets: [] };
+    const state = { connected: false, hello: null, catalog: null, setup: null, graph: null, telemetry: null, assets: [], assetCategories: { ir: [], nam: [] } };
 
     function emit(type, payload) {
       for (const fn of listeners[type] || []) fn(payload, state);
@@ -88,6 +88,7 @@
         state.setup = msg.setup;
       } else if (msg.type === 'assets') {
         state.assets = Array.isArray(msg.assets) ? msg.assets : [];
+        if (msg.categories) state.assetCategories = msg.categories;
       } else if (msg.type === 'param') {
         applyParam(msg);
       } else if (msg.type === 'tempo' && state.graph) {
@@ -165,8 +166,14 @@
       resetPeaks() { return request({ type: 'telemetry.reset' }); },
       // IR (.wav) or NAM model (.nam) into the engine's store; data is base64.
       // The ack carries { asset, existed }; every client then gets 'assets'.
-      importAsset(name, data) { return request({ type: 'asset.import', name, data }); },
+      // placement: { category, collection } (optional).
+      importAsset(name, data, placement) { return request(Object.assign({ type: 'asset.import', name, data }, placement || {})); },
+      // fields: any of { name, category, collection }. The file itself never changes.
+      updateAsset(id, fields) { return request(Object.assign({ type: 'asset.update', asset: id }, fields)); },
+      // Refused ('in_use') while the current graph uses the file.
+      removeAsset(id) { return request({ type: 'asset.remove', asset: id }); },
       assets() { return state.assets; },
+      assetCategories(kind) { return (state.assetCategories && state.assetCategories[kind]) || []; },
       close() { closed = true; if (ws) ws.close(); },
     };
   }

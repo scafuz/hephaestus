@@ -22,10 +22,10 @@ std::vector<std::uint8_t> readBytes(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
 }
 
-int importFiles(control::AssetStore& store, const std::vector<std::string>& files) {
+int importFiles(control::AssetStore& store, const std::vector<std::string>& files, const control::AssetStore::Placement& place) {
     int status = kExitOk;
     for (const std::string& file : files) {
-        const auto r = store.import(file, readBytes(file));
+        const auto r = store.import(file, readBytes(file), place);
         if (r.ok) {
             std::cout << control::assetInfoJson(r.info) << "\n";
         } else {
@@ -40,14 +40,15 @@ int importFiles(control::AssetStore& store, const std::vector<std::string>& file
 // low cut, high cut, resonance Hz / dB, mid dB, presence dB.
 struct FactoryCab {
     const char* file;
+    const char* category;
     std::array<double, 6> params;
 };
 constexpr std::array<FactoryCab, 5> kFactoryCabs = {{
-    {"Hephaestus 1x12 open back.wav", {90, 6200, 125, 4, -2, 3}},
-    {"Hephaestus 2x12 closed.wav", {80, 5600, 105, 5, -3, 2}},
-    {"Hephaestus 4x12 closed.wav", {70, 5000, 95, 6, -4, 1.5}},
-    {"Hephaestus bass 4x10.wav", {45, 4800, 80, 5, -1, 1}},
-    {"Hephaestus bass 1x15.wav", {40, 3200, 70, 6, 0, -2}},
+    {"Hephaestus 1x12 open back.wav", "cabinets/guitar/1x12", {90, 6200, 125, 4, -2, 3}},
+    {"Hephaestus 2x12 closed.wav", "cabinets/guitar/2x12", {80, 5600, 105, 5, -3, 2}},
+    {"Hephaestus 4x12 closed.wav", "cabinets/guitar/4x12", {70, 5000, 95, 6, -4, 1.5}},
+    {"Hephaestus bass 4x10.wav", "cabinets/bass/4x10", {45, 4800, 80, 5, -1, 1}},
+    {"Hephaestus bass 1x15.wav", "cabinets/bass/1x15", {40, 3200, 70, 6, 0, -2}},
 }};
 constexpr double kFactoryRate = 48000.0;
 constexpr std::uint32_t kFactoryFrames = 4096; // 85 ms: the filters have died out
@@ -81,7 +82,7 @@ std::vector<std::uint8_t> renderCab(const FactoryCab& cab) {
 int importFactory(control::AssetStore& store) {
     int status = kExitOk;
     for (const FactoryCab& cab : kFactoryCabs) {
-        const auto r = store.import(cab.file, renderCab(cab));
+        const auto r = store.import(cab.file, renderCab(cab), {cab.category, "Hephaestus"});
         if (r.ok) {
             std::cout << control::assetInfoJson(r.info) << "\n";
         } else {
@@ -98,10 +99,13 @@ int cmdAsset(const Args& args) {
     const auto& pos = args.positional();
     const bool known = !pos.empty() && (pos[0] == "import" || pos[0] == "list" || pos[0] == "factory");
     if (!known || (pos[0] == "import" && pos.size() < 2)) {
-        throw std::invalid_argument("usage: dsp-cli asset import <file>... | asset list | asset factory [--assets DIR]");
+        throw std::invalid_argument(
+            "usage: dsp-cli asset import <file>... [--category cabinets/guitar/4x12] [--collection NAME] | asset list | asset factory [--assets DIR]");
     }
     const auto store = openAssets(args, nullptr, true);
-    if (pos[0] == "import") return importFiles(*store, {pos.begin() + 1, pos.end()});
+    if (pos[0] == "import") {
+        return importFiles(*store, {pos.begin() + 1, pos.end()}, {args.text("category", ""), args.text("collection", "")});
+    }
     if (pos[0] == "factory") return importFactory(*store);
     for (const auto& info : store->list()) std::cout << control::assetInfoJson(info) << "\n";
     return kExitOk;

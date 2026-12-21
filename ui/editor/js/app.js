@@ -144,7 +144,15 @@
     }
   }
 
+  const files = window.HepAssetManager.create({ client, toast, describeError });
+  function browseAssets(nodeId, slot) {
+    files.open({ kind: slot.kind, slotName: slot.name, current: Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === nodeId), slot.id),
+      onPick: (id) => setAsset(nodeId, slot.id, id) });
+  }
+
   const inspector = window.HepInspector.create($('inspector'), {
+    browseAssets,
+    categoryTrail: (path) => files.categoryTrail(path),
     channelsOf,
     assets: () => client.assets(),
     assetOf: (n, slot) => Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === n), slot),
@@ -265,7 +273,7 @@
     .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); })
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
-    .on('assets', () => inspector.refreshParams())
+    .on('assets', () => { inspector.refreshParams(); files.refresh(); })
     .on('param', (m) => {
       inspector.refreshParams();
       blockEditor.onParam(m);
@@ -311,6 +319,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('btn-open').onclick = () => $('file-open').click();
+  $('btn-files').onclick = () => files.open();
   $('file-open').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';

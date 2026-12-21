@@ -1,5 +1,6 @@
 // AssetStore (ADR-0003): content-addressed IR and NAM files, validated before
 // they are written, resolved for the graph compiler.
+#include "hep/control/asset_categories.hpp"
 #include "hep/control/asset_store.hpp"
 #include "hep/control/encoding.hpp"
 #include "hep/offline/wav_io.hpp"
@@ -7,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -284,4 +286,69 @@ TEST(AssetStore, AnIrCarriesItsMagnitudeResponse) {
     for (std::size_t i = 1; i < db.size(); ++i) EXPECT_LE(db[i].get<double>(), db[i - 1].get<double>() + 0.5) << i;
     AssetStore reopened(dir); // kept in the index
     EXPECT_EQ(reopened.info(r.info.id)->metadataJson, r.info.metadataJson);
+}
+
+// ---- library organisation: categories, collections, rename, move, remove ------
+
+TEST(AssetCategories, TheStandardTreeIsKnown) {
+    const auto& all = irCategories();
+    EXPECT_NE(std::find(all.begin(), all.end(), "cabinets/guitar/4x12"), all.end());
+    EXPECT_NE(std::find(all.begin(), all.end(), "reverbs/springs"), all.end());
+    EXPECT_NE(std::find(all.begin(), all.end(), "experimental"), all.end());
+    EXPECT_TRUE(isValidCategory(AssetKind::ImpulseResponse, ""));
+    EXPECT_TRUE(isValidCategory(AssetKind::ImpulseResponse, "cabinets/bass/8x10"));
+    EXPECT_FALSE(isValidCategory(AssetKind::ImpulseResponse, "cabinets/bass/9x10"));
+    EXPECT_FALSE(isValidCategory(AssetKind::ImpulseResponse, "../etc"));
+    EXPECT_FALSE(isValidCategory(AssetKind::NamModel, "cabinets/guitar/4x12"));
+}
+
+TEST(AssetStore, ImportsIntoACategoryAndCollection) {
+    const auto dir = freshDir("cat");
+    AssetStore store(dir);
+    const auto r = store.import("v30.wav", wavBytes(1, 300), {"cabinets/guitar/4x12", "Test pack"});
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_EQ(r.info.category, "cabinets/guitar/4x12");
+    EXPECT_EQ(r.info.collection, "Test pack");
+    EXPECT_EQ(store.import("x.wav", wavBytes(1, 301), {"nowhere", ""}).code, "invalid_category");
+    AssetStore reopened(dir);
+    EXPECT_EQ(reopened.info(r.info.id)->category, "cabinets/guitar/4x12");
+    EXPECT_NE(assetInfoJson(r.info).find("\"collection\":\"Test pack\""), std::string::npos);
+}
+
+TEST(AssetStore, RenamesAndMovesWithoutTouchingTheFile) {
+    const auto dir = freshDir("update");
+    AssetStore store(dir);
+    const auto r = store.import("a.wav", wavBytes(1, 302));
+    ASSERT_TRUE(r.ok);
+    AssetStore::Update u;
+    u.name = "  Greenback\u202E SM57 ";
+    u.category = "cabinets/guitar/2x12";
+    u.collection = "Mine";
+    const auto moved = store.update(r.info.id, u);
+    ASSERT_TRUE(moved.ok) << moved.message;
+    EXPECT_EQ(moved.info.name, "Greenback SM57");
+    EXPECT_EQ(moved.info.category, "cabinets/guitar/2x12");
+    EXPECT_EQ(moved.info.id, r.info.id);
+    EXPECT_NE(store.find(r.info.id), nullptr);
+    AssetStore::Update bad;
+    bad.category = "nope";
+    EXPECT_EQ(store.update(r.info.id, bad).code, "invalid_category");
+    EXPECT_EQ(store.update("sha256:" + std::string(64, '0'), u).code, "not_found");
+    AssetStore reopened(dir);
+    EXPECT_EQ(reopened.info(r.info.id)->name, "Greenback SM57");
+}
+
+TEST(AssetStore, RemovesAFileAndItsEntry) {
+    const auto dir = freshDir("remove");
+    AssetStore store(dir);
+    const auto r = store.import("a.wav", wavBytes(1, 303));
+    ASSERT_TRUE(r.ok);
+    EXPECT_TRUE(store.remove(r.info.id).ok);
+    EXPECT_FALSE(store.info(r.info.id));
+    EXPECT_EQ(store.find(r.info.id), nullptr);
+    EXPECT_EQ(store.remove(r.info.id).code, "not_found");
+    std::size_t wavs = 0;
+    for (const auto& e : fs::directory_iterator(dir)) wavs += e.path().extension() == ".wav";
+    EXPECT_EQ(wavs, 0u);
+    EXPECT_TRUE(AssetStore(dir).list().empty());
 }

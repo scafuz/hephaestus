@@ -1,8 +1,8 @@
 #include "hep/control/protocol.hpp"
 
-#include "hep/control/encoding.hpp"
 #include "hep/control/graph_json.hpp"
 #include "json_limits.hpp"
+#include "protocol_util.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -18,32 +18,10 @@ namespace {
 constexpr std::size_t kMaxControlMessageBytes = 1024 * 1024;
 
 using json = nlohmann::json;
-
-// Server-side text (device names, paths) may hold invalid UTF-8: never throw on it.
-std::string dumpSafe(const json& j) { return j.dump(-1, ' ', false, json::error_handler_t::replace); }
-
-json diagnosticsJson(const std::vector<Diagnostic>& ds) {
-    json arr = json::array();
-    for (const Diagnostic& d : ds) {
-        arr.push_back({{"severity", d.severity == Diagnostic::Severity::Error ? "error" : "warning"},
-                       {"path", d.path},
-                       {"message", d.message}});
-    }
-    return arr;
-}
-
-std::string errorMessage(const std::string& idJson, const std::string& code, const std::string& message,
-                         const std::vector<Diagnostic>& diagnostics = {}) {
-    json msg = {{"type", "error"}, {"id", json::parse(idJson)}, {"code", code}, {"message", message}};
-    if (!diagnostics.empty()) msg["diagnostics"] = diagnosticsJson(diagnostics);
-    return dumpSafe(msg);
-}
-
-std::string ack(const std::string& idJson, json extra = json::object()) {
-    extra["type"] = "ack";
-    extra["id"] = json::parse(idJson);
-    return dumpSafe(extra);
-}
+using detail::ack;
+using detail::diagnosticsJson;
+using detail::dumpSafe;
+using detail::errorMessage;
 
 double quantise(const ParamDescriptor& p, double value) {
     double v = std::clamp(value, p.minValue, p.maxValue);
@@ -129,36 +107,6 @@ std::vector<std::string> ProtocolHandler::welcome() const {
     catalog["type"] = "catalog";
     const json setup = {{"type", "setup"}, {"setup", json::parse(setupJson_)}};
     return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage(), assetsMessage()};
-}
-
-std::string ProtocolHandler::assetsMessage() const {
-    json list = json::array();
-    if (plane_.assets()) {
-        for (const AssetInfo& a : plane_.assets()->list()) list.push_back(json::parse(assetInfoJson(a)));
-    }
-    return dumpSafe(json{{"type", "assets"}, {"assets", std::move(list)}});
-}
-
-// { type: "asset.import", name: "cab.wav", data: <base64> }: validated, stored,
-// acknowledged with the asset; every client gets the new list.
-ProtocolHandler::Outgoing ProtocolHandler::handleAssetImport(const std::string& messageText, const std::string& idJson) {
-    const json msg = json::parse(messageText);
-    AssetStore* store = plane_.assets();
-    if (!store) return {{errorMessage(idJson, "unsupported", "this server has no asset store")}, {}};
-    const auto name = msg.find("name");
-    const auto data = msg.find("data");
-    if (name == msg.end() || !name->is_string() || data == msg.end() || !data->is_string()) {
-        return {{errorMessage(idJson, "bad_request", "asset.import needs string 'name' and base64 'data'")}, {}};
-    }
-    const std::string& text = data->get_ref<const std::string&>();
-    if (text.size() / 4 * 3 > store->limits().maxBytes + 3) {
-        return {{errorMessage(idJson, "too_large", "the file is too large")}, {}};
-    }
-    const auto bytes = base64Decode(text);
-    if (!bytes) return {{errorMessage(idJson, "bad_request", "'data' is not valid base64")}, {}};
-    const auto r = store->import(name->get<std::string>(), *bytes);
-    if (!r.ok) return {{errorMessage(idJson, r.code, r.message)}, {}};
-    return {{ack(idJson, {{"asset", json::parse(assetInfoJson(r.info))}, {"existed", r.existed}})}, {assetsMessage()}};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleGet(const std::string& what, const std::string& idJson) const {
@@ -251,6 +199,8 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "tempo.set") return handleTempo(text, idJson);
     if (t == "asset.list") return {{assetsMessage()}, {}};
     if (t == "asset.import") return handleAssetImport(text, idJson);
+    if (t == "asset.update") return handleAssetUpdate(text, idJson);
+    if (t == "asset.remove") return handleAssetRemove(text, idJson);
     if (t == "telemetry.reset") {
         telemetry_.resetHolds();
         return {{ack(idJson)}, {}};

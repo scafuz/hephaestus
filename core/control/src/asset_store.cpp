@@ -1,6 +1,7 @@
 #include "hep/control/asset_store.hpp"
 
 #include "asset_decode.hpp"
+#include "hep/control/asset_categories.hpp"
 #include "hep/control/encoding.hpp"
 
 #include <nlohmann/json.hpp>
@@ -55,7 +56,8 @@ std::string textOf(const json& j, const char* key) {
 json toJson(const AssetInfo& a) {
     return {{"id", a.id}, {"kind", assetKindName(a.kind)}, {"name", a.name}, {"bytes", a.bytes},
             {"sampleRate", a.sampleRate}, {"channels", a.channels}, {"seconds", a.seconds},
-            {"metadata", json::parse(a.metadataJson, nullptr, false)}};
+            {"metadata", json::parse(a.metadataJson, nullptr, false)}, {"category", a.category},
+            {"collection", a.collection}};
 }
 
 std::optional<AssetInfo> fromJson(const json& j) {
@@ -72,6 +74,9 @@ std::optional<AssetInfo> fromJson(const json& j) {
     a.sampleRate = boundedNumber(j, "sampleRate", kMaxSampleRate);
     a.channels = static_cast<std::uint32_t>(boundedNumber(j, "channels", kMaxChannels));
     a.seconds = boundedNumber(j, "seconds", kMaxSeconds);
+    a.category = textOf(j, "category");
+    if (!isValidCategory(a.kind, a.category)) a.category.clear(); // a tree that changed: back to "not filed"
+    a.collection = detail::cleanText(textOf(j, "collection"));
     const auto meta = j.find("metadata");
     a.metadataJson = meta != j.end() && meta->is_object() ? meta->dump() : "{}";
     return a;
@@ -155,7 +160,8 @@ bool AssetStore::saveIndex(std::string& error) const {
     return false;
 }
 
-AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span<const std::uint8_t> bytes) {
+AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span<const std::uint8_t> bytes,
+                                            const Placement& placement) {
     ImportResult r;
     const auto fail = [&](std::string code, std::string message) {
         r.code = std::move(code);
@@ -169,8 +175,11 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
     if (!kind) return fail("invalid_asset", "unknown file type: expected an IR (.wav) or a NAM model (.nam)");
     detail::Decoded decoded = detail::decodeAsset(*kind, bytes, limits_.maxIrSeconds);
     if (!decoded.error.empty()) return fail("invalid_asset", decoded.error);
+    if (!isValidCategory(*kind, placement.category)) return fail("invalid_category", "unknown category '" + detail::cleanText(placement.category) + "'");
 
     AssetInfo info = std::move(decoded.info);
+    info.category = placement.category;
+    info.collection = detail::cleanText(placement.collection);
     if (info.kind == AssetKind::ImpulseResponse) info.metadataJson = detail::irMetadataJson(decoded.asset->impulse);
     info.id = std::string(kIdPrefix) + sha256Hex(bytes);
     info.name = detail::displayName(fileName);
@@ -182,9 +191,19 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
         if (!hasSize(fileOf(it->second), bytes.size()) && !writeAtomically(fileOf(it->second), bytes)) {
             return fail("io_error", "cannot write the file to the asset store");
         }
+        AssetInfo& known = it->second;
+        if ((known.category.empty() && !info.category.empty()) || (known.collection.empty() && !info.collection.empty())) {
+            const AssetInfo before = known;
+            if (known.category.empty()) known.category = info.category;
+            if (known.collection.empty()) known.collection = info.collection;
+            if (std::string error; !saveIndex(error)) {
+                known = before;
+                return fail("io_error", error);
+            }
+        }
         r.ok = true;
         r.existed = true;
-        r.info = it->second;
+        r.info = known;
         return r;
     }
     if (!writeAtomically(fileOf(info), bytes)) return fail("io_error", "cannot write the file to the asset store");
@@ -199,6 +218,63 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
     cache_[info.id] = decoded.asset;
     r.ok = true;
     r.info = std::move(info);
+    return r;
+}
+
+AssetStore::ChangeResult AssetStore::update(std::string_view id, const Update& u) {
+    ChangeResult r;
+    const auto fail = [&](std::string code, std::string message) {
+        r.code = std::move(code);
+        r.message = std::move(message);
+        return r;
+    };
+    const std::lock_guard lock(mutex_);
+    const auto it = index_.find(id);
+    if (it == index_.end()) return fail("not_found", "no such file in the library");
+    AssetInfo next = it->second;
+    if (u.name) {
+        next.name = detail::cleanText(*u.name);
+        if (next.name.empty()) return fail("invalid_name", "the name is empty");
+    }
+    if (u.category) {
+        if (!isValidCategory(next.kind, *u.category)) return fail("invalid_category", "unknown category '" + detail::cleanText(*u.category) + "'");
+        next.category = *u.category;
+    }
+    if (u.collection) next.collection = detail::cleanText(*u.collection);
+    const AssetInfo before = it->second;
+    it->second = next;
+    if (std::string error; !saveIndex(error)) {
+        it->second = before;
+        return fail("io_error", error);
+    }
+    if (const auto cached = cache_.find(id); cached != cache_.end()) cache_.erase(cached); // the next find carries the new name
+    r.ok = true;
+    r.info = std::move(next);
+    return r;
+}
+
+AssetStore::ChangeResult AssetStore::remove(std::string_view id) {
+    ChangeResult r;
+    const std::lock_guard lock(mutex_);
+    const auto it = index_.find(id);
+    if (it == index_.end()) {
+        r.code = "not_found";
+        r.message = "no such file in the library";
+        return r;
+    }
+    const AssetInfo info = it->second;
+    index_.erase(it);
+    if (std::string error; !saveIndex(error)) {
+        index_.emplace(info.id, info);
+        r.code = "io_error";
+        r.message = error;
+        return r;
+    }
+    std::error_code ec;
+    fs::remove(fileOf(info), ec); // an orphan file is harmless: the index no longer cites it
+    if (const auto cached = cache_.find(info.id); cached != cache_.end()) cache_.erase(cached);
+    r.ok = true;
+    r.info = info;
     return r;
 }
 

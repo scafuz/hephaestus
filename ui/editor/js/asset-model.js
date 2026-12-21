@@ -55,7 +55,82 @@
     return typeof btoa === 'function' ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
   }
 
-  const api = { MAX_BYTES, withAsset, assetOf, ofKind, kindOfFile, summary, toBase64 };
+  // --- library (file manager) -----------------------------------------------------
+
+  const ALL = '*';      // pseudo-category: every file of the kind
+  const UNFILED = '';   // files not yet in the tree
+  const SPARK_RANGE_DB = 30; // the sparkline shows the top 30 dB of the curve
+
+  /** Category paths → [{path, depth, segment}], keeping the engine's order. */
+  function treeOf(paths) {
+    return (paths || []).map((path) => {
+      const parts = path.split('/');
+      return { path, depth: parts.length - 1, segment: parts[parts.length - 1] };
+    });
+  }
+
+  const inBranch = (category, branch) => category === branch || category.startsWith(branch + '/');
+
+  /** Files per category (each counted in all its ancestors), plus ALL and UNFILED. */
+  function counts(list, kind) {
+    const out = new Map([[ALL, 0], [UNFILED, 0]]);
+    for (const a of list || []) {
+      if (a.kind !== kind) continue;
+      out.set(ALL, out.get(ALL) + 1);
+      const cat = a.category || '';
+      if (!cat) { out.set(UNFILED, out.get(UNFILED) + 1); continue; }
+      const parts = cat.split('/');
+      for (let i = 1; i <= parts.length; i++) {
+        const p = parts.slice(0, i).join('/');
+        out.set(p, (out.get(p) || 0) + 1);
+      }
+    }
+    return out;
+  }
+
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+
+  /** Files of `kind` in a branch (ALL, UNFILED or a path) whose name or collection has every word of `query`. */
+  function filter(list, { kind, category, query }) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return (list || []).filter((a) => {
+      if (a.kind !== kind) return false;
+      const cat = a.category || '';
+      if (category !== ALL && (category === UNFILED ? cat !== '' : !inBranch(cat, category))) return false;
+      const text = (a.name + ' ' + (a.collection || '')).toLowerCase();
+      return words.every((w) => text.includes(w));
+    }).sort(byName);
+  }
+
+  /** [{collection, items}] by collection name; files without one last. */
+  function byCollection(list) {
+    const groups = new Map();
+    for (const a of list) {
+      const key = a.collection || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(a);
+    }
+    return [...groups.entries()]
+      .sort(([x], [y]) => (x === '') - (y === '') || x.localeCompare(y, undefined, { sensitivity: 'base' }))
+      .map(([collection, items]) => ({ collection, items: items.slice().sort(byName) }));
+  }
+
+  const shortName = (name) => String(name || '').replace(/\.(wav|nam)$/i, '');
+
+  /** SVG path of a stored IR curve ({db[]}) in a w×h box, top of the curve at the top. */
+  function sparkline(response, w, h) {
+    if (!response || !response.db || response.db.length < 2) return '';
+    const top = Math.max(...response.db);
+    const n = response.db.length;
+    return response.db.map((v, i) => {
+      const x = (i / (n - 1)) * w;
+      const y = Math.min(h, Math.max(0, ((top - v) / SPARK_RANGE_DB) * h));
+      return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }).join(' ');
+  }
+
+  const api = { MAX_BYTES, withAsset, assetOf, ofKind, kindOfFile, summary, toBase64,
+    ALL, UNFILED, treeOf, counts, filter, byCollection, shortName, sparkline };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepAssets = api;
 })(typeof window !== 'undefined' ? window : globalThis);

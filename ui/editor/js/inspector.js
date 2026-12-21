@@ -29,7 +29,8 @@
    *          onRemove(id: string): void, onOpen(id: string): void, budgetUs(): number,
    *          assets(): object[], assetOf(node: string, slot: string): (string|null),
    *          setAsset(node: string, slot: string, id: (string|null)): void,
-   *          importAsset(node: string, slot: object, file: File): void}} api
+   *          importAsset(node: string, slot: object, file: File): void,
+   *          browseAssets(node: string, slot: object): void, categoryTrail(path: string): string}} api
    */
   function create(host, api) {
     let view = null; // { nodeId, controls: Map(paramId → control), meters }
@@ -60,6 +61,8 @@
         current: () => api.assetOf(node.id, slot.id),
         select: (id) => api.setAsset(node.id, slot.id, id),
         importFile: (file) => api.importAsset(node.id, slot, file),
+        browse: () => api.browseAssets(node.id, slot),
+        categoryTrail: (path) => api.categoryTrail(path),
       }));
 
       const inM = levelBar(12, 90, true);

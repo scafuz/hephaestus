@@ -102,6 +102,8 @@ private:
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
     Outgoing handleTempo(const std::string& text, const std::string& idJson);
     Outgoing handleAssetImport(const std::string& text, const std::string& idJson);
+    Outgoing handleAssetUpdate(const std::string& text, const std::string& idJson);
+    Outgoing handleAssetRemove(const std::string& text, const std::string& idJson);
 
     ControlPlane& plane_;
     const NodeRegistry& registry_;

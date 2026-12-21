@@ -9,3 +9,4 @@ compile_commands.json
 
 # rendered audio (regenerate: tools/make_di_riff.py + dsp-cli render)
 /demo/
+__pycache__/

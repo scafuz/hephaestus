@@ -181,9 +181,7 @@ bool hiddenCodePoint(char32_t cp) {
 
 } // namespace
 
-std::string displayName(std::string_view raw) {
-    const auto slash = raw.find_last_of("/\\");
-    if (slash != std::string_view::npos) raw.remove_prefix(slash + 1);
+std::string cleanText(std::string_view raw) {
     std::string out;
     for (std::size_t i = 0; i < raw.size();) {
         const auto [cp, n] = decodeUtf8(raw, i);
@@ -195,6 +193,15 @@ std::string displayName(std::string_view raw) {
         if (!hiddenCodePoint(cp)) out.append(raw.substr(i, n));
         i += n;
     }
+    const auto first = out.find_first_not_of(' ');
+    if (first == std::string::npos) return {};
+    return out.substr(first, out.find_last_not_of(' ') - first + 1);
+}
+
+std::string displayName(std::string_view raw) {
+    const auto slash = raw.find_last_of("/\\");
+    if (slash != std::string_view::npos) raw.remove_prefix(slash + 1);
+    std::string out = cleanText(raw);
     return out.empty() ? "untitled" : out;
 }
 

@@ -97,3 +97,13 @@ test('every t() key used in the UI sources exists in English', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test('every segment of the engine\'s IR category tree has a label in every language', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../../core/control/src/asset_categories.cpp'), 'utf8');
+  const paths = [...src.matchAll(/^\s*"([a-z0-9x/-]+)",$/gm)].map((m) => m[1]);
+  assert.ok(paths.includes('cabinets/guitar/4x12'), 'tree parsed');
+  const segments = new Set(paths.flatMap((p) => p.split('/')));
+  for (const [lang, m] of Object.entries(locales)) {
+    for (const s of segments) assert.equal(typeof m.ui.files.segments[s], 'string', `${lang}: files.segments.${s}`);
+  }
+});
