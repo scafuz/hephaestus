@@ -5,6 +5,7 @@
 #include "hep/engine/nodes/drive_node.hpp"
 #include "hep/engine/nodes/gain_node.hpp"
 #include "hep/engine/nodes/gate_node.hpp"
+#include "hep/engine/nodes/limiter_node.hpp"
 #include "hep/engine/nodes/pan_node.hpp"
 #include "hep/engine/nodes/reverb_node.hpp"
 
@@ -24,6 +25,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::CabSimNode::kTypeId, &nodes::CabSimNode::create);
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);
     r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
+    r.add(nodes::LimiterNode::kTypeId, &nodes::LimiterNode::create);
     return r;
 }
 
