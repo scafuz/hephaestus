@@ -92,10 +92,11 @@
     });
   }
 
-  /** Phaser: dry + N first-order all-passes at `fc` (feedback ignored), 0 dB = unity. */
+  /** Phaser: dry + first-order all-passes (feedback ignored), 0 dB = unity. `fc` is one corner for all `stages` or an array of corners (Vibe). */
   function phaserResponse(fc, stages, mix, n) {
+    const corners = Array.isArray(fc) ? fc : Array.from({ length: stages }, () => fc);
     return freqs(n).map((f) => {
-      const phi = -2 * stages * Math.atan(f / fc);
+      const phi = corners.reduce((s, c) => s - 2 * Math.atan(f / c), 0);
       const re = (1 - mix) + mix * Math.cos(phi);
       const im = mix * Math.sin(phi);
       return { f, db: db(Math.hypot(re, im)) };

@@ -18,6 +18,7 @@
   const RESPONSE_POINTS = 150;
   const RESPONSE_DB_PER_PX = 1 / 6;
   const DELAY_WINDOW_S = 3;
+  const VIBE_STAGES = [0.15, 0.6, 2.5, 9.0]; // corner ratios of the engine's Vibe model
   const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
   const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
@@ -94,10 +95,12 @@
 
   function phaserScene(c) {
     const { hz, phase } = lfoPhase(c);
-    const stages = Number(c.label('stages', '6')) || 6;
+    const vibe = c.label('model', 'Classic') === 'Vibe';
+    const stages = vibe ? 4 : Number(c.label('stages', '6')) || 6;
     const fc = c.p('centre', 700) * Math.pow(2, 2 * c.p('depth', 80) / 100 * M.lfo(c.label('shape', 'Sine'), phase));
-    const s = responseScene(M.phaserResponse(fc, stages, c.p('mix', 50) / 100, RESPONSE_POINTS));
-    return Object.assign(s, { title: `Notch in movimento · ${stages} stadi · ${stages / 2} notch`, foot: `LFO ${fmt(hz, 2)} Hz · centro ${fmtHz(fc)}`, lfo: M.lfo(c.label('shape', 'Sine'), phase) });
+    const corners = vibe ? VIBE_STAGES.map((k) => fc * k) : fc;
+    const s = responseScene(M.phaserResponse(corners, stages, c.p('mix', 50) / 100, RESPONSE_POINTS));
+    return Object.assign(s, { title: vibe ? 'Vibe · 4 stadi sfalsati · notch larghi e irregolari' : `Notch in movimento · ${stages} stadi · ${stages / 2} notch`, foot: `LFO ${fmt(hz, 2)} Hz · centro ${fmtHz(fc)}`, lfo: M.lfo(c.label('shape', 'Sine'), phase) });
   }
 
   function combScene(c) {
