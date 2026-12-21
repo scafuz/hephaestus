@@ -139,19 +139,38 @@
 
   // --- drive -----------------------------------------------------------------
 
-  /** Transfer curve of a drive model (sketch of the engine's clippers), y in −1..1. */
+  // Gain staging and clippers of core/engine/src/nodes/drive_models.hpp (keep in step):
+  // [base dB, dB per drive step, bias offset at ±100 %, clipper, starve depth].
+  const DRIVE_MODELS = {
+    boost: [0, 2.0, 0.3, 'gentle', 0],
+    overdrive: [12, 3.2, 0.3, 'soft', 0],
+    distortion: [22, 4.4, 0.3, 'hard', 0],
+    fuzz: [30, 3.5, 0.5, 'fuzz', 0.02],
+    'bass od': [10, 4.0, 0.3, 'soft', 0],
+  };
+  const DRIVE_FULL_SCALE = 0.25; // x = 1: a DI note peaking at −12 dBFS
+  const CLIPPERS = {
+    gentle: (v) => 2 * Math.tanh(0.5 * v),
+    soft: Math.tanh,
+    hard: (v) => clamp(v, -1, 1),
+    fuzz: Math.tanh,
+  };
+  const starve = (v, d) => (d <= 0 ? v : v * v ** 4 / (v ** 4 + d ** 4));
+
+  /**
+   * Transfer curve of a drive model as the engine runs it (pre-emphasis left out):
+   * x in −1..1 is the input note (1 = −12 dBFS peak), y is normalised to −1..1.
+   */
   function driveCurve(model, drive, bias) {
-    const m = String(model || 'Overdrive').toLowerCase();
-    const g = 1 + drive * ({ boost: 0.3, overdrive: 1, distortion: 2.2, fuzz: 4, 'bass od': 1.4 }[m] || 1);
-    // Fuzz bias shifts the clipping point in the input domain: asymmetric duty cycle → even harmonics.
-    const shift = 0.05 + ((bias || 0) / 100) * 0.4;
-    const norm = 1 + Math.abs(Math.tanh(g * shift));
-    return (x) => {
-      if (m === 'boost') return clamp(x * g, -1, 1) * 0.95;
-      if (m === 'distortion') return clamp(g * x, -0.8, 0.8) / 0.8;
-      if (m === 'fuzz') return (Math.tanh(g * (x + shift)) - Math.tanh(g * shift)) / norm;
-      return Math.tanh(g * x);
-    };
+    const [base, step, biasOffset, clip, starveDepth] = DRIVE_MODELS[String(model || 'Overdrive').toLowerCase()] || DRIVE_MODELS.overdrive;
+    const g = Math.pow(10, (base + (drive || 0) * step) / 20) * DRIVE_FULL_SCALE;
+    const b = (bias || 0) / 100;
+    const offset = biasOffset * b;
+    const deadZone = starveDepth * Math.max(0, -b) * Math.pow(10, (base + (drive || 0) * step) / 20);
+    const f = CLIPPERS[clip];
+    const raw = (x) => f((clip === 'fuzz' ? starve(g * x, deadZone) : g * x) + offset) - f(offset);
+    const norm = Math.max(Math.abs(raw(1)), Math.abs(raw(-1)), 1e-9);
+    return (x) => raw(x) / norm;
   }
 
   /** Harmonic levels H1..Hn (H1 = 1) of a full-scale sine through `curve`, by DFT. */

@@ -14,6 +14,8 @@ constexpr double kSmoothingMs = 20.0;
 constexpr double kBassHz = 120.0;
 constexpr double kTrebleHz = 3200.0;
 constexpr double kShelfMaxDb = 12.0;
+constexpr double kLevelMinDb = -30.0;
+constexpr double kLevelMaxDb = 12.0; // above unity: push the next block
 
 NodeDescriptor makeDescriptor() {
     NodeDescriptor d;
@@ -21,7 +23,7 @@ NodeDescriptor makeDescriptor() {
     d.name = "Drive";
     d.category = "drive";
     d.description = "Boost, overdrive, distortion, fuzz and bass overdrive, 2x oversampled";
-    d.version = 2;
+    d.version = 3;
     d.numInputs = 1;
     d.numOutputs = 1;
     d.params = {
@@ -32,8 +34,8 @@ NodeDescriptor makeDescriptor() {
             .withDescription("Gain into the clipping stage (range depends on the model)"),
         continuousParam("tone", "Tone", "Hz", 800.0, 12000.0, 4500.0, kSmoothingMs)
             .withTaper(ParamTaper::Logarithmic).withDecimals(0).withDescription("Low-pass after clipping"),
-        continuousParam("level", "Level", "dB", -36.0, 6.0, -12.0, kSmoothingMs).withStep(0.1)
-            .withDescription("Output level"),
+        continuousParam("level", "Level", "dB", kLevelMinDb, kLevelMaxDb, 0.0, kSmoothingMs).withStep(0.1)
+            .withDescription("Output level; 0 dB is about as loud as the bypassed guitar, above it pushes the next block"),
         continuousParam("bass", "Bass", "dB", -kShelfMaxDb, kShelfMaxDb, 0.0, kSmoothingMs).withStep(0.1)
             .withDescription("Low shelf at 120 Hz after clipping"),
         continuousParam("treble", "Treble", "dB", -kShelfMaxDb, kShelfMaxDb, 0.0, kSmoothingMs).withStep(0.1)
@@ -134,7 +136,7 @@ void DriveNode::setParam(std::uint32_t paramIndex, double value) noexcept {
         break;
     case kDrive: drive_ = std::clamp(value, 0.0, 10.0); preGain_.setTarget(preGainFor(drive_)); break;
     case kTone: toneHz_.setTarget(std::clamp(value, 800.0, 12000.0)); break;
-    case kLevel: level_.setTarget(dsp::dbToGain(std::clamp(value, -36.0, 6.0))); break;
+    case kLevel: level_.setTarget(dsp::dbToGain(std::clamp(value, kLevelMinDb, kLevelMaxDb))); break;
     case kBass: bassDb_.setTarget(std::clamp(value, -kShelfMaxDb, kShelfMaxDb)); break;
     case kTreble: trebleDb_.setTarget(std::clamp(value, -kShelfMaxDb, kShelfMaxDb)); break;
     case kBlend: blend_.setTarget(std::clamp(value, 0.0, 100.0) * 0.01); break;

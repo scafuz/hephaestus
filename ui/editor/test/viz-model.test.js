@@ -65,8 +65,22 @@ test('drive harmonics: hard clipping has stronger odd harmonics than a boost; fu
   const dist = V.harmonics(V.driveCurve('Distortion', 8, 0), 8);
   const boost = V.harmonics(V.driveCurve('Boost', 1, 0), 8);
   assert.ok(dist[2] > boost[2] + 0.05);
-  const fuzz = V.harmonics(V.driveCurve('Fuzz', 8, 60), 8);
+  const fuzz = V.harmonics(V.driveCurve('Fuzz', 1, 60), 8);
   assert.ok(fuzz[1] > 0.02, `H2 ${fuzz[1]}`);
+});
+
+test('drive curve follows the engine gains: noon distortion is already square on a soft note', () => {
+  // x = 1 is a DI note peaking at −12 dBFS; x = 0.25 a soft one (−24 dBFS).
+  const dist = V.driveCurve('Distortion', 5, 0);
+  assert.ok(dist(0.25) > 0.95, `dist(0.25) ${dist(0.25)}`);
+  const odClean = V.driveCurve('Overdrive', 0, 0);
+  assert.ok(Math.abs(odClean(0.1) / odClean(1) - 0.1 / Math.tanh(1)) < 0.02, 'drive 0: almost linear on soft notes');
+  const h3 = (model, drive) => V.harmonics(V.driveCurve(model, drive, 0), 4)[2];
+  assert.ok(h3('Overdrive', 10) > h3('Overdrive', 0) * 2);
+  assert.ok(Math.abs(V.driveCurve('Boost', 0, 0)(0.5) - 0.5) < 0.05, 'boost at 0 is unity');
+  // Distortion and Fuzz start from 22 and 30 dB of gain: even at 0 a normal note clips.
+  assert.ok(V.driveCurve('Distortion', 0, 0)(0.5) > 0.95, 'distortion at 0 clips a normal note');
+  assert.ok(V.driveCurve('Fuzz', 0, 0)(0.3) > 0.9, 'fuzz at 0 is already saturated');
 });
 
 test('delay taps: digital repeats every time, ping-pong alternates, multitap fractions, dual ratio', () => {

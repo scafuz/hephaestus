@@ -173,10 +173,11 @@ TEST(DriveNode, EveryModelIsFiniteOnLoudAndSilentInput) {
     }
 }
 
+// Boost is left out: its drive is a volume boost on purpose.
 TEST(DriveNode, ModelsHaveSimilarLoudnessAtTheSameDrive) {
     const auto in = ht::pluck(0.25f, 48000);
     std::vector<double> levels;
-    for (int m = 0; m < 5; ++m) {
+    for (int m = DriveNode::kOverdrive; m < static_cast<int>(DriveNode::kModelCount); ++m) {
         DriveNode d;
         initDrive(d, m, 5.0);
         levels.push_back(ht::rmsDb(ht::render(d, in, 64), 0, 24000));
@@ -185,9 +186,66 @@ TEST(DriveNode, ModelsHaveSimilarLoudnessAtTheSameDrive) {
     EXPECT_LT(*hi - *lo, 4.0);
 }
 
+namespace {
+
+// 3rd harmonic / fundamental of a 220 Hz sine of peak `amplitude` through a drive (tone wide open).
+double thirdHarmonicRatio(int model, double drive, float amplitude) {
+    DriveNode d;
+    initDrive(d, model, drive);
+    d.setParam(DriveNode::kTone, 12000.0);
+    const auto y = ht::render(d, ht::sine(220.0, amplitude, 24000), 64);
+    return ht::toneAmplitude(y, 660.0, 4800) / std::max(ht::toneAmplitude(y, 220.0, 4800), 1e-12);
+}
+
+// Level of the last quarter second against the first: how well a 2 s note sustains (dB, 0 = no decay).
+double sustainDb(const std::vector<float>& y) {
+    return ht::rmsDb(y, 84000, 96000) - ht::rmsDb(y, 2400, 14400);
+}
+
+} // namespace
+
+// At noon the distortions must distort a normal note, not only a hard pick
+// (a DI guitar peaks around −10 dBFS; a soft note or a tail is near −40).
+TEST(DriveNode, NoonSettingsSaturateLikePedals) {
+    EXPECT_GT(thirdHarmonicRatio(DriveNode::kDistortion, 5.0, 0.01f), 0.1);  // soft note: already clipped
+    EXPECT_GT(thirdHarmonicRatio(DriveNode::kFuzz, 5.0, 0.01f), 0.1);
+    EXPECT_GT(thirdHarmonicRatio(DriveNode::kOverdrive, 5.0, 0.1f), 0.1);    // firm pick: clearly driven
+    EXPECT_LT(thirdHarmonicRatio(DriveNode::kOverdrive, 0.0, 0.01f), 0.05);  // but it cleans up at 0
+}
+
+// Level 0 dB is unity: a typical note comes out about as loud as it went in, so
+// switching a drive on does not jump in volume and the next block gets a real signal.
+TEST(DriveNode, LevelZeroIsAboutUnity) {
+    const auto in = ht::pluck(0.16f, 48000); // rms ≈ −24 dBFS: a typical DI guitar
+    const double inDb = ht::rmsDb(in, 0, 24000);
+    for (int m = DriveNode::kOverdrive; m < static_cast<int>(DriveNode::kModelCount); ++m) {
+        DriveNode d;
+        initDrive(d, m, 5.0);
+        EXPECT_NEAR(ht::rmsDb(ht::render(d, in, 64), 0, 24000), inDb, 4.0) << m;
+    }
+    DriveNode boost;
+    initDrive(boost, DriveNode::kBoost, 0.0);
+    EXPECT_NEAR(ht::rmsDb(ht::render(boost, in, 64), 0, 24000), inDb, 1.5);
+}
+
+// Two drives in series: the second must still add saturation (more sustain),
+// as an overdrive pushing a distortion does.
+TEST(DriveNode, SecondDriveInSeriesAddsSustain) {
+    const auto in = ht::pluck(0.1f, 96000);
+    DriveNode first;
+    initDrive(first, DriveNode::kOverdrive, 5.0);
+    const auto one = ht::render(first, in, 64);
+    DriveNode second;
+    initDrive(second, DriveNode::kDistortion, 5.0);
+    const auto two = ht::render(second, one, 64);
+    EXPECT_GT(sustainDb(two), sustainDb(one) + 6.0);
+    EXPECT_GT(sustainDb(two), -6.0); // a distortion at noon holds the note
+}
+
 // Odd-harmonic ratio (3rd / fundamental) and crest factor tell the clippers apart.
 TEST(DriveNode, ModelsDifferInHarmonicsAndCrest) {
-    const auto in = ht::sine(200.0, 0.1f, 24000);
+    // −34 dBFS, a normal note: the models clip it differently (much louder and all of them are square).
+    const auto in = ht::sine(200.0, 0.02f, 24000);
     auto measure = [&](int model) {
         DriveNode d;
         initDrive(d, model, 6.0);
@@ -216,7 +274,7 @@ TEST(DriveNode, BiasAddsEvenHarmonics) {
         initDrive(d, DriveNode::kOverdrive, 6.0);
         d.setParam(DriveNode::kTone, 12000.0);
         d.setParam(DriveNode::kBias, bias);
-        const auto y = ht::render(d, ht::sine(200.0, 0.1f, 24000), 64);
+        const auto y = ht::render(d, ht::sine(200.0, 0.02f, 24000), 64);
         return ht::toneAmplitude(y, 400.0, 4800) / ht::toneAmplitude(y, 200.0, 4800);
     };
     EXPECT_LT(secondHarmonic(0.0), 0.01);
@@ -264,7 +322,7 @@ TEST(DriveNode, GateSilencesQuietInputAndPassesNotes) {
     const auto hiss = ht::render(d, ht::sine(3000.0, 0.001f, 24000), 64); // −60 dBFS "noise"
     EXPECT_LT(ht::rms(hiss, 12000), 1e-4);
     const auto note = ht::render(d, ht::sine(220.0, 0.1f, 24000), 64);
-    EXPECT_GT(ht::rms(note, 4800), 0.05);
+    EXPECT_GT(ht::rms(note, 4800), 0.02); // at unity level: about as loud as the input (0.07)
 }
 
 TEST(DriveNode, ShelvesShapeTheOutput) {

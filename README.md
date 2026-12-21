@@ -85,7 +85,7 @@ Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la consol
 |---|---|
 | Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (modelli Studio VCA, Opto, FET, Bus, Sustainer; mix parallelo, HPF sul sidechain, rilascio auto), `hep.limiter` (stereo, brickwall) |
 | Filtri | `hep.eq` (5 bande + HPF/LPF), `hep.wah` (pedale, auto, LFO) |
-| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri, in attesa delle IR) |
+| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD con guadagni da pedale: Overdrive 12–44 dB, Distortion 22–66 dB, Fuzz 30–65 dB; level 0 dB = volume del bypass, fino a +12 per spingere il blocco dopo; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri, in attesa delle IR) |
 | Modulazioni | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF sul wet), `hep.phaser` (Classic 4–12 stadi, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; anche auto-pan), `hep.rotary` (cabinet aperto/chiuso, distanza microfoni) |
 | Delay, riverbero | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter, ducking, width), `hep.reverb` (FDN a 16 linee: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in secondi) |
 | Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.tuner`, `hep.gain`, `hep.pan` |

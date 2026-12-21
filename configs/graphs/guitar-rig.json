@@ -4,11 +4,11 @@
   "nodes": [
     { "id": "gate",   "type": "hep.gate",   "params": { "threshold": -60, "range": -40, "attack": 0.5, "hold": 20, "release": 90, "hysteresis": 6 } },
     { "id": "comp",   "type": "hep.comp",   "params": { "threshold": -24, "ratio": 4, "attack": 8, "release": 120, "knee": 6, "makeup": 4 } },
-    { "id": "drive",  "type": "hep.drive",  "params": { "model": 1, "drive": 5.5, "tone": 4500, "level": -8 } },
+    { "id": "drive",  "type": "hep.drive",  "params": { "model": 1, "drive": 5.5, "tone": 4500, "level": 1 } },
     { "id": "cab",    "type": "hep.cabsim", "params": { "low_cut": 90, "high_cut": 5500 } },
     { "id": "delay",  "type": "hep.delay",  "params": { "time_ms": 380, "feedback": 30, "mix": 25, "ping_pong": 1 } },
     { "id": "reverb", "type": "hep.reverb", "params": { "decay": 1.4, "mix": 22 } },
-    { "id": "master", "type": "hep.gain",   "params": { "gain_db": 4 } }
+    { "id": "master", "type": "hep.gain",   "params": { "gain_db": 10 } }
   ],
   "connections": [
     { "from": "in:0",      "to": "gate:0" },

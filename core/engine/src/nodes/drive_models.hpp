@@ -26,17 +26,19 @@ struct ModelTraits {
     float biasOffset;     // clipper offset at bias ±100 % (asymmetry, even harmonics)
     float starveDepth;    // Fuzz: dead zone (input units) at bias −100 %: gating / sputter
     bool splitBass;       // Bass OD: lows below the crossover bypass the clipper
-    double trimDb;        // output normalisation: similar loudness across models
+    double trimDb;        // output normalisation: level 0 dB ≈ unity for a typical note
 };
 
 // clang-format off
 inline constexpr std::array<ModelTraits, kModelCount> kModels = {{
+    // Gains follow the pedals they stand for (drive 0..10): Overdrive 12–44 dB,
+    // Distortion 22–66 dB, Fuzz 30–65 dB, so noon already saturates a normal note.
     // base  /step  hpf    midHz  midDb Q    clip       bias   starve split  trim
-    {  0.0,  2.0,   30.0,  1000.0, 0.0, 0.7, kGentle,   0.30f, 0.0f,  false,   1.5}, // Boost
-    {  6.0,  3.6,  120.0,   720.0, 9.0, 0.7, kSoft,     0.30f, 0.0f,  false,  -4.7}, // Overdrive
-    { 10.0,  4.5,   90.0,  1000.0, 4.0, 0.8, kHard,     0.30f, 0.0f,  false,  -8.0}, // Distortion
-    { 20.0,  4.0,   40.0,  1000.0, 0.0, 0.7, kFuzzClip, 0.50f, 0.02f, false,  -8.6}, // Fuzz
-    {  6.0,  4.0,   30.0,   800.0, 4.0, 0.7, kSoft,     0.30f, 0.0f,  true,   -6.0}, // Bass OD
+    {  0.0,  2.0,   30.0,  1000.0, 0.0, 0.7, kGentle,   0.30f, 0.0f,  false,   0.0}, // Boost
+    { 12.0,  3.2,  120.0,   720.0, 9.0, 0.7, kSoft,     0.30f, 0.0f,  false, -20.0}, // Overdrive
+    { 22.0,  4.4,   90.0,  1000.0, 4.0, 0.8, kHard,     0.30f, 0.0f,  false, -23.0}, // Distortion
+    { 30.0,  3.5,   40.0,  1000.0, 0.0, 0.7, kFuzzClip, 0.50f, 0.02f, false, -23.5}, // Fuzz
+    { 10.0,  4.0,   30.0,   800.0, 4.0, 0.7, kSoft,     0.30f, 0.0f,  true,  -20.0}, // Bass OD
 }};
 // clang-format on
 
@@ -69,6 +71,8 @@ inline float clipCurve(Clip clip, float v) noexcept {
 
 // Offset clipper: the bias moves the operating point, f(v + a) − f(a) keeps
 // silence at zero; asymmetric clipping adds even harmonics (DC blocked later).
+// Like a real pedal, the effect is strongest short of full saturation: a
+// square wave keeps little but odd harmonics.
 inline float shape(Clip clip, float v, float offset, float deadZone) noexcept {
     const float s = clip == kFuzzClip ? starve(v, deadZone) : v;
     return clipCurve(clip, s + offset) - clipCurve(clip, offset);

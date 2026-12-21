@@ -161,7 +161,7 @@
           },
           drive: { name: 'Drive', description: 'Guadagno nello stadio di clipping (l\'escursione dipende dal modello)' },
           tone: { name: 'Tono', description: 'Passa-basso dopo il clipping' },
-          level: { name: 'Livello', description: 'Livello di uscita' },
+          level: { name: 'Livello', description: 'Livello di uscita; 0 dB è circa il volume della chitarra in bypass, sopra spinge il blocco successivo' },
           bass: { name: 'Bassi', description: 'Shelving basso a 120 Hz dopo il clipping' },
           treble: { name: 'Alti', description: 'Shelving alto a 3,2 kHz dopo il clipping' },
           blend: { name: 'Blend', description: 'Segnale pulito miscelato al distorto; 100 % è tutto pulito' },
