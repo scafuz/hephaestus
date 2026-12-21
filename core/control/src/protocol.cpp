@@ -93,6 +93,12 @@ ControlPlane::ParamOutcome ControlPlane::setParam(const std::string& nodeId, con
     return {true, applied, {}, {}};
 }
 
+double ControlPlane::setTempo(double bpm) {
+    graph_.tempoBpm = std::clamp(bpm, kMinTempoBpm, kMaxTempoBpm);
+    engine_.setTempo(graph_.tempoBpm);
+    return graph_.tempoBpm;
+}
+
 // --------------------------------------------------------- ProtocolHandler --
 
 ProtocolHandler::ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
@@ -144,6 +150,16 @@ ProtocolHandler::Outgoing ProtocolHandler::handleParam(const std::string& text, 
     return {{ack(idJson, {{"value", outcome.value}})}, {changed.dump()}};
 }
 
+ProtocolHandler::Outgoing ProtocolHandler::handleTempo(const std::string& text, const std::string& idJson) {
+    const json msg = json::parse(text);
+    const auto bpm = msg.find("bpm");
+    if (bpm == msg.end() || !bpm->is_number() || !std::isfinite(bpm->get<double>())) {
+        return {{errorMessage(idJson, "bad_request", "tempo.set needs number 'bpm'")}, {}};
+    }
+    const double applied = plane_.setTempo(bpm->get<double>());
+    return {{ack(idJson, {{"bpm", applied}})}, {json{{"type", "tempo"}, {"bpm", applied}}.dump()}};
+}
+
 ProtocolHandler::Outgoing ProtocolHandler::handleGraphLoad(const std::string& text, const std::string& idJson) {
     const json msg = json::parse(text);
     const auto graph = msg.find("graph");
@@ -189,6 +205,7 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "ping") return {{json{{"type", "pong"}, {"id", json::parse(idJson)}}.dump()}, {}};
     if (t == "param.set") return handleParam(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
+    if (t == "tempo.set") return handleTempo(text, idJson);
     if (t == "telemetry.reset") {
         telemetry_.resetHolds();
         return {{ack(idJson)}, {}};

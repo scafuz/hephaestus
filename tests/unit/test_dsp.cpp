@@ -1,3 +1,5 @@
+#include "hep/dsp/model_switch.hpp"
+#include "hep/dsp/tempo.hpp"
 #include "hep/dsp/svf.hpp"
 #include "hep/dsp/lfo.hpp"
 #include "hep/dsp/biquad.hpp"
@@ -141,4 +143,37 @@ TEST(Allpass1, KeepsMagnitude) {
         }
     }
     EXPECT_NEAR(outEnergy / inEnergy, 1.0, 1e-3);
+}
+
+TEST(Tempo, DivisionsFollowTheTempo) {
+    EXPECT_DOUBLE_EQ(hep::dsp::divisionSeconds(hep::dsp::kDivisionQuarter, 120.0), 0.5);
+    EXPECT_DOUBLE_EQ(hep::dsp::divisionSeconds(4, 120.0), 0.75);  // dotted quarter
+    EXPECT_NEAR(hep::dsp::divisionSeconds(8, 120.0), 1.0 / 6.0, 1e-12); // eighth triplet
+    EXPECT_DOUBLE_EQ(hep::dsp::divisionHz(6, 120.0), 4.0);          // eighths at 120 BPM
+    EXPECT_EQ(hep::dsp::divisionLabels().size(), hep::dsp::kDivisionCount);
+}
+
+TEST(ModelSwitch, FadesOutSwapsOnSilenceAndFadesIn) {
+    hep::dsp::ModelSwitch s;
+    s.prepare(48000.0, 1.0); // 48-sample fades
+    s.snap(0);
+    s.request(2);
+    bool swapped = false;
+    int swaps = 0;
+    float prev = 1.0f;
+    float maxStep = 0.0f;
+    for (int i = 0; i < 200; ++i) {
+        const float g = s.next(swapped);
+        if (swapped) {
+            ++swaps;
+            EXPECT_EQ(g, 0.0f);
+            EXPECT_EQ(s.current(), 2u);
+        }
+        maxStep = std::max(maxStep, std::abs(g - prev));
+        prev = g;
+    }
+    EXPECT_EQ(swaps, 1);
+    EXPECT_FLOAT_EQ(prev, 1.0f);
+    EXPECT_FALSE(s.switching());
+    EXPECT_LT(maxStep, 0.03f);
 }

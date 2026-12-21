@@ -233,6 +233,7 @@ struct GraphBuilder {
         g->numInputs_ = desc.numInputs;
         g->numOutputs_ = desc.numOutputs;
         g->maxBlockFrames_ = spec.maxBlockFrames;
+        g->tempoBpm_ = std::clamp(desc.tempoBpm, kMinTempoBpm, kMaxTempoBpm);
         g->sampleRate_ = spec.sampleRate;
 
         // Buffers: [0] silence, [1..numInputs] graph inputs, then node outputs.

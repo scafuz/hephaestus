@@ -112,3 +112,22 @@ TEST(GraphJson, DiagnosticsSerialise) {
     EXPECT_EQ(j[0]["severity"], "warning");
     EXPECT_EQ(j[0]["path"], "/x");
 }
+
+TEST(GraphJson, TempoIsOptionalAndRoundTrips) {
+    auto plain = parseGraphJson(kValid);
+    ASSERT_TRUE(plain.graph);
+    EXPECT_DOUBLE_EQ(plain.graph->tempoBpm, kDefaultTempoBpm);
+    EXPECT_EQ(graphToJson(*plain.graph).find("tempo"), std::string::npos); // default not written
+
+    auto doc = nlohmann::json::parse(kValid);
+    doc["tempo"] = 96.5;
+    auto withTempo = parseGraphJson(doc.dump());
+    ASSERT_TRUE(withTempo.graph);
+    EXPECT_DOUBLE_EQ(withTempo.graph->tempoBpm, 96.5);
+    EXPECT_DOUBLE_EQ(parseGraphJson(graphToJson(*withTempo.graph)).graph->tempoBpm, 96.5);
+
+    doc["tempo"] = 500;
+    const auto bad = parseGraphJson(doc.dump());
+    EXPECT_FALSE(bad.graph);
+    EXPECT_TRUE(hasPath(bad.errors, "/tempo"));
+}

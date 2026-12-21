@@ -322,3 +322,53 @@ TEST(Engine, ReportsLatencyOfPublishedGraph) {
     e.publish(compile(passthrough(2)));
     EXPECT_EQ(e.latencySamples(), 0u);
 }
+
+namespace {
+
+// Writes the tempo it sees into its output, to check what reaches the nodes.
+class TempoProbe final : public Node {
+public:
+    TempoProbe() {
+        d_.typeId = "test.tempo";
+        d_.name = "Tempo probe";
+        d_.numInputs = 1;
+        d_.numOutputs = 1;
+    }
+    const NodeDescriptor& descriptor() const noexcept override { return d_; }
+    void prepare(const PrepareSpec&) override {}
+    void reset() noexcept override {}
+    void setParam(std::uint32_t, double) noexcept override {}
+    void process(const ProcessContext& ctx, ConstAudioBus, AudioBus out) noexcept override {
+        for (std::uint32_t i = 0; i < ctx.frames; ++i) out.channels[0][i] = static_cast<float>(ctx.tempoBpm);
+    }
+
+private:
+    NodeDescriptor d_;
+};
+
+} // namespace
+
+TEST(Engine, TempoComesFromTheGraphAndCanChangeLive) {
+    NodeRegistry r;
+    r.add("test.tempo", [](const NodeConfig&) { return std::make_unique<TempoProbe>(); });
+    GraphDesc g;
+    g.numInputs = 1;
+    g.numOutputs = 1;
+    g.tempoBpm = 90.0;
+    g.nodes = {{"t", "test.tempo", {}, {}}};
+    g.connections = {{Endpoint::graphInput(0), Endpoint::node("t", 0)}, {Endpoint::node("t", 0), Endpoint::graphOutput(0)}};
+    auto compiled = compileGraph(g, r, {48000.0, 32});
+    ASSERT_TRUE(compiled.ok());
+    Engine engine;
+    engine.publish(std::move(compiled.graph));
+    std::vector<float> in(32, 0.0f), out(32);
+    const float* ip[1] = {in.data()};
+    float* op[1] = {out.data()};
+    engine.process(ip, 1, op, 1, 32);
+    EXPECT_FLOAT_EQ(out[0], 90.0f);
+    engine.setTempo(133.0);
+    engine.process(ip, 1, op, 1, 32);
+    EXPECT_FLOAT_EQ(out[31], 133.0f);
+    engine.setTempo(5.0);
+    EXPECT_DOUBLE_EQ(engine.tempo(), kMinTempoBpm);
+}

@@ -63,6 +63,10 @@ public:
     TelemetrySnapshot readTelemetry();
     // Latency of the most recently published graph.
     std::uint32_t latencySamples() const;
+    // Global tempo seen by every node (ProcessContext::tempoBpm). publish()
+    // sets it from the graph; tap tempo or a MIDI clock change it later.
+    void setTempo(double bpm) noexcept;
+    double tempo() const noexcept;
 
     // --- audio thread -----------------------------------------------------
     // Any frame count: blocks larger than the graph's maxBlockFrames are split.
@@ -97,6 +101,7 @@ private:
     CompiledGraph* active_ = nullptr; // audio thread only (and destructor)
     std::uint64_t nextGeneration_ = 1;          // control thread only
     std::atomic<std::uint32_t> latency_{0};
+    std::atomic<double> tempo_{kDefaultTempoBpm};
 
     CompiledGraph* published_ = nullptr; // control thread: latest published (alive until superseded)
     std::array<LevelMeter, kMaxGraphPorts> inputMeters_{};

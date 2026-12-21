@@ -42,6 +42,7 @@ Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`,
 | `graph.load` | `graph` (documento grafo v1) | Validazione e compilazione fuori dal thread audio, poi sostituzione atomica. Se fallisce non cambia nulla e si riceve `error` con `diagnostics`. Se riesce, tutti i client ricevono `graph`. |
 | `get` | `what`: `hello`, `catalog`, `setup` o `graph` | Rinvia il documento. |
 | `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
+| `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). |
 | `ping` | | `pong` |
 
 Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al massimo uno ogni 16 ms): basta chiamare `setParam` a ogni movimento.
@@ -76,6 +77,8 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 **`setup`**: device negoziato e porte, con `channel: null` se la porta non è collegata su quel device (ADR-0002). In simulazione è un device virtuale con le porte del grafo.
 
 **`graph`**: `generation` e `graph`, il documento corrente con i valori live dei parametri: è quello che si salva in un preset.
+
+**`tempo`**: `bpm`. Il tempo globale è cambiato (tap tempo, ±). I parametri a tempo dei nodi (`sync` + `division`) lo seguono.
 
 **`param`**: `node`, `param`, `value`. Un parametro è cambiato, da qualsiasi client o (in futuro) da MIDI.
 

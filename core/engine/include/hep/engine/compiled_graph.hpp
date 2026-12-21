@@ -43,6 +43,8 @@ public:
     double sampleRate() const noexcept { return sampleRate_; }
     // Worst-case latency from any graph input to any graph output.
     std::uint32_t latencySamples() const noexcept { return latencySamples_; }
+    // Tempo the graph was saved with; Engine::publish makes it the global tempo.
+    double tempoBpm() const noexcept { return tempoBpm_; }
     std::uint32_t nodeCount() const noexcept { return static_cast<std::uint32_t>(nodes_.size()); }
     // Assigned by Engine::publish (0 = never published).
     std::uint64_t generation() const noexcept { return generation_; }
@@ -89,6 +91,7 @@ private:
     std::uint32_t maxBlockFrames_ = 0;
     double sampleRate_ = 0.0;
     std::uint32_t latencySamples_ = 0;
+    double tempoBpm_ = 120.0;
     std::uint32_t firstGraphInputBuffer_ = 1;
     std::uint64_t generation_ = 0;
 

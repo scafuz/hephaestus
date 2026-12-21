@@ -143,3 +143,19 @@ TEST_F(Fixture, OversizedGraphsAreRejected) {
                                     nodes + R"(],"connections":[]}})");
     EXPECT_EQ(only(out)["code"], "invalid_graph");
 }
+
+TEST_F(Fixture, TempoSetClampsBroadcastsAndIsSavedWithTheGraph) {
+    const auto out = handler.handle(R"({"type":"tempo.set","id":7,"bpm":140.5})");
+    const json ack = only(out);
+    EXPECT_EQ(ack["id"], 7);
+    EXPECT_DOUBLE_EQ(ack["bpm"].get<double>(), 140.5);
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    EXPECT_EQ(json::parse(out.broadcast[0])["type"], "tempo");
+    EXPECT_DOUBLE_EQ(engine->tempo(), 140.5);
+    EXPECT_DOUBLE_EQ(json::parse(handler.graphMessage())["graph"]["tempo"].get<double>(), 140.5);
+
+    handler.handle(R"({"type":"tempo.set","bpm":1000})");
+    EXPECT_DOUBLE_EQ(engine->tempo(), kMaxTempoBpm);
+    const json bad = only(handler.handle(R"({"type":"tempo.set","id":8,"bpm":"fast"})"));
+    EXPECT_EQ(bad["type"], "error");
+}

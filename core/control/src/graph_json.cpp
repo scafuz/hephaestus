@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <charconv>
+#include <cmath>
 #include <stdexcept>
 
 namespace hep::control {
@@ -28,6 +29,7 @@ public:
         GraphDesc g;
         readVersion(doc);
         readIo(doc, g);
+        readTempo(doc, g);
         readNodes(doc, g);
         readConnections(doc, g);
         return finish(std::move(g));
@@ -79,6 +81,18 @@ private:
         }
         g.numInputs = readUint(*it, "inputs", "/io");
         g.numOutputs = readUint(*it, "outputs", "/io");
+    }
+
+    // Optional global tempo; absent = kDefaultTempoBpm.
+    void readTempo(const json& doc, GraphDesc& g) {
+        const auto it = doc.find("tempo");
+        if (it == doc.end()) return;
+        if (!it->is_number() || !std::isfinite(it->get<double>()) || it->get<double>() < kMinTempoBpm ||
+            it->get<double>() > kMaxTempoBpm) {
+            error("/tempo", "'tempo' must be a number of BPM between 30 and 300");
+            return;
+        }
+        g.tempoBpm = it->get<double>();
     }
 
     template <typename Map>
@@ -297,10 +311,11 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
         }
         connections.push_back(std::move(jc));
     }
-    const json doc = {{"version", kGraphFormatVersion},
-                      {"io", {{"inputs", graph.numInputs}, {"outputs", graph.numOutputs}}},
-                      {"nodes", std::move(nodes)},
-                      {"connections", std::move(connections)}};
+    json doc = {{"version", kGraphFormatVersion},
+                {"io", {{"inputs", graph.numInputs}, {"outputs", graph.numOutputs}}},
+                {"nodes", std::move(nodes)},
+                {"connections", std::move(connections)}};
+    if (graph.tempoBpm != kDefaultTempoBpm) doc["tempo"] = graph.tempoBpm;
     return doc.dump(indent);
 }
 

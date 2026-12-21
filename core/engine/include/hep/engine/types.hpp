@@ -22,7 +22,12 @@ struct PrepareSpec {
 struct ProcessContext {
     std::uint32_t frames = 0; // always <= PrepareSpec::maxBlockFrames
     bool offline = false;     // true while a DAW renders faster than real time
+    double tempoBpm = 120.0;  // global tempo, for tempo-synced parameters (kMinTempoBpm..kMaxTempoBpm)
 };
+
+inline constexpr double kMinTempoBpm = 30.0;
+inline constexpr double kMaxTempoBpm = 300.0;
+inline constexpr double kDefaultTempoBpm = 120.0;
 
 // Non-owning views of planar audio channels.
 struct AudioBus {

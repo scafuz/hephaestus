@@ -42,6 +42,9 @@ public:
     };
     ParamOutcome setParam(const std::string& nodeId, const std::string& paramId, double value);
 
+    // Global tempo (tap tempo, ±, later MIDI clock). Returns the applied BPM.
+    double setTempo(double bpm);
+
     const GraphDesc& graph() const noexcept { return graph_; }
     std::uint64_t generation() const noexcept { return generation_; }
     const PrepareSpec& spec() const noexcept { return spec_; }
@@ -91,6 +94,7 @@ private:
     Outgoing handleGet(const std::string& what, const std::string& idJson) const;
     Outgoing handleParam(const std::string& text, const std::string& idJson);
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
+    Outgoing handleTempo(const std::string& text, const std::string& idJson);
 
     ControlPlane& plane_;
     const NodeRegistry& registry_;

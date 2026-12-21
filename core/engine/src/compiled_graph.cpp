@@ -53,7 +53,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
     }
 
     using Clock = std::chrono::steady_clock;
-    const ProcessContext nodeCtx{frames, ctx.offline};
+    const ProcessContext nodeCtx{frames, ctx.offline, ctx.tempoBpm};
     for (std::size_t n = 0; n < nodes_.size(); ++n) {
         NodeSlot& slot = nodes_[n];
         for (std::uint32_t k = 0; k < slot.numInputs; ++k) {

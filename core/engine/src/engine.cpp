@@ -32,6 +32,7 @@ std::uint64_t Engine::publish(std::unique_ptr<CompiledGraph> graph) {
     const std::uint64_t generation = nextGeneration_++;
     graph->generation_ = generation;
     latency_.store(graph->latencySamples(), std::memory_order_relaxed);
+    setTempo(graph->tempoBpm());
     // If the audio thread has not picked up the previous pending graph yet, it
     // never will: we own it again and destroy it here.
     published_ = graph.get();
@@ -89,6 +90,13 @@ TelemetrySnapshot Engine::readTelemetry() {
 
 std::uint32_t Engine::latencySamples() const { return latency_.load(std::memory_order_relaxed); }
 
+void Engine::setTempo(double bpm) noexcept {
+    if (!std::isfinite(bpm)) return;
+    tempo_.store(std::clamp(bpm, kMinTempoBpm, kMaxTempoBpm), std::memory_order_relaxed);
+}
+
+double Engine::tempo() const noexcept { return tempo_.load(std::memory_order_relaxed); }
+
 // ------------------------------------------------------------------ audio --
 
 void Engine::adoptPendingGraph() noexcept {
@@ -133,6 +141,7 @@ void Engine::runGraph(const float* const* inputs, std::uint32_t numInputs, float
     const std::uint32_t nIn = std::min(numInputs, kMaxGraphPorts);
     const std::uint32_t nOut = std::min(numOutputs, kMaxGraphPorts);
     const std::uint32_t chunk = active_->maxBlockFrames();
+    const double tempo = tempo_.load(std::memory_order_relaxed);
 
     for (std::uint32_t offset = 0; offset < frames; offset += chunk) {
         const std::uint32_t n = std::min(chunk, frames - offset);
@@ -142,7 +151,7 @@ void Engine::runGraph(const float* const* inputs, std::uint32_t numInputs, float
         for (std::uint32_t ch = 0; ch < nOut; ++ch) {
             outScratch_[ch] = outputs[ch] != nullptr ? outputs[ch] + offset : nullptr;
         }
-        active_->process(ProcessContext{n, offline}, ConstAudioBus{inScratch_.data(), nIn},
+        active_->process(ProcessContext{n, offline, tempo}, ConstAudioBus{inScratch_.data(), nIn},
                          AudioBus{outScratch_.data(), nOut});
     }
 
