@@ -37,7 +37,7 @@
       "id": "reverb",
       "type": "hep.reverb",
       "params": {
-        "decay": 80,
+        "decay": 2.8,
         "mix": 35
       },
       "config": {

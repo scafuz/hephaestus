@@ -7,7 +7,7 @@
     { "id": "drive",  "type": "hep.drive",  "params": { "model": 1, "drive": 5.5, "tone": 4500, "level": -8 } },
     { "id": "cab",    "type": "hep.cabsim", "params": { "low_cut": 90, "high_cut": 5500 } },
     { "id": "delay",  "type": "hep.delay",  "params": { "time_ms": 380, "feedback": 30, "mix": 25, "ping_pong": 1 } },
-    { "id": "reverb", "type": "hep.reverb", "params": { "decay": 55, "mix": 22 }, "config": { "channels": 2 } },
+    { "id": "reverb", "type": "hep.reverb", "params": { "decay": 1.4, "mix": 22 }, "config": { "channels": 2 } },
     { "id": "master", "type": "hep.gain",   "config": { "channels": 2 }, "params": { "gain_db": 4 } }
   ],
   "connections": [
