@@ -57,10 +57,11 @@
         title: 'Libreria blocchi',
         search: 'Cerca',
         searchPlaceholder: 'es. delay, chorus…',
-        hint: 'Trascina un blocco su un cavo per inserirlo. Clic: lo aggiunge dopo il blocco selezionato. Doppio clic su un blocco apre il suo editor. Canc rimuove il blocco selezionato. T = tap tempo.',
+        hint: 'Trascina un blocco su un cavo per inserirlo; trascina un blocco del grafo su un altro cavo per spostarlo. Parallelo crea rami paralleli (split e mix). Clic: lo aggiunge dopo il blocco selezionato. Doppio clic su un blocco apre il suo editor. Canc rimuove il blocco selezionato. T = tap tempo.',
         empty: 'Nessun blocco',
       },
       graph: {
+        branch: 'Ramo {n}', emptyBranch: 'vuoto · trascina un blocco', emptyBranchTitle: 'Ramo vuoto: il segnale passa invariato. Trascina qui un blocco per metterlo in questo ramo',
         dragToMove: 'Trascina su un cavo per spostare il blocco', branches: '{n} rami', maxBranches: 'Al massimo {max} rami', cannotMoveRouting: 'Split e mix non si spostano: eliminali per togliere il parallelo',
         title: 'Grafo · {inputs} IN · {outputs} OUT',
         nodes: 'Nodi {count} / {max}',

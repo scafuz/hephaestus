@@ -280,6 +280,25 @@
           'Through-zero': 'Through-zero: il ritardo passa per lo zero rispetto a un dry ritardato, il "jet" profondo del nastro.',
         },
       },
+      'hep.split': {
+        name: 'Split',
+        description: 'Manda il segnale a rami paralleli',
+      },
+      'hep.mix': {
+        name: 'Mix',
+        description: 'Somma i rami paralleli, ognuno con il suo livello',
+        params: {
+          level_1: { name: 'Livello ramo 1', description: 'Livello del ramo 1 nel mix; -60 dB lo silenzia' },
+          level_2: { name: 'Livello ramo 2', description: 'Livello del ramo 2 nel mix; -60 dB lo silenzia' },
+          level_3: { name: 'Livello ramo 3', description: 'Livello del ramo 3 nel mix; -60 dB lo silenzia' },
+          level_4: { name: 'Livello ramo 4', description: 'Livello del ramo 4 nel mix; -60 dB lo silenzia' },
+          level_5: { name: 'Livello ramo 5', description: 'Livello del ramo 5 nel mix; -60 dB lo silenzia' },
+          level_6: { name: 'Livello ramo 6', description: 'Livello del ramo 6 nel mix; -60 dB lo silenzia' },
+          level_7: { name: 'Livello ramo 7', description: 'Livello del ramo 7 nel mix; -60 dB lo silenzia' },
+          level_8: { name: 'Livello ramo 8', description: 'Livello del ramo 8 nel mix; -60 dB lo silenzia' },
+          level: { name: 'Livello uscita', description: 'Livello dei rami sommati' },
+        },
+      },
       'hep.gain': {
         name: 'Gain',
         description: 'Livello, mute e polarità, con smoothing',

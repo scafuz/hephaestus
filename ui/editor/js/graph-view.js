@@ -20,6 +20,7 @@
   const ROW_GAP = 34;      // .graph-grid row gap (editor.css)
   const RETURN_INSET = 14;
   const STEREO_GAP = 2.5;  // px between the centre of a stereo cable and each of its two lines
+  const LANE = 7;          // px between the return lanes of parallel branches
 
   /** Splits column elements into rows that fit `width` (at least two per row). */
   function chunkRows(items, width) {
@@ -37,6 +38,46 @@
     }
     if (row.length) rows.push(row);
     return rows;
+  }
+
+  const SLOT_SEP = '~'; // id of an empty branch's placeholder: "<split>~<branch>"
+
+  /**
+   * Empty branches (split → mix directly) get a placeholder in the layout, so
+   * parallel branches stack in columns instead of running behind other blocks.
+   * @returns {{layoutGraph: object, slots: Map<string, {id: string, split: string, branch: number, key: string}>}}
+   */
+  function withSlots(graph) {
+    const slots = new Map();
+    const extra = [];
+    for (const c of G.cables(graph)) {
+      const from = graph.nodes.find((n) => n.id === c.from);
+      if (!from || from.type !== G.SPLIT || G.pairOf(graph, c.from) !== c.to) continue;
+      const id = c.from + SLOT_SEP + c.fromBranch;
+      slots.set(c.key, { id, split: c.from, branch: c.fromBranch, key: c.key });
+      extra.push({ from: G.endOf(c.from, 0), to: G.endOf(id, 0) }, { from: G.endOf(id, 0), to: G.endOf(c.to, 0) });
+    }
+    const layoutGraph = Object.assign({}, graph, {
+      nodes: graph.nodes.concat([...slots.values()].map((s) => ({ id: s.id, type: 'slot' }))),
+      connections: graph.connections.concat(extra),
+    });
+    return { layoutGraph, slots };
+  }
+
+  /** Branch a block sits in (walking back to the nearest split), to stack branches in order. */
+  function branchRank(graph, id) {
+    if (id.includes(SLOT_SEP)) return Number(id.split(SLOT_SEP)[1]);
+    let cur = id;
+    for (let guard = 0; guard <= graph.nodes.length; guard++) {
+      const c = graph.connections.find((x) => G.parseEnd(x.to).node === cur);
+      if (!c) return 0;
+      const f = G.parseEnd(c.from);
+      const node = graph.nodes.find((n) => n.id === f.node);
+      if (!node) return 0;
+      if (node.type === G.SPLIT) return G.branchOf(node, f.port);
+      cur = f.node;
+    }
+    return 0;
   }
 
   /**
@@ -96,11 +137,37 @@
       return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
     }
 
-    function cablePath(a, b) {
+    /** Placeholder of an empty branch: a drop target for library blocks and moved blocks. */
+    function slotEl(slot) {
+      const root = el('div', { class: 'branch-slot', 'data-node': slot.id, title: I18n.t('graph.emptyBranchTitle') },
+        el('span', { class: 'etch', text: I18n.t('graph.branch', { n: slot.branch + 1 }) }),
+        el('span', { class: 'sub', text: I18n.t('graph.emptyBranch') }));
+      root.ondragover = (e) => {
+        const types = e.dataTransfer.types;
+        if (!types.includes(DRAG_TYPE) && !types.includes(NODE_DRAG)) return;
+        e.preventDefault();
+        root.classList.add('drop');
+      };
+      root.ondragleave = () => root.classList.remove('drop');
+      root.ondrop = (e) => {
+        e.preventDefault();
+        root.classList.remove('drop');
+        host.classList.remove('moving');
+        const moved = e.dataTransfer.getData(NODE_DRAG);
+        if (moved) return actions.onMove(slot.key, moved);
+        const type = e.dataTransfer.getData(DRAG_TYPE);
+        if (type) actions.onInsert(slot.key, type);
+      };
+      return root;
+    }
+
+    function cablePath(a, b, lane) {
       if (b.x < a.x) {
         // Next row: out to the right, down into the gap under a's row, back left, down into b.
-        const midY = a.rowBottom + ROW_GAP / 2;
-        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET} V ${midY} H ${b.x - RETURN_INSET} V ${b.y} H ${b.x}`;
+        // Each parallel branch takes its own lane so the returns do not overlap.
+        const off = lane * LANE;
+        const midY = a.rowBottom + ROW_GAP / 2 - LANE + off;
+        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET + off} V ${midY} H ${b.x - RETURN_INSET - off} V ${b.y} H ${b.x}`;
       }
       const dx = Math.max(24, (b.x - a.x) / 2);
       return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
@@ -124,47 +191,55 @@
       svg.setAttribute('width', String(grid.scrollWidth));
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
+      const { slots } = withSlots(graph);
       for (const c of G.cables(graph)) {
         const a = anchor(c.from, 'out', c.fromBranch);
         const b = anchor(c.to, 'in', c.toBranch);
         if (!a || !b) continue;
-        const d = cablePath(a, b);
-        const stereo = c.edges.length > 1;
-        const hit = document.createElementNS(SVG, 'path');
-        hit.setAttribute('d', d);
-        hit.setAttribute('class', 'hit');
-        // Stereo: two thin parallel lines (left above, right below); mono: one line.
-        const lines = (stereo ? [['cable side l', -STEREO_GAP], ['cable side r', STEREO_GAP]] : [['cable', 0]]).map(([cls, dy]) => {
-          const line = document.createElementNS(SVG, 'path');
-          line.setAttribute('d', d);
-          line.setAttribute('class', cls);
-          if (dy) line.setAttribute('transform', `translate(0 ${dy})`);
-          return line;
-        });
-        const setDrop = (on) => lines.forEach((l) => l.classList.toggle('drop', on));
-        const title = document.createElementNS(SVG, 'title');
-        title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: c.from, to: c.to });
-        hit.append(title);
-        hit.ondragover = (e) => {
-          const types = e.dataTransfer.types;
-          if (!types.includes(DRAG_TYPE) && !types.includes(NODE_DRAG)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = types.includes(NODE_DRAG) ? 'move' : 'copy';
-          setDrop(true);
-        };
-        hit.ondragleave = () => setDrop(false);
-        hit.ondrop = (e) => {
-          e.preventDefault();
-          setDrop(false);
-          host.classList.remove('moving');
-          const moved = e.dataTransfer.getData(NODE_DRAG);
-          if (moved) return actions.onMove(c.key, moved);
-          const type = e.dataTransfer.getData(DRAG_TYPE);
-          if (type) actions.onInsert(c.key, type);
-        };
-        svg.append(hit, ...lines);
-        cableEls.push(...lines);
+        const lane = Math.max(c.fromBranch, c.toBranch);
+        const slot = slots.get(c.key);
+        // An empty branch runs through its placeholder: two segments, one cable.
+        const segments = slot && anchor(slot.id, 'in') ? [[a, anchor(slot.id, 'in')], [anchor(slot.id, 'out'), b]] : [[a, b]];
+        for (const [p, q] of segments) drawSegment(c, cablePath(p, q, lane));
       }
+    }
+
+    function drawSegment(c, d) {
+      const stereo = c.edges.length > 1;
+      const hit = document.createElementNS(SVG, 'path');
+      hit.setAttribute('d', d);
+      hit.setAttribute('class', 'hit');
+      // Stereo: two thin parallel lines (left above, right below); mono: one line.
+      const lines = (stereo ? [['cable side l', -STEREO_GAP], ['cable side r', STEREO_GAP]] : [['cable', 0]]).map(([cls, dy]) => {
+        const line = document.createElementNS(SVG, 'path');
+        line.setAttribute('d', d);
+        line.setAttribute('class', cls);
+        if (dy) line.setAttribute('transform', `translate(0 ${dy})`);
+        return line;
+      });
+      const setDrop = (on) => lines.forEach((l) => l.classList.toggle('drop', on));
+      const title = document.createElementNS(SVG, 'title');
+      title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: c.from, to: c.to });
+      hit.append(title);
+      hit.ondragover = (e) => {
+        const types = e.dataTransfer.types;
+        if (!types.includes(DRAG_TYPE) && !types.includes(NODE_DRAG)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = types.includes(NODE_DRAG) ? 'move' : 'copy';
+        setDrop(true);
+      };
+      hit.ondragleave = () => setDrop(false);
+      hit.ondrop = (e) => {
+        e.preventDefault();
+        setDrop(false);
+        host.classList.remove('moving');
+        const moved = e.dataTransfer.getData(NODE_DRAG);
+        if (moved) return actions.onMove(c.key, moved);
+        const type = e.dataTransfer.getData(DRAG_TYPE);
+        if (type) actions.onInsert(c.key, type);
+      };
+      svg.append(hit, ...lines);
+      cableEls.push(...lines);
     }
 
     /** Full rebuild: call when the graph, the catalog or the selection change. */
@@ -176,7 +251,13 @@
       const inLabel = usedIn.map((i) => portName(setup && setup.inputPorts, i, 'IN ')).join(' · ') || 'IN';
       const outLabel = usedOut.map((i) => portName(setup && setup.outputPorts, i, 'OUT ')).join(' · ') || 'OUT';
 
-      const cols = G.layout(graph).columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
+      const { layoutGraph, slots } = withSlots(graph);
+      const slotById = new Map([...slots.values()].map((s) => [s.id, s]));
+      const cols = G.layout(layoutGraph).columns.map((ids) => el('div', { class: 'graph-col' }, ...ids
+        .map((id, i) => ({ id, i, rank: branchRank(layoutGraph, id) }))
+        .sort((x, y) => x.rank - y.rank || x.i - y.i)
+        .map(({ id }) => {
+        if (slotById.has(id)) return slotEl(slotById.get(id));
         const node = graph.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
         const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id));

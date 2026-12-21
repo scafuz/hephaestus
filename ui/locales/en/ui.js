@@ -58,10 +58,11 @@
         title: 'Block library',
         search: 'Search',
         searchPlaceholder: 'e.g. delay, chorus…',
-        hint: 'Drag a block onto a cable to insert it. Click: adds it after the selected block. Double click a block to open its editor. Delete removes the selected block. T = tap tempo.',
+        hint: 'Drag a block onto a cable to insert it; drag a block of the graph onto another cable to move it. Parallel makes parallel branches (split and mix). Click: adds it after the selected block. Double click a block to open its editor. Delete removes the selected block. T = tap tempo.',
         empty: 'No blocks',
       },
       graph: {
+        branch: 'Branch {n}', emptyBranch: 'empty · drop a block', emptyBranchTitle: 'Empty branch: the signal passes unchanged. Drop a block here to put it in this branch',
         dragToMove: 'Drag onto a cable to move this block', branches: '{n} branches', maxBranches: 'At most {max} branches', cannotMoveRouting: 'A split or mix cannot be moved: delete it to undo the parallel',
         title: 'Graph · {inputs} IN · {outputs} OUT',
         nodes: 'Nodes {count} / {max}',
