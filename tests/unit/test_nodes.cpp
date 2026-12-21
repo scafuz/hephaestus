@@ -122,3 +122,192 @@ TEST(NodeRegistry, BuiltinsAndErrors) {
     NodeRegistry r2 = r;
     EXPECT_THROW(r2.add("hep.gain", &nodes::GainNode::create), std::invalid_argument);
 }
+
+// ---- hep.drive ------------------------------------------------------------
+
+#include "hep/engine/nodes/drive_node.hpp"
+#include "node_test_util.hpp"
+#include "signal_test_util.hpp"
+
+namespace {
+
+using nodes::DriveNode;
+namespace ht = hep::test;
+
+void initDrive(DriveNode& d, double model, double drive = 5.0) {
+    ht::initNode(d);
+    d.setParam(DriveNode::kModel, model);
+    d.setParam(DriveNode::kDrive, drive);
+    d.setParam(DriveNode::kLevel, 0.0);
+    d.reset();
+}
+
+} // namespace
+
+TEST(DriveNode, DescriptorListsModelsFirst) {
+    DriveNode d;
+    const auto& desc = d.descriptor();
+    ASSERT_EQ(desc.params.size(), 9u);
+    EXPECT_EQ(desc.params[DriveNode::kModel].id, "model");
+    EXPECT_EQ(desc.params[DriveNode::kModel].enumLabels.size(), 5u);
+    EXPECT_EQ(desc.params[DriveNode::kGate].id, "gate");
+    EXPECT_FALSE(desc.findParam("shape").has_value()); // retired: models + bias replace it
+    EXPECT_EQ(d.latencySamples(), dsp::Oversampler2x::kLatency);
+}
+
+TEST(DriveNode, EveryModelIsFiniteOnLoudAndSilentInput) {
+    for (int m = 0; m < 5; ++m) {
+        for (double bias : {-100.0, 0.0, 100.0}) {
+            DriveNode d;
+            initDrive(d, m, 10.0);
+            d.setParam(DriveNode::kBias, bias);
+            d.setParam(DriveNode::kBass, 12.0);
+            d.setParam(DriveNode::kTreble, 12.0);
+            const auto loud = ht::render(d, ht::sine(80.0, 1.0f, 9600), 64);
+            EXPECT_TRUE(ht::allFinite(loud)) << m;
+            EXPECT_LT(ht::rms(loud), 8.0) << m;
+            const auto silent = ht::render(d, std::vector<float>(48000, 0.0f), 64);
+            EXPECT_TRUE(ht::allFinite(silent)) << m;
+            EXPECT_LT(std::fabs(silent.back()), 1e-4f) << m << " bias " << bias;
+        }
+    }
+}
+
+TEST(DriveNode, ModelsHaveSimilarLoudnessAtTheSameDrive) {
+    const auto in = ht::pluck(0.25f, 48000);
+    std::vector<double> levels;
+    for (int m = 0; m < 5; ++m) {
+        DriveNode d;
+        initDrive(d, m, 5.0);
+        levels.push_back(ht::rmsDb(ht::render(d, in, 64), 0, 24000));
+    }
+    const auto [lo, hi] = std::minmax_element(levels.begin(), levels.end());
+    EXPECT_LT(*hi - *lo, 4.0);
+}
+
+// Odd-harmonic ratio (3rd / fundamental) and crest factor tell the clippers apart.
+TEST(DriveNode, ModelsDifferInHarmonicsAndCrest) {
+    const auto in = ht::sine(200.0, 0.1f, 24000);
+    auto measure = [&](int model) {
+        DriveNode d;
+        initDrive(d, model, 6.0);
+        d.setParam(DriveNode::kTone, 12000.0);
+        const auto y = ht::render(d, in, 64);
+        const double h1 = ht::toneAmplitude(y, 200.0, 4800);
+        const double h3 = ht::toneAmplitude(y, 600.0, 4800);
+        float peak = 0.0f;
+        for (std::size_t i = 4800; i < y.size(); ++i) peak = std::max(peak, std::fabs(y[i]));
+        return std::pair{h3 / h1, static_cast<double>(peak) / ht::rms(y, 4800)};
+    };
+    const auto boost = measure(DriveNode::kBoost);
+    const auto od = measure(DriveNode::kOverdrive);
+    const auto dist = measure(DriveNode::kDistortion);
+    const auto fuzz = measure(DriveNode::kFuzz);
+    EXPECT_LT(boost.first, 0.05);         // mild: almost clean
+    EXPECT_GT(od.first, boost.first * 3.0);
+    EXPECT_GT(dist.first, od.first);      // hard clipping: stronger odd harmonics
+    EXPECT_LT(dist.second, od.second);    // squarer wave: lower crest factor
+    EXPECT_LT(fuzz.second, boost.second); // fully saturated
+}
+
+TEST(DriveNode, BiasAddsEvenHarmonics) {
+    auto secondHarmonic = [](double bias) {
+        DriveNode d;
+        initDrive(d, DriveNode::kOverdrive, 6.0);
+        d.setParam(DriveNode::kTone, 12000.0);
+        d.setParam(DriveNode::kBias, bias);
+        const auto y = ht::render(d, ht::sine(200.0, 0.1f, 24000), 64);
+        return ht::toneAmplitude(y, 400.0, 4800) / ht::toneAmplitude(y, 200.0, 4800);
+    };
+    EXPECT_LT(secondHarmonic(0.0), 0.01);
+    EXPECT_GT(secondHarmonic(80.0), 0.05);
+}
+
+TEST(DriveNode, FuzzWithNegativeBiasGatesLowInput) {
+    auto levelDb = [](double bias) {
+        DriveNode d;
+        initDrive(d, DriveNode::kFuzz, 5.0);
+        d.setParam(DriveNode::kBias, bias);
+        return ht::rmsDb(ht::render(d, ht::sine(220.0, 0.005f, 24000), 64), 4800); // −46 dBFS
+    };
+    EXPECT_LT(levelDb(-100.0), levelDb(0.0) - 12.0);
+}
+
+TEST(DriveNode, BassOdKeepsTheLowEndThatDistortionLoses) {
+    auto lowDb = [](int model, float amplitude) {
+        DriveNode d;
+        initDrive(d, model, 7.0);
+        const auto y = ht::render(d, ht::sine(50.0, amplitude, 48000), 64);
+        return 20.0 * std::log10(ht::toneAmplitude(y, 50.0, 9600));
+    };
+    // 20 dB more input: Bass OD's clean lows follow it, Distortion clips them flat.
+    EXPECT_GT(lowDb(DriveNode::kBassOd, 0.2f) - lowDb(DriveNode::kBassOd, 0.02f), 15.0);
+    EXPECT_LT(lowDb(DriveNode::kDistortion, 0.2f) - lowDb(DriveNode::kDistortion, 0.02f), 8.0);
+}
+
+TEST(DriveNode, FullBlendIsTheDrySignalDelayedByTheLatency) {
+    DriveNode d;
+    initDrive(d, DriveNode::kDistortion, 8.0);
+    d.setParam(DriveNode::kBlend, 100.0);
+    d.reset();
+    const auto in = ht::pluck(0.5f, 4800);
+    const auto y = ht::render(d, in, 64);
+    const std::uint32_t lat = d.latencySamples();
+    for (std::size_t i = lat; i < y.size(); ++i) ASSERT_NEAR(y[i], in[i - lat], 1e-6f) << i;
+}
+
+TEST(DriveNode, GateSilencesQuietInputAndPassesNotes) {
+    DriveNode d;
+    initDrive(d, DriveNode::kDistortion, 8.0);
+    d.setParam(DriveNode::kGate, -50.0);
+    d.reset();
+    const auto hiss = ht::render(d, ht::sine(3000.0, 0.001f, 24000), 64); // −60 dBFS "noise"
+    EXPECT_LT(ht::rms(hiss, 12000), 1e-4);
+    const auto note = ht::render(d, ht::sine(220.0, 0.1f, 24000), 64);
+    EXPECT_GT(ht::rms(note, 4800), 0.05);
+}
+
+TEST(DriveNode, ShelvesShapeTheOutput) {
+    auto bandLevel = [](int param, double db, double hz) {
+        DriveNode d;
+        initDrive(d, DriveNode::kBoost, 0.0);
+        d.setParam(DriveNode::kTone, 12000.0);
+        d.setParam(param, db);
+        d.reset();
+        return ht::toneAmplitude(ht::render(d, ht::sine(hz, 0.01f, 24000), 64), hz, 4800);
+    };
+    EXPECT_GT(bandLevel(DriveNode::kBass, 12.0, 50.0), 2.5 * bandLevel(DriveNode::kBass, 0.0, 50.0));
+    EXPECT_GT(bandLevel(DriveNode::kTreble, 12.0, 8000.0), 2.5 * bandLevel(DriveNode::kTreble, 0.0, 8000.0));
+}
+
+TEST(DriveNode, ModelSwitchWhilePlayingDoesNotClick) {
+    const auto in = ht::sine(110.0, 0.3f, 48000);
+    for (int from = 0; from < 5; ++from) {
+        const int to = (from + 2) % 5;
+        DriveNode d;
+        initDrive(d, from, 6.0);
+        const auto y = ht::render(d, in, 64, [&](std::uint32_t pos) {
+            if (pos == 24000) d.setParam(DriveNode::kModel, to);
+        });
+        const float steady = std::max(ht::maxStep(y, 12000, 24000), ht::maxStep(y, 36000, 48000));
+        EXPECT_LE(ht::maxStep(y, 24000, 36000), steady * 1.2f + 0.01f) << from << "->" << to;
+    }
+}
+
+TEST(DriveNode, OutputDoesNotDependOnBlockSize) {
+    const auto in = ht::pluck(0.4f, 24000);
+    for (int m = 0; m < 5; ++m) {
+        auto renderWith = [&](std::uint32_t block) {
+            DriveNode d;
+            initDrive(d, m, 6.0);
+            d.setParam(DriveNode::kBias, -60.0);
+            d.setParam(DriveNode::kGate, -60.0);
+            d.reset();
+            return ht::render(d, in, block, [&](std::uint32_t pos) {
+                if (pos == 8960) d.setParam(DriveNode::kModel, (m + 1) % 5); // 8960 = 20 · 448 = 20 · 7 · 64
+                if (pos == 12096) d.setParam(DriveNode::kTreble, 8.0);       // 27 · 448
+            });
+        };
+        EXPECT_EQ(renderWith(64), renderWith(7)) << m;
+    }
+}
