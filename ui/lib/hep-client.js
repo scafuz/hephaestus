@@ -61,7 +61,7 @@
     let flushTimer = null;
     let closed = false;
 
-    const state = { connected: false, hello: null, catalog: null, setup: null, graph: null, telemetry: null };
+    const state = { connected: false, hello: null, catalog: null, setup: null, graph: null, telemetry: null, assets: [] };
 
     function emit(type, payload) {
       for (const fn of listeners[type] || []) fn(payload, state);
@@ -86,6 +86,8 @@
         state[msg.type] = msg;
       } else if (msg.type === 'setup') {
         state.setup = msg.setup;
+      } else if (msg.type === 'assets') {
+        state.assets = Array.isArray(msg.assets) ? msg.assets : [];
       } else if (msg.type === 'param') {
         applyParam(msg);
       } else if (msg.type === 'tempo' && state.graph) {
@@ -161,6 +163,10 @@
       tempo() { return (state.graph && state.graph.graph.tempo) || DEFAULT_TEMPO_BPM; },
       setTempo(bpm) { return request({ type: 'tempo.set', bpm }); },
       resetPeaks() { return request({ type: 'telemetry.reset' }); },
+      // IR (.wav) or NAM model (.nam) into the engine's store; data is base64.
+      // The ack carries { asset, existed }; every client then gets 'assets'.
+      importAsset(name, data) { return request({ type: 'asset.import', name, data }); },
+      assets() { return state.assets; },
       close() { closed = true; if (ws) ws.close(); },
     };
   }

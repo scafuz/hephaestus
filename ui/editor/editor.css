@@ -129,6 +129,15 @@ footer { display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch; }
 .insp-head .who strong { font-size: 15px; color: var(--bright); }
 .insp-head .who span { font-size: 11px; color: var(--dim); }
 .insp-group { font-size: 10px; color: var(--dim); margin: 2px 0 -4px; }
+.asset-slot { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 6px 8px;
+              border: 1px dashed transparent; border-radius: 6px; background: var(--well); }
+.asset-slot .lab { grid-column: 1 / -1; font-size: 10px; color: var(--dim); }
+.asset-slot.drop { border-color: var(--amber); }
+.asset-slot.missing .asset-info { color: var(--red); }
+.asset-select { min-width: 0; font: 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); background: #090b0a;
+                border: 1px solid #070809; border-radius: 4px; padding: 3px 4px; }
+.asset-slot .mbtn { font-size: 10px; padding: 3px 8px; }
+.asset-info { grid-column: 1 / -1; font-size: 10px; color: var(--lcd-text); min-height: 1em; }
 .knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
 .ctl { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
 .ctl .cname { font-size: 10px; color: var(--label); text-align: center; }

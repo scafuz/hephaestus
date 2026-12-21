@@ -124,8 +124,32 @@
   /** Mono/stereo of a block, from the wiring of the current graph. */
   const channelsOf = (id) => G.channelMode(graphDoc(), catalog(), id);
 
+  // --- files of the blocks (IR, NAM: ADR-0003) -----------------------------------
+  const Assets = window.HepAssets;
+  function setAsset(nodeId, slot, assetId) {
+    enqueue((g) => (g.nodes.some((n) => n.id === nodeId) ? { doc: Assets.withAsset(g, nodeId, slot, assetId), select: nodeId } : null));
+  }
+  async function importAsset(nodeId, slot, file) {
+    const kind = Assets.kindOfFile(file.name);
+    if (kind !== slot.kind) return toast(t('toast.assetWrongKind', { name: file.name, kind: t('assets.kind.' + slot.kind) }));
+    if (file.size > Assets.MAX_BYTES) return toast(t('toast.assetTooLarge', { name: file.name, mb: Assets.MAX_BYTES >> 20 }));
+    toast(t('assets.importing', { name: file.name }));
+    try {
+      const data = Assets.toBase64(new Uint8Array(await file.arrayBuffer()));
+      const ack = await client.importAsset(file.name, data);
+      toast(t(ack.existed ? 'toast.assetExisted' : 'toast.assetImported', { name: ack.asset.name }));
+      setAsset(nodeId, slot.id, ack.asset.id);
+    } catch (e) {
+      toast(t('toast.assetRejected', { name: file.name }) + '\n' + describeError(e));
+    }
+  }
+
   const inspector = window.HepInspector.create($('inspector'), {
     channelsOf,
+    assets: () => client.assets(),
+    assetOf: (n, slot) => Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === n), slot),
+    setAsset,
+    importAsset,
     valueOf: (n, p) => client.valueOf(n, p),
     setParam,
     onRemove: remove,
@@ -241,6 +265,7 @@
     .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); })
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
+    .on('assets', () => inspector.refreshParams())
     .on('param', (m) => {
       inspector.refreshParams();
       blockEditor.onParam(m);
