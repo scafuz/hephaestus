@@ -30,6 +30,7 @@ add_executable(hep_tests
     unit/test_loop_player.cpp
     unit/test_telemetry.cpp
     unit/test_protocol.cpp
+    unit/test_delay.cpp
 )
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::control hep::offline nlohmann_json::nlohmann_json
