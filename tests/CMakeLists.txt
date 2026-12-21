@@ -32,9 +32,10 @@ add_executable(hep_tests
     unit/test_protocol.cpp
     unit/test_delay.cpp
     unit/test_reverb.cpp
+    unit/test_nam.cpp
 )
 target_link_libraries(hep_tests PRIVATE
-    hep::engine hep::audio hep::control hep::offline nlohmann_json::nlohmann_json
+    hep::engine hep::audio hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
     GTest::gtest_main hep::compile_options)
 target_compile_definitions(hep_tests PRIVATE
     HEP_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp"
