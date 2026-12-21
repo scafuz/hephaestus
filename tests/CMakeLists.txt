@@ -40,6 +40,7 @@ add_executable(hep_tests
     unit/test_impulse.cpp
     unit/test_amp.cpp
     unit/test_nam.cpp
+    unit/test_routing_nodes.cpp
 )
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
