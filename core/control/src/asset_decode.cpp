@@ -88,13 +88,31 @@ Decoded decodeIr(std::span<const std::uint8_t> bytes, double maxSeconds) {
     return d;
 }
 
+constexpr int kMaxContainerNesting = 2;
+
+std::string namShapeError(const json& doc, int nesting = 0);
+
+// A2 "SlimmableContainer": the weights live in config.submodels[].model, each a model of its own.
+std::string containerShapeError(const json& config, int nesting) {
+    if (nesting >= kMaxContainerNesting) return "containers nested too deeply";
+    const auto subs = config.find("submodels");
+    if (subs == config.end() || !subs->is_array() || subs->empty()) return "a container needs 'config.submodels'";
+    for (const json& sub : *subs) {
+        const auto model = sub.is_object() ? sub.find("model") : sub.end();
+        if (!sub.is_object() || model == sub.end()) return "a submodel needs a 'model'";
+        if (std::string err = namShapeError(*model, nesting + 1); !err.empty()) return "submodel: " + err;
+    }
+    return {};
+}
+
 // Shape checks only: NAM itself validates the architecture when a node loads it.
-std::string namShapeError(const json& doc) {
+std::string namShapeError(const json& doc, int nesting) {
     if (!doc.is_object()) return "a NAM model must be a JSON object";
     const auto arch = doc.find("architecture");
     if (arch == doc.end() || !arch->is_string() || arch->get<std::string>().empty()) return "missing 'architecture'";
     const auto config = doc.find("config");
     if (config == doc.end() || !config->is_object()) return "missing 'config'";
+    if (arch->get<std::string>() == "SlimmableContainer") return containerShapeError(*config, nesting);
     const auto weights = doc.find("weights");
     if (weights == doc.end() || !weights->is_array() || weights->empty()) return "missing 'weights'";
     if (!std::all_of(weights->begin(), weights->end(), [](const json& w) { return w.is_number(); })) {

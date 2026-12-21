@@ -381,3 +381,30 @@ TEST(AssetStore, KeepsTheOriginOfADownloadedFile) {
     ASSERT_TRUE(r2.ok);
     EXPECT_EQ(r2.info.origin.count("url"), 0u) << "only https links are kept";
 }
+
+namespace {
+std::string fixtureText(const char* name) {
+    std::ifstream f(std::string(HEP_SOURCE_DIR) + "/tests/fixtures/nam/" + name, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+}
+} // namespace
+
+TEST(AssetStore, ImportsA2SlimmableModels) {
+    AssetStore store(freshDir("a2"));
+    const std::string a2 = fixtureText("A2.nam");
+    ASSERT_FALSE(a2.empty());
+    const auto r = store.import("a2.nam", textBytes(a2));
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_NE(r.info.metadataJson.find("SlimmableContainer"), std::string::npos);
+    EXPECT_NE(store.find(r.info.id), nullptr);
+}
+
+TEST(AssetStore, RefusesAContainerWithoutUsableSubmodels) {
+    AssetStore store(freshDir("a2bad"));
+    auto doc = nlohmann::json::parse(fixtureText("A2.nam"));
+    doc["config"]["submodels"] = nlohmann::json::array();
+    EXPECT_EQ(store.import("x.nam", textBytes(doc.dump())).code, "invalid_asset");
+    doc = nlohmann::json::parse(fixtureText("A2.nam"));
+    doc["config"]["submodels"][0]["model"]["weights"] = "nope";
+    EXPECT_EQ(store.import("y.nam", textBytes(doc.dump())).code, "invalid_asset");
+}
