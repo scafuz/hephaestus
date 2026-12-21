@@ -3,7 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 using namespace hep;
@@ -70,4 +72,77 @@ TEST(RotaryNode, ZeroMixIsDry) {
         ASSERT_NEAR(y[0][i], dry, 1e-6f);
         ASSERT_NEAR(y[1][i], dry, 1e-6f);
     }
+}
+
+namespace {
+
+std::unique_ptr<Node> makeRotary() { return std::make_unique<RotaryNode>(); }
+
+StereoOut renderRotary(std::uint32_t model, double micCm, double hz) {
+    RotaryNode r;
+    initNode(r);
+    r.setParam(RotaryNode::kModel, model);
+    r.setParam(RotaryNode::kMicDistance, micCm);
+    r.reset();
+    return render(r, [hz](std::uint32_t n) { return sineAt(hz, n); }, 48000 * 2);
+}
+
+// Side over mid RMS of the last second: how wide the image is.
+double width(const StereoOut& y) {
+    std::vector<float> side(y[0].size()), mid(y[0].size());
+    for (std::size_t i = 0; i < side.size(); ++i) {
+        side[i] = 0.5f * (y[0][i] - y[1][i]);
+        mid[i] = 0.5f * (y[0][i] + y[1][i]);
+    }
+    return rms(side, 48000) / rms(mid, 48000);
+}
+
+// Peak-to-peak swing of the 10 ms envelope over the last second, relative to its mean.
+double amSwing(const std::vector<float>& y) {
+    const auto env = envelope(y, 480, 48000);
+    const auto [lo, hi] = std::minmax_element(env.begin(), env.end());
+    double mean = 0.0;
+    for (double v : env) mean += v;
+    return (*hi - *lo) / (mean / static_cast<double>(env.size()));
+}
+
+} // namespace
+
+TEST(RotaryNode, EveryModelIsAudible) { expectModelsAudible(makeRotary); }
+
+TEST(RotaryNode, OutputDoesNotDependOnBlockSize) { expectBlockSizeIndependent(makeRotary); }
+
+TEST(RotaryNode, ModelSwitchDoesNotClick) { expectModelSwitchIsSmooth(makeRotary); }
+
+TEST(RotaryNode, ClosedCabinetIsDarkerAndNarrower) {
+    const auto openHigh = renderRotary(RotaryNode::kOpen, 40.0, 6000.0);
+    const auto closedHigh = renderRotary(RotaryNode::kClosed, 40.0, 6000.0);
+    EXPECT_LT(rms(closedHigh[0], 48000), 0.6 * rms(openHigh[0], 48000)); // darker
+    const auto openMid = renderRotary(RotaryNode::kOpen, 40.0, 1500.0);
+    const auto closedMid = renderRotary(RotaryNode::kClosed, 40.0, 1500.0);
+    EXPECT_LT(width(closedMid), 0.7 * width(openMid)); // narrower
+}
+
+TEST(RotaryNode, FartherMicsHearLessModulation) {
+    // The drum's tremolo on a low tone (no Doppler there to beat with the
+    // room reflections).
+    const auto close = renderRotary(RotaryNode::kOpen, 10.0, 150.0);
+    const auto reference = renderRotary(RotaryNode::kOpen, 40.0, 150.0);
+    const auto far = renderRotary(RotaryNode::kOpen, 100.0, 150.0);
+    EXPECT_GT(amSwing(close[0]), amSwing(reference[0]));
+    EXPECT_GT(amSwing(reference[0]), 1.5 * amSwing(far[0]));
+}
+
+TEST(RotaryNode, FartherMicsSpreadTheImage) {
+    // The horn's tremolo reaches the two mics further apart in phase: the
+    // left and right envelopes of a horn tone drift towards opposition.
+    const auto envelopeCorrelation = [](double cm) {
+        RotaryNode r;
+        initNode(r);
+        r.setParam(RotaryNode::kMicDistance, cm);
+        r.reset();
+        const auto y = render(r, [](std::uint32_t n) { return sineAt(3000.0, n); }, 48000 * 5);
+        return correlation(envelope(y[0], 480, 48000), envelope(y[1], 480, 48000));
+    };
+    EXPECT_LT(envelopeCorrelation(100.0), envelopeCorrelation(10.0) - 0.5);
 }
