@@ -142,6 +142,11 @@
           lowCut: 'low cut {f}',
           highCut: 'high cut {f}',
         },
+        nam: {
+          title: 'Neural capture (NAM)',
+          empty: 'No model chosen: the signal passes through (choose or import a .nam file in the inspector)',
+          input: 'input {db} dB',
+        },
         amp: { title: 'Tone stack · presence and depth · 0 dB at the loudest band', foot: '{model} · {stages} triode stages · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Decay envelope · lows/mids (amber) and highs (blue) · early reflections',

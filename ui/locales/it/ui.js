@@ -141,6 +141,11 @@
           lowCut: 'taglio bassi {f}',
           highCut: 'taglio alti {f}',
         },
+        nam: {
+          title: 'Cattura neurale (NAM)',
+          empty: 'Nessun modello scelto: il segnale passa inalterato (scegli o importa un file .nam nell\'inspector)',
+          input: 'ingresso {db} dB',
+        },
         amp: { title: 'Tone stack · presence e depth · 0 dB sulla banda più forte', foot: '{model} · {stages} stadi a triodo · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',

@@ -157,3 +157,41 @@ TEST(Assets, PlainFactoriesStillWork) {
     EXPECT_NO_THROW(reg.create("hep.gain", {}));
     EXPECT_NO_THROW(reg.create("hep.gain", {}, {}));
 }
+
+namespace {
+// prepare() throws: a model that cannot run at the engine's rate.
+class FailsToPrepare final : public Node {
+public:
+    FailsToPrepare() {
+        d_.typeId = "test.fails";
+        d_.name = "Fails";
+        d_.category = "utility";
+        d_.numInputs = 1;
+        d_.numOutputs = 1;
+    }
+    const NodeDescriptor& descriptor() const noexcept override { return d_; }
+    void prepare(const PrepareSpec&) override { throw std::runtime_error("the model cannot run at this sample rate"); }
+    void reset() noexcept override {}
+    void setParam(std::uint32_t, double) noexcept override {}
+    void process(const ProcessContext&, ConstAudioBus, AudioBus) noexcept override {}
+
+private:
+    NodeDescriptor d_;
+};
+} // namespace
+
+TEST(Assets, AFailingPrepareIsADiagnosticOnTheNode) {
+    NodeRegistry r;
+    r.add("test.fails", [](const NodeConfig&) -> std::unique_ptr<Node> { return std::make_unique<FailsToPrepare>(); });
+    GraphDesc g;
+    g.numInputs = 1;
+    g.numOutputs = 1;
+    g.nodes = {{"f", "test.fails", {}, {}}};
+    g.connections = {{Endpoint::graphInput(0), Endpoint::node("f", 0)}, {Endpoint::node("f", 0), Endpoint::graphOutput(0)}};
+    CompileResult result;
+    ASSERT_NO_THROW(result = compileGraph(g, r, kSpec));
+    EXPECT_FALSE(result.ok());
+    ASSERT_EQ(result.errors.size(), 1u);
+    EXPECT_EQ(result.errors[0].path, "/nodes/0");
+    EXPECT_NE(result.errors[0].message.find("sample rate"), std::string::npos);
+}

@@ -13,4 +13,4 @@ add_library(hep::control ALIAS hep_control)
 target_include_directories(hep_control PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(hep_control
     PUBLIC hep::engine hep::audio hep::dsp
-    PRIVATE nlohmann_json::nlohmann_json hep::offline hep::compile_options)
+    PRIVATE nlohmann_json::nlohmann_json hep::offline hep::dsp_nam hep::compile_options)

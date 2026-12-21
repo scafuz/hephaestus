@@ -86,6 +86,18 @@
           level: { name: 'Livello' },
         },
       },
+      'hep.nam': {
+        name: 'NAM',
+        description: 'Cattura Neural Amp Modeler (ampli, pedale o rig completo)',
+        assets: {
+          model: { name: 'Modello', description: 'File .nam, WaveNet A1 o A2; altre frequenze vengono ricampionate' },
+        },
+        params: {
+          input: { name: 'Ingresso', description: 'Quanto spingi il modello, come la manopola d\'ingresso dell\'apparecchio catturato' },
+          output: { name: 'Uscita' },
+          normalize: { name: 'Normalizza', description: 'Porta il modello a un volume comune (−18 dB), quando il file lo misura' },
+        },
+      },
       'hep.ir': {
         name: 'IR Loader',
         description: 'Risposta all\'impulso di cassa o ambiente, latenza zero',

@@ -30,7 +30,7 @@
 
   const kindOf = (type) => ({
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
-    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.reverb': 'reverb',
+    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.nam': 'nam', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch',
   })[type] || 'none';
 
@@ -161,6 +161,16 @@
     return Object.assign(s, { title: T('ir.title'), foot: foot + cuts });
   }
 
+  function namScene(c) {
+    const asset = c.asset ? c.asset('model') : null;
+    if (!asset) return { big: '—', title: T('nam.title'), foot: T('nam.empty') };
+    const m = asset.metadata || {};
+    const big = m.name || asset.name.replace(/\.nam$/i, '');
+    const info = global.HepAssetPicker ? global.HepAssetPicker.infoText(asset) : '';
+    const kind = [m.gear_type, m.tone_type].filter(Boolean).join(' · ');
+    return { big, title: T('nam.title'), foot: [info, kind, T('nam.input', { db: fmt(c.p('input', 0)) })].filter(Boolean).join(' · ') };
+  }
+
   function reverbScene(c) {
     const decayParam = c.d.params.find((q) => q.id === 'decay');
     const rt60 = decayParam && decayParam.unit === 's' ? c.p('decay', 2) : 0.3 + c.p('decay', 60) / 100 * 5;
@@ -219,7 +229,7 @@
     return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: T('pitch.title'), foot: T('pitch.foot', { detune: fmt(c.p('detune', 0)), mix: Math.round(c.p('mix', 50)) }) };
   }
 
-  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 
@@ -271,6 +281,8 @@
       if (layerKind !== 'big') { layer.replaceChildren(el('span', { class: 'v-big' }), el('div', { class: 'v-cents' }, el('div', { class: 'needle' }))); layerKind = 'big'; }
       layer.querySelector('.v-big').textContent = s.big;
       const needle = layer.querySelector('.needle');
+      // The cents scale belongs to the tuner (cents: null = no note yet); other big readouts have none.
+      layer.querySelector('.v-cents').style.display = s.cents === undefined ? 'none' : '';
       needle.style.display = s.cents === null || s.cents === undefined ? 'none' : '';
       if (s.cents !== null && s.cents !== undefined) needle.style.left = (50 + Math.max(-50, Math.min(50, s.cents))) + '%';
     }

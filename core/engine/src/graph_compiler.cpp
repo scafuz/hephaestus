@@ -14,6 +14,13 @@
 namespace hep {
 namespace {
 
+// A node's prepare() failed: reported on that node instead of escaping compileGraph.
+struct PrepareFailure : std::runtime_error {
+    PrepareFailure(std::string where, const std::string& message) : std::runtime_error(message), path(std::move(where)) {}
+    std::string path;
+};
+
+
 constexpr double kMinConnectionGainDb = -120.0;
 constexpr double kMaxConnectionGainDb = 24.0;
 
@@ -373,7 +380,11 @@ struct GraphBuilder {
                                                          plan));
                 g->inputPlans_.push_back(plan);
             }
-            prepareNode(node, ns, spec);
+            try {
+                prepareNode(node, ns, spec);
+            } catch (const std::exception& e) { // e.g. a model that cannot run at this rate
+                throw PrepareFailure("/nodes/" + std::to_string(idx), e.what());
+            }
             for (std::uint32_t p = 0; p < d.numOutputs; ++p) {
                 bufferLatency[outputBase[idx] + p] = inLatency + node.latencySamples();
             }
@@ -422,7 +433,11 @@ CompileResult compileGraph(const GraphDesc& desc, const NodeRegistry& registry, 
     if (!result.errors.empty()) {
         return result;
     }
-    result.graph = GraphBuilder::build(desc, validated, spec, result.warnings);
+    try {
+        result.graph = GraphBuilder::build(desc, validated, spec, result.warnings);
+    } catch (const PrepareFailure& f) {
+        result.errors.push_back({Severity::Error, f.path, f.what()});
+    }
     return result;
 }
 

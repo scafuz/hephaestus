@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "NAM + IR",
+  "io": {
+    "inputs": 1,
+    "outputs": 2
+  },
+  "nodes": [
+    {
+      "id": "nam",
+      "type": "hep.nam",
+      "params": {}
+    },
+    {
+      "id": "fx",
+      "type": "hep.ir",
+      "params": {}
+    }
+  ],
+  "connections": [
+    {
+      "from": "in:0",
+      "to": "nam:0"
+    },
+    {
+      "from": "nam:0",
+      "to": "fx:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:1"
+    }
+  ]
+}

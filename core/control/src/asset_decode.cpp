@@ -2,6 +2,7 @@
 #include "json_limits.hpp"
 
 #include "hep/dsp/impulse.hpp"
+#include "hep/dsp/nam_model_check.hpp"
 #include "hep/offline/wav_io.hpp"
 
 #include <nlohmann/json.hpp>
@@ -126,6 +127,10 @@ Decoded decodeNam(std::span<const std::uint8_t> bytes) {
     const json doc = json::parse(text, nullptr, false);
     if (doc.is_discarded()) return failure("not a JSON file");
     if (const std::string err = namShapeError(doc); !err.empty()) return failure("not a NAM model: " + err);
+    // The engine's own check (weights count, sizes, supported architectures):
+    // a model that would not load in a block does not enter the library.
+    dsp::nam_check::Summary summary;
+    if (const std::string err = dsp::nam_check::check(doc, summary); !err.empty()) return failure("unsupported NAM model: " + err);
 
     Decoded d;
     auto asset = std::make_shared<Asset>();

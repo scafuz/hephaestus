@@ -14,6 +14,7 @@ add_library(hep_engine STATIC
     src/nodes/dual_mono_node.cpp
     src/nodes/cabsim_node.cpp
     src/nodes/ir_node.cpp
+    src/nodes/nam_node.cpp
     src/nodes/delay_node.cpp
     src/nodes/reverb_node.cpp
     src/nodes/comp_node.cpp
@@ -31,5 +32,5 @@ add_library(hep_engine STATIC
 )
 add_library(hep::engine ALIAS hep_engine)
 target_include_directories(hep_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(hep_engine PUBLIC hep::dsp PRIVATE hep::compile_options)
+target_link_libraries(hep_engine PUBLIC hep::dsp hep::dsp_nam PRIVATE hep::compile_options)
 target_compile_features(hep_engine PUBLIC cxx_std_20)

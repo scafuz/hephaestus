@@ -8,6 +8,7 @@
 #include "hep/engine/nodes/gain_node.hpp"
 #include "hep/engine/nodes/gate_node.hpp"
 #include "hep/engine/nodes/ir_node.hpp"
+#include "hep/engine/nodes/nam_node.hpp"
 #include "hep/engine/nodes/tuner_node.hpp"
 #include "hep/engine/nodes/pitch_node.hpp"
 #include "hep/engine/nodes/rotary_node.hpp"
@@ -38,6 +39,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::AmpNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::AmpNode::create));
     r.add(nodes::CabSimNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CabSimNode::create));
     r.add(nodes::IrNode::kTypeId, AssetNodeFactory(&nodes::IrNode::create));
+    r.add(nodes::NamNode::kTypeId, nodes::DualMonoNode::wrap(AssetNodeFactory(&nodes::NamNode::create)));
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);
     r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
     r.add(nodes::LimiterNode::kTypeId, &nodes::LimiterNode::create);

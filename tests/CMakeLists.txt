@@ -8,6 +8,7 @@ add_executable(hep_tests
     unit/test_graph_compiler.cpp
     unit/test_assets.cpp
     unit/test_ir_node.cpp
+    unit/test_nam_node.cpp
     unit/test_asset_store.cpp
     unit/test_engine.cpp
     unit/test_graph_json.cpp
