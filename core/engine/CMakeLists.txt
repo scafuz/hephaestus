@@ -14,6 +14,7 @@ add_library(hep_engine STATIC
     src/nodes/reverb_node.cpp
     src/nodes/comp_node.cpp
     src/nodes/gate_node.cpp
+    src/nodes/tremolo_node.cpp
     src/nodes/phaser_node.cpp
     src/nodes/flanger_node.cpp
     src/nodes/chorus_node.cpp
