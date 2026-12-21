@@ -23,6 +23,7 @@
       pitch: 'Pitch',
       reverb: 'Riverbero',
       utility: 'Utilità',
+      routing: 'Instradamento',
     },
     groups: {
       Advanced: 'Avanzate',

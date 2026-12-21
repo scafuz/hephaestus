@@ -54,6 +54,7 @@
         },
       },
       library: {
+        parallel: 'Parallel', parallelTitle: 'Split the signal into parallel branches and mix them back (drop it on a cable)',
         title: 'Block library',
         search: 'Search',
         searchPlaceholder: 'e.g. delay, chorus…',
@@ -61,6 +62,7 @@
         empty: 'No blocks',
       },
       graph: {
+        dragToMove: 'Drag onto a cable to move this block', branches: '{n} branches', maxBranches: 'At most {max} branches', cannotMoveRouting: 'A split or mix cannot be moved: delete it to undo the parallel',
         title: 'Graph · {inputs} IN · {outputs} OUT',
         nodes: 'Nodes {count} / {max}',
         chainLatency: 'Chain latency',
@@ -80,6 +82,7 @@
         out: 'OUT {n}',
       },
       inspector: {
+        branches: 'Branches: {n}', addBranch: '+ Branch', removeBranch: '− Branch {n}', removeBranchTitle: 'Remove this branch and its blocks (with two branches the parallel becomes a single chain)',
         title: 'Inspector',
         empty: 'Select a block in the graph',
         channels: 'Channels: {mode}',

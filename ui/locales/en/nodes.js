@@ -18,6 +18,7 @@
       pitch: 'Pitch',
       reverb: 'Reverb',
       utility: 'Utility',
+      routing: 'Routing',
     },
     nodes: {
       'hep.amp': {

@@ -1,6 +1,8 @@
 /*
  * Signal graph view: input ports → blocks in columns → output ports, with
- * SVG cables. A library block dropped on a cable is inserted there.
+ * SVG cables. A library block dropped on a cable is inserted there; a block
+ * of the graph dropped on a cable moves there. Split and mix (parallel
+ * routing) show one cable per branch.
  * Plain script: window.HepGraphView.
  */
 (function (global) {
@@ -10,7 +12,8 @@
   const G = global.HepGraph;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
-  const DRAG_TYPE = 'text/x-hep-type';
+  const DRAG_TYPE = 'text/x-hep-type';   // a library block being dragged
+  const NODE_DRAG = 'text/x-hep-node';   // a block of the graph being moved
   const MAX_IO_METERS = 4;
   const COL_W = 124 + 44;  // block width + column gap (editor.css)
   const IO_W = 84 + 44;
@@ -39,7 +42,7 @@
   /**
    * @param {HTMLElement} host
    * @param {{onSelect(id: string|null): void, onInsert(cableKey: string, type: string): void, onRemove(id: string): void,
-   *          onOpen(id: string): void}} actions
+   *          onOpen(id: string): void, onMove(cableKey: string, id: string): void}} actions
    */
   function create(host, actions) {
     let blocks = new Map(); // node id → { root, inM, outM, gr, cpu, read }
@@ -65,8 +68,17 @@
       const gr = grMeter ? grBar(6, 46, grMeter.min) : null;
       const cpu = el('span', { class: 'd', text: 'CPU —' });
       const read = el('span', { text: readout });
+      const routing = G.isRouting(node);
       const root = el('button', {
-        class: 'block' + (selected ? ' sel' : ''), type: 'button', 'data-node': node.id,
+        class: 'block' + (selected ? ' sel' : '') + (routing ? ' junction' : ''), type: 'button', 'data-node': node.id,
+        draggable: routing ? 'false' : 'true', title: routing ? '' : I18n.t('graph.dragToMove'),
+        ondragstart: (e) => {
+          e.dataTransfer.setData(NODE_DRAG, node.id);
+          e.dataTransfer.effectAllowed = 'move';
+          host.classList.add('moving');
+          root.classList.add('dragging');
+        },
+        ondragend: () => { host.classList.remove('moving'); root.classList.remove('dragging'); },
         'aria-pressed': selected ? 'true' : 'false', 'aria-keyshortcuts': 'Delete',
         // A click re-renders the graph (new elements), so the browser's dblclick never fires: e.detail counts clicks.
         onclick: (e) => (e.detail >= 2 ? actions.onOpen(node.id) : actions.onSelect(node.id)),
@@ -76,7 +88,8 @@
         },
       },
       el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id', text: node.id }), d ? channelBadge(ch) : null),
-      el('span', { class: 'kind', text: d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
+      el('span', { class: 'kind', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
+        : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
         el('span', { class: 'read mono' }, read, cpu)));
@@ -96,20 +109,24 @@
     function drawCables(graph) {
       if (!grid || !svg) return;
       const box = grid.getBoundingClientRect();
-      const anchor = (id, side) => {
+      // A split's outputs and a mix's inputs are spread over its height, one per branch.
+      const anchor = (id, side, branch) => {
         const e = grid.querySelector(`[data-node="${CSS.escape(id)}"]`);
         if (!e) return null;
         const r = e.getBoundingClientRect();
         const row = e.closest('.graph-row').getBoundingClientRect();
-        return { x: (side === 'out' ? r.right : r.left) - box.left, y: r.top + r.height / 2 - box.top, rowBottom: row.bottom - box.top };
+        const node = graph.nodes.find((n) => n.id === id);
+        const spread = node && ((node.type === G.SPLIT && side === 'out') || (node.type === G.MIX && side === 'in'));
+        const y = spread ? r.top + ((branch + 0.5) / G.branchCount(node)) * r.height : r.top + r.height / 2;
+        return { x: (side === 'out' ? r.right : r.left) - box.left, y: y - box.top, rowBottom: row.bottom - box.top };
       };
       svg.replaceChildren();
       svg.setAttribute('width', String(grid.scrollWidth));
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
       for (const c of G.cables(graph)) {
-        const a = anchor(c.from, 'out');
-        const b = anchor(c.to, 'in');
+        const a = anchor(c.from, 'out', c.fromBranch);
+        const b = anchor(c.to, 'in', c.toBranch);
         if (!a || !b) continue;
         const d = cablePath(a, b);
         const stereo = c.edges.length > 1;
@@ -129,14 +146,19 @@
         title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: c.from, to: c.to });
         hit.append(title);
         hit.ondragover = (e) => {
-          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+          const types = e.dataTransfer.types;
+          if (!types.includes(DRAG_TYPE) && !types.includes(NODE_DRAG)) return;
           e.preventDefault();
+          e.dataTransfer.dropEffect = types.includes(NODE_DRAG) ? 'move' : 'copy';
           setDrop(true);
         };
         hit.ondragleave = () => setDrop(false);
         hit.ondrop = (e) => {
           e.preventDefault();
           setDrop(false);
+          host.classList.remove('moving');
+          const moved = e.dataTransfer.getData(NODE_DRAG);
+          if (moved) return actions.onMove(c.key, moved);
           const type = e.dataTransfer.getData(DRAG_TYPE);
           if (type) actions.onInsert(c.key, type);
         };
@@ -225,5 +247,5 @@
     };
   }
 
-  global.HepGraphView = { create, DRAG_TYPE };
+  global.HepGraphView = { create, DRAG_TYPE, NODE_DRAG };
 })(typeof window !== 'undefined' ? window : globalThis);

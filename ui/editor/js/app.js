@@ -91,6 +91,10 @@
     });
   }
 
+  // --- parallel chains and moves (graph-parallel.js) ---
+  const Par = window.HepGraphParallel;
+  const PARALLEL = 'hep:parallel'; // library pseudo-type: a split + mix pair
+
   function insert(cableKeyOf, type) {
     enqueue((g) => {
       const key = typeof cableKeyOf === 'function' ? cableKeyOf(g) : cableKeyOf;
@@ -98,14 +102,34 @@
         toast(t('toast.noCable'));
         return null;
       }
+      if (type === PARALLEL) {
+        const doc = Par.insertParallel(g, catalog(), key, 2);
+        return { doc, select: doc.nodes.find((n) => n.type === G.SPLIT && !g.nodes.some((x) => x.id === n.id)).id };
+      }
       const id = G.uniqueId(g, baseId(type));
       return { doc: G.insertNode(g, catalog(), key, type, id), select: id };
     });
   }
 
-  function remove(id) {
-    enqueue((g) => (g.nodes.some((n) => n.id === id) ? { doc: G.removeNode(g, catalog(), id), select: null } : null));
+  function move(key, id) {
+    enqueue((g) => {
+      if (!g.nodes.some((n) => n.id === id)) return null;
+      const doc = Par.moveNode(g, catalog(), id, key);
+      return doc === g ? null : { doc, select: id };
+    });
   }
+
+  function remove(id) {
+    enqueue((g) => (g.nodes.some((n) => n.id === id) ? { doc: Par.remove(g, catalog(), id), select: null } : null));
+  }
+
+  const branchEdit = (fn) => enqueue((g) => ({ doc: fn(g), select: selected }));
+  const addBranch = (id) => branchEdit((g) => Par.addBranch(g, catalog(), id));
+  const removeBranch = (id, b) => branchEdit((g) => {
+    const doc = Par.removeBranch(g, catalog(), id, b);
+    if (!doc.nodes.some((n) => n.id === selected)) selected = null; // the parallel dissolved
+    return doc;
+  });
 
   function load(doc) {
     enqueue(() => ({ doc, select: null }));
@@ -115,6 +139,7 @@
   const graphView = window.HepGraphView.create($('graph'), {
     onSelect(id) { selected = id; renderGraph(); },
     onInsert: insert,
+    onMove: move,
     onRemove: remove,
     onOpen: (id) => openEditor(id),
   });
@@ -155,6 +180,8 @@
   }
 
   const inspector = window.HepInspector.create($('inspector'), {
+    addBranch,
+    removeBranch,
     browseAssets,
     categoryTrail: (path) => files.categoryTrail(path),
     channelsOf,
@@ -203,7 +230,7 @@
     const node = selected && g.nodes.find((n) => n.id === selected);
     if (!node) return inspector.showEmpty();
     const d = cat.get(node.type);
-    if (inspector.isShowing(node.id, d)) return inspector.refreshParams(); // keeps a knob drag alive
+    if (inspector.isShowing(node.id, d, node)) return inspector.refreshParams(); // keeps a knob drag alive
     inspector.show(node, d);
   }
 
@@ -219,8 +246,26 @@
       byCat.get(d.categoryName).push(d);
     }
     const items = [];
+    // Split and mix are not dropped alone: the library offers the pair as "Parallel".
+    const routing = I18n.category('routing');
+    const types = new Set(client.state.catalog.nodeTypes.map((d) => d.type));
+    for (const [cat, list] of byCat) {
+      const kept = list.filter((d) => !G.isRouting(d));
+      if (kept.length) byCat.set(cat, kept);
+      else byCat.delete(cat);
+    }
+    const parallelHay = [t('library.parallel'), t('library.parallelTitle'), routing, 'parallel split mix'].join(' ').toLowerCase();
+    const offerParallel = types.has(G.SPLIT) && types.has(G.MIX) && (!filter || parallelHay.includes(filter));
+    if (offerParallel && !byCat.has(routing)) byCat.set(routing, []);
     for (const [cat, list] of [...byCat].sort((a, b) => a[0].localeCompare(b[0], I18n.lang()))) {
       items.push(el('div', { class: 'lib-cat etch', text: cat }));
+      if (cat === routing && offerParallel) {
+        items.push(el('button', {
+          class: 'mbtn lib-item parallel', type: 'button', draggable: 'true', title: t('library.parallelTitle'),
+          onclick: () => insert((g) => G.cableAfter(g, selected), PARALLEL),
+          ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, PARALLEL); e.dataTransfer.effectAllowed = 'copy'; },
+        }, el('span', { text: t('library.parallel') }), el('span', { class: 'badge', text: '⑂' })));
+      }
       for (const d of list.sort((a, b) => a.name.localeCompare(b.name, I18n.lang()))) {
         const b = el('button', {
           class: 'mbtn lib-item', type: 'button', draggable: 'true', title: d.description,

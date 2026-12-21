@@ -19,19 +19,36 @@
   }
 
   const endOf = (node, port) => node + ':' + port;
-  const cableKey = (from, to) => from + '>' + to;
+
+  // --- parallel routing: hep.split sends to N branches, hep.mix sums them ---------------
+  // Their ports are grouped by branch: port = branch * channels + side (config).
+  const SPLIT = 'hep.split';
+  const MIX = 'hep.mix';
+  const MAX_BRANCHES = 8;
+  const nodeOf = (graph, id) => graph.nodes.find((n) => n.id === id);
+  const isRouting = (node) => !!node && (node.type === SPLIT || node.type === MIX);
+  const routeChannels = (node) => (node && node.config && node.config.channels) || 1;
+  const branchCount = (node) => (node && node.config && node.config.branches) || 2;
+  /** Branch of a port of a routing node (0 for anything else). */
+  const branchOf = (node, port) => (isRouting(node) ? Math.floor(port / routeChannels(node)) : 0);
+  const sideKey = (graph, id, port) => (isRouting(nodeOf(graph, id)) ? id + '#' + branchOf(nodeOf(graph, id), port) : id);
 
   /**
-   * Connections grouped by (source node, destination node), in first-seen order.
-   * @returns {{key: string, from: string, to: string, edges: {from: string, to: string}[]}[]}
+   * Connections grouped by (source, destination), in first-seen order. A split
+   * or mix counts each branch as its own end ("split#1"), so every branch is a
+   * cable of its own.
+   * @returns {{key: string, from: string, to: string, fromBranch: number, toBranch: number, edges: {from: string, to: string}[]}[]}
    */
   function cables(graph) {
     const byKey = new Map();
     for (const c of graph.connections) {
-      const from = parseEnd(c.from).node;
-      const to = parseEnd(c.to).node;
-      const key = cableKey(from, to);
-      if (!byKey.has(key)) byKey.set(key, { key, from, to, edges: [] });
+      const f = parseEnd(c.from);
+      const t = parseEnd(c.to);
+      const key = sideKey(graph, f.node, f.port) + '>' + sideKey(graph, t.node, t.port);
+      if (!byKey.has(key)) {
+        byKey.set(key, { key, from: f.node, to: t.node, fromBranch: branchOf(nodeOf(graph, f.node), f.port),
+          toBranch: branchOf(nodeOf(graph, t.node), t.port), edges: [] });
+      }
       byKey.get(key).edges.push(c);
     }
     for (const cable of byKey.values()) {
@@ -73,6 +90,10 @@
    */
   function channelMode(graph, catalog, nodeId) {
     const node = graph.nodes.find((n) => n.id === nodeId);
+    if (isRouting(node)) {
+      const ch = routeChannels(node);
+      return { mode: ch === 2 ? 'stereo' : 'mono', inputs: ch, outputs: ch, dualMono: false };
+    }
     const d = node && catalog.get(node.type);
     const { inputs, outputs } = portCount(graph, catalog, nodeId);
     if (inputs === 0 || outputs === 0) return { mode: 'none', inputs, outputs, dualMono: false };
@@ -142,14 +163,63 @@
   const canTakeStereo = (d) => !!d && d.inputs === 1 && (d.maxChannels || 1) >= 2;
 
   /**
+   * The mix closing a split, or the split opening a mix: walk branch 0 counting
+   * nested parallels. null when the structure is broken.
+   */
+  function pairOf(graph, id) {
+    const start = nodeOf(graph, id);
+    if (!isRouting(start)) return null;
+    const forward = start.type === SPLIT;
+    const step = (nodeId) => {
+      const c = forward ? graph.connections.find((x) => x.from === endOf(nodeId, 0))
+        : graph.connections.find((x) => x.to === endOf(nodeId, 0));
+      return c ? parseEnd(forward ? c.to : c.from).node : null;
+    };
+    let depth = 0;
+    for (let cur = step(id), guard = 0; cur && guard <= graph.nodes.length; cur = step(cur), guard++) {
+      const n = nodeOf(graph, cur);
+      if (!n) return null;
+      if (n.type === (forward ? MIX : SPLIT)) {
+        if (depth === 0) return cur;
+        depth--;
+      } else if (n.type === (forward ? SPLIT : MIX)) {
+        depth++;
+      }
+    }
+    return null;
+  }
+
+  const withConfig = (node, patch) => Object.assign({}, node, { config: Object.assign({}, node.config, patch) });
+
+  /**
+   * A mono parallel becomes stereo: split outputs and mix inputs move from
+   * port b to 2b, and each branch feeds both sides of the mix until its own
+   * right side arrives (propagateStereo replaces the copy).
+   */
+  function stereoParallel(nodes, connections, splitId, mixId) {
+    const remap = (end, id) => {
+      const e = parseEnd(end);
+      return e.node === id ? endOf(id, e.port * 2) : end;
+    };
+    let next = connections.map((c) => ({ from: remap(c.from, splitId), to: remap(c.to, mixId) }));
+    const copies = next.filter((c) => parseEnd(c.to).node === mixId).map((c) => ({ from: c.from, to: endOf(mixId, parseEnd(c.to).port + 1) }));
+    next = next.concat(copies);
+    return {
+      nodes: nodes.map((n) => (n.id === splitId || n.id === mixId ? withConfig(n, { channels: 2 }) : n)),
+      connections: next,
+    };
+  }
+
+  /**
    * Inserts a new node of `type` on a cable. Edge k of the cable (by source
    * port) feeds input min(k, inputs−1), extra inputs take the last source;
-   * output min(k, outputs−1) goes where edge k went.
+   * output min(k, outputs−1) goes where edge k went. With `base` (an existing
+   * node object) the node keeps its settings: that is how a block moves.
    * Stereo comes from the wiring (the engine infers the channels): a mono-input
    * block on a stereo cable gets both sides; a block that turns a mono cable
    * stereo carries its right side on (propagateStereo).
    */
-  function insertNode(graph, catalog, key, type, id) {
+  function insertNode(graph, catalog, key, type, id, base) {
     const cable = cables(graph).find((c) => c.key === key);
     if (!cable) throw new Error('unknown cable ' + key);
     const d = catalog.get(type);
@@ -167,7 +237,8 @@
     const added = [];
     for (let i = 0; i < inputs; i++) added.push({ from: edges[Math.min(i, edges.length - 1)].from, to: endOf(id, i) });
     edges.forEach((e, k) => added.push({ from: endOf(id, Math.min(k, outputs - 1)), to: e.to }));
-    const node = { id, type, params: {} };
+    // `base`: a node being moved keeps params, assets and config (channels come from the wiring again).
+    const node = base ? Object.assign({}, withoutChannels(base), { id, type }) : { id, type, params: {} };
     const next = Object.assign({}, graph, {
       nodes: graph.nodes.concat([node]),
       connections: dedupe(graph.connections.filter((c) => !inside.has(c)).concat(added)),
@@ -193,31 +264,43 @@
   function propagateStereo(graph, catalog, startId) {
     let nodes = graph.nodes;
     let connections = graph.connections;
-    const queue = [startId];
+    // Pairs of (left, right) outputs to carry on: a block's 0/1, a stereo split's branch 2b/2b+1.
+    const queue = [{ left: endOf(startId, 0), right: endOf(startId, 1) }];
     const done = new Set();
     while (queue.length) {
-      const src = queue.shift();
-      if (done.has(src)) continue;
-      done.add(src);
-      const left = endOf(src, 0);
-      const right = endOf(src, 1);
+      const { left, right } = queue.shift();
+      if (done.has(left)) continue;
+      done.add(left);
       for (const to of connections.filter((c) => c.from === left).map((c) => c.to)) {
         const t = parseEnd(to);
-        if (connections.some((c) => c.from === right && parseEnd(c.to).node === t.node)) continue; // already stereo
+        const target = nodes.find((n) => n.id === t.node);
         if (t.node === 'out') {
           if (t.port % 2 === 0 && t.port + 1 < graph.io.outputs) connections = feedRight(connections, left, right, endOf('out', t.port + 1));
           continue;
         }
+        if (target && target.type === MIX) { // a branch reaching its mix: its right side, if the mix is stereo
+          if (routeChannels(target) === 2 && t.port % 2 === 0) connections = feedRight(connections, left, right, endOf(t.node, t.port + 1));
+          continue;
+        }
+        if (connections.some((c) => c.from === right && parseEnd(c.to).node === t.node)) continue; // already stereo
         if (t.node === 'in' || t.port !== 0) continue;
+        if (target && target.type === SPLIT) {
+          const mixId = pairOf(Object.assign({}, graph, { nodes, connections }), t.node);
+          if (!mixId || routeChannels(target) === 2) continue;
+          ({ nodes, connections } = stereoParallel(nodes, connections, t.node, mixId));
+          connections = connections.concat([{ from: right, to: endOf(t.node, 1) }]);
+          for (let b = 0; b < branchCount(target); b++) queue.push({ left: endOf(t.node, 2 * b), right: endOf(t.node, 2 * b + 1) });
+          queue.push({ left: endOf(mixId, 0), right: endOf(mixId, 1) });
+          continue;
+        }
         const current = Object.assign({}, graph, { nodes, connections });
         if (portCount(current, catalog, t.node).inputs >= 2) {
           connections = feedRight(connections, left, right, endOf(t.node, 1));
           continue;
         }
-        const target = nodes.find((n) => n.id === t.node);
         if (!target || !canTakeStereo(catalog.get(target.type))) continue; // stays mono
         connections = connections.concat([{ from: right, to: endOf(t.node, 1) }]);
-        queue.push(t.node);
+        queue.push({ left: endOf(t.node, 0), right: endOf(t.node, 1) });
       }
     }
     return Object.assign({}, graph, { nodes, connections: dedupe(connections) });
@@ -285,7 +368,7 @@
       done.add(id);
       const node = nodes.find((n) => n.id === id);
       const d = node && catalog.get(node.type);
-      if (!node || !canTakeStereo(d) || !connections.some((c) => c.to === endOf(id, 1))) continue;
+      if (!node || isRouting(node) || !canTakeStereo(d) || !connections.some((c) => c.to === endOf(id, 1))) continue;
       const leftIn = sourcesOf(connections, endOf(id, 0));
       if (leftIn !== sourcesOf(connections, endOf(id, 1))) continue; // still two different sides
       nodes = nodes.map((n) => (n.id === id ? withoutChannels(n) : n));
@@ -306,7 +389,8 @@
     return hit ? hit.key : null;
   }
 
-  const api = { IN, OUT, parseEnd, cables, portCount, channelMode, capability, layout, uniqueId, insertNode, removeNode, propagateStereo, cableAfter };
+  const api = { IN, OUT, SPLIT, MIX, MAX_BRANCHES, parseEnd, endOf, cables, portCount, channelMode, capability, layout, uniqueId,
+    insertNode, removeNode, propagateStereo, narrowStereo, cableAfter, isRouting, routeChannels, branchCount, branchOf, pairOf, dedupe, withoutChannels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraph = api;
 })(typeof window !== 'undefined' ? window : globalThis);

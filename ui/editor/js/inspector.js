@@ -40,8 +40,31 @@
       host.replaceChildren(el('div', { class: 'empty', text: t('inspector.empty') }));
     }
 
-    function show(node, d) {
-      if (!node || !d) return showEmpty();
+    /** A mix declares eight branch levels: only those of its branches are shown. */
+    function visible(node, d) {
+      if (node.type !== global.HepGraph.MIX) return d;
+      const n = global.HepGraph.branchCount(node);
+      return Object.assign({}, d, { params: d.params.filter((p) => {
+        const m = /^level_(\d+)$/.exec(p.id);
+        return !m || Number(m[1]) <= n;
+      }) });
+    }
+
+    /** Split / mix: the branch count, add a branch, remove one. */
+    function branchBox(node) {
+      if (!global.HepGraph.isRouting(node)) return null;
+      const n = global.HepGraph.branchCount(node);
+      return el('div', { class: 'branches' },
+        el('span', { class: 'lab etch', text: t('inspector.branches', { n }) }),
+        el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.addBranch'), disabled: n >= global.HepGraph.MAX_BRANCHES,
+          onclick: () => api.addBranch(node.id) }),
+        ...[...Array(n).keys()].map((b) => el('button', { class: 'mbtn', type: 'button', text: t('inspector.removeBranch', { n: b + 1 }),
+          title: t('inspector.removeBranchTitle'), onclick: () => api.removeBranch(node.id, b) })));
+    }
+
+    function show(node, shown) {
+      if (!node || !shown) return showEmpty();
+      const d = visible(node, shown);
       const controls = new Map();
       const sections = [];
       for (const [group, params] of global.Hep.param.groups(d)) {
@@ -100,10 +123,11 @@
           el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
+        branchBox(node),
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: d, controls, pickers, inM, outM, inDb, outDb, own, cpu, chEl };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, inM, outM, inDb, outDb, own, cpu, chEl };
       showChannels();
     }
 
@@ -137,7 +161,8 @@
     }
 
     showEmpty();
-    const isShowing = (id, d) => !!view && view.nodeId === id && view.descriptor === d;
+    const shapeOf = (node) => JSON.stringify((node && node.config) || {}); // branches change the controls
+    const isShowing = (id, d, node) => !!view && view.nodeId === id && view.descriptor === d && (!node || view.shape === shapeOf(node));
     return { show, showEmpty, refreshParams, update, isShowing, current: () => view && view.nodeId };
   }
 

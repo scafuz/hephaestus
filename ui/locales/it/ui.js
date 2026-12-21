@@ -53,6 +53,7 @@
         },
       },
       library: {
+        parallel: 'Parallelo', parallelTitle: 'Divide il segnale in rami paralleli e li rimescola (trascinalo su un cavo)',
         title: 'Libreria blocchi',
         search: 'Cerca',
         searchPlaceholder: 'es. delay, chorus…',
@@ -60,6 +61,7 @@
         empty: 'Nessun blocco',
       },
       graph: {
+        dragToMove: 'Trascina su un cavo per spostare il blocco', branches: '{n} rami', maxBranches: 'Al massimo {max} rami', cannotMoveRouting: 'Split e mix non si spostano: eliminali per togliere il parallelo',
         title: 'Grafo · {inputs} IN · {outputs} OUT',
         nodes: 'Nodi {count} / {max}',
         chainLatency: 'Latenza catena',
@@ -79,6 +81,7 @@
         out: 'OUT {n}',
       },
       inspector: {
+        branches: 'Rami: {n}', addBranch: '+ Ramo', removeBranch: '− Ramo {n}', removeBranchTitle: 'Elimina questo ramo e i suoi blocchi (con due rami il parallelo torna una catena unica)',
         title: 'Inspector',
         empty: 'Seleziona un blocco nel grafo',
         channels: 'Canali: {mode}',
