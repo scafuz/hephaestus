@@ -18,7 +18,33 @@ FetchContent_Declare(dr_wav
     URL_HASH SHA256=b5e762adf507b1d7ed02bc479475b5520a80522f32fa8e25701c4279e50f5969
     DOWNLOAD_NO_EXTRACT TRUE)
 
-FetchContent_MakeAvailable(nlohmann_json dr_wav)
+# PFFFT (marton78 fork) — BSD-like (FFTPACK) — FFT for the partitioned convolver.
+# Same FFT on macOS and Linux, so golden outputs match. Tag v1.3.2. Only the float
+# sources are compiled, into hep_pffft below: SOURCE_SUBDIR points at a directory
+# that does not exist so upstream's CMakeLists (tests, benchmarks) is never added.
+FetchContent_Declare(pffft
+    URL https://github.com/marton78/pffft/archive/74d3570c5f291814454447888ae6bcc4d986b4e3.tar.gz
+    URL_HASH SHA256=93cfdacb4c32e92044ef5361d30a120b8276b4c8091375aefee324a77ed2d068
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR hep-not-a-directory)
+
+FetchContent_MakeAvailable(nlohmann_json dr_wav pffft)
+
+# Third-party code keeps its own flags: no project warnings, never -Werror.
+add_library(hep_pffft STATIC
+    "${pffft_SOURCE_DIR}/src/pffft.c"
+    "${pffft_SOURCE_DIR}/src/pffft_common.c")
+add_library(hep::pffft ALIAS hep_pffft)
+target_include_directories(hep_pffft
+    SYSTEM PUBLIC "${pffft_SOURCE_DIR}/include/pffft"
+    PRIVATE "${pffft_SOURCE_DIR}/src")
+target_compile_definitions(hep_pffft PUBLIC PFFFT_STATIC_DEFINE PRIVATE _USE_MATH_DEFINES)
+set_target_properties(hep_pffft PROPERTIES C_STANDARD 99 POSITION_INDEPENDENT_CODE ON)
+target_compile_options(hep_pffft PRIVATE
+    $<$<C_COMPILER_ID:Clang,AppleClang,GNU>:-w -fno-fast-math>)
+if(HEP_SANITIZE)
+    target_compile_options(hep_pffft PRIVATE -fsanitize=address -fno-omit-frame-pointer)
+endif()
 
 add_library(hep_dr_wav INTERFACE)
 add_library(hep::dr_wav ALIAS hep_dr_wav)
