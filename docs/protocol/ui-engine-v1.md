@@ -1,0 +1,110 @@
+# Protocollo UI ↔ engine, versione 1
+
+Un solo protocollo per tutte le superfici: app Mac, plugin (WebView), device (display e telefono via `dspd`), console di sviluppo. Messaggi JSON di testo. Il trasporto oggi è WebSocket locale (`dsp-cli serve`); nel plugin sarà il bridge della WebView, con gli stessi messaggi.
+
+Codice: `core/control/include/hep/control/protocol.hpp` (handler, senza rete), `ui/lib/hep-client.js` (client JS), `ui/dev/index.html` (console di riferimento).
+
+## Principio: i moduli si descrivono da soli
+
+Ogni blocco (nodo) pubblica un **descrittore** con parametri, gruppi, curve, unità, porte e meter. La UI non conosce in anticipo nessun effetto:
+
+- **pannello generato**: la UI costruisce i controlli dal descrittore. Un nuovo effetto o un parametro aggiunto compare senza toccare UI né protocollo;
+- **pannello disegnato** (Claude Design): un pannello dedicato per un tipo (`"hep.comp"`, `"hep.delay"`…) usa gli stessi dati. Range, curva, formattazione e default vengono dal descrittore, non sono copiati nel pannello. Se il descrittore ha un parametro che il pannello non disegna, la UI lo mostra comunque in una sezione "Altro".
+
+Gli `id` di parametri, meter e tipi sono stabili: preset e mapping MIDI li referenziano. Un cambio incompatibile dei parametri di un modulo incrementa `version` nel descrittore, e i preset vengono migrati.
+
+## Connessione
+
+Dopo la connessione il server invia, in ordine: `hello`, `catalog`, `setup`, `graph`. Poi `telemetry` a circa 15 Hz.
+
+Sicurezza:
+- il server ascolta solo su `127.0.0.1`;
+- l'header `Origin` deve essere locale: assente, `null`/`file://` oppure `http(s)://localhost|127.0.0.1|[::1]`;
+- serve un **token di sessione** nell'URL di connessione (`ws://127.0.0.1:8787/?token=…`). Il server lo genera a ogni avvio e stampa l'indirizzo completo della console; con `--token` lo si fissa, per esempio per un prototipo Claude Design. Il solo controllo dell'Origin non basta: un iframe sandbox si presenta come `null`, e qualsiasi pagina servita su un'altra porta locale è "localhost";
+- messaggi da 256 KiB al massimo, 8 connessioni, coda in ingresso limitata in byte (il client che la satura viene chiuso), grafi fino a 64 nodi e 1024 connessioni. La telemetria salta i client che non leggono, mentre le risposte essenziali a un client bloccato chiudono la connessione;
+- i client nativi (senza `Origin`) non hanno altra autenticazione oltre al token: non esporre il server in rete.
+
+## Richieste e risposte
+
+Ogni richiesta può avere un `id` (intero o stringa). La risposta lo riporta in un messaggio `ack` o `error`.
+
+```json
+{ "type": "error", "id": 7, "code": "unknown_param", "message": "…", "diagnostics": [ … ] }
+```
+
+Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `invalid_value`, `invalid_graph`, `busy`.
+
+### Client → server
+
+| type | Campi | Effetto |
+|---|---|---|
+| `param.set` | `node`, `param`, `value` (numero, unità reali) | Il valore viene limitato al range e quantizzato (`step`, bool, enum); `ack.value` riporta quello applicato. Tutti i client ricevono `param`. |
+| `graph.load` | `graph` (documento grafo v1) | Validazione e compilazione fuori dal thread audio, poi sostituzione atomica. Se fallisce non cambia nulla e si riceve `error` con `diagnostics`. Se riesce, tutti i client ricevono `graph`. |
+| `get` | `what`: `hello`, `catalog`, `setup` o `graph` | Rinvia il documento. |
+| `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
+| `ping` | | `pong` |
+
+Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al massimo uno ogni 16 ms): basta chiamare `setParam` a ogni movimento.
+
+### Server → client
+
+**`hello`**: `protocol`, `server`, `mode` (`live` o `sim`), `device`, `sampleRate`, `bufferFrames`.
+
+**`catalog`**: `nodeTypes[]`, i descrittori di tutti i tipi disponibili.
+
+```json
+{
+  "type": "hep.gain", "name": "Gain", "category": "utility", "version": 1,
+  "description": "Level, mute and polarity, smoothed",
+  "inputs": 1, "outputs": 1, "inputNames": ["In 1"], "outputNames": ["Out 1"],
+  "params": [
+    { "id": "gain_db", "name": "Gain", "unit": "dB", "type": "continuous",
+      "min": -120, "max": 24, "default": 0, "taper": "linear", "step": 0.1, "decimals": 1,
+      "group": "", "smoothingMs": 20, "automatable": true, "description": "Output level; -120 dB is silence" },
+    { "id": "mode", "type": "enum", "enumLabels": ["Tape", "Digital"], "min": 0, "max": 1, "…": "…" }
+  ],
+  "meters": [ { "id": "gr", "name": "GR", "unit": "dB", "kind": "gainReduction", "min": -30, "max": 0 } ]
+}
+```
+
+- `type`: `continuous`, `bool`, `enum` (valore = indice dell'etichetta) o `trigger` (impulso, es. tap tempo).
+- `taper`: `linear` o `log`. Con `log` (frequenze, tempi) la corsa del controllo è logaritmica: usa `Hep.param.toNormalized` / `fromNormalized`.
+- `group`: sezione del pannello (`""` = principale, poi per esempio "Tone" o "Advanced"), nell'ordine di dichiarazione.
+- `meters`: valori propri del modulo (riduzione di guadagno, cent del tuner…), letti in `telemetry.nodes[id].meters`. `kind` è `level`, `gainReduction` o `value`.
+
+**`setup`**: device negoziato e porte, con `channel: null` se la porta non è collegata su quel device (ADR-0002). In simulazione è un device virtuale con le porte del grafo.
+
+**`graph`**: `generation` e `graph`, il documento corrente con i valori live dei parametri: è quello che si salva in un preset.
+
+**`param`**: `node`, `param`, `value`. Un parametro è cambiato, da qualsiasi client o (in futuro) da MIDI.
+
+**`telemetry`** (~15 Hz):
+
+```json
+{
+  "type": "telemetry", "t": 1234.5, "generation": 3,
+  "inputs":  [ { "peak": -12.1, "rms": -19.8, "hold": -9.0, "clips": 0 } ],
+  "outputs": [ … ],
+  "nodes": { "comp1": { "in": { … }, "out": { … }, "cpu": { "meanUs": 8.2, "maxUs": 14.0 }, "meters": { "gr": -4.5 } } },
+  "engine": { "latencySamples": 24, "blocks": 120000, "nonFiniteSamples": 0 },
+  "host": { "running": true, "sampleRate": 48000, "bufferFrames": 32, "budgetUs": 666.7,
+            "callbacks": 120000, "overloads": 0, "maxCallbackUs": 41.0 }
+}
+```
+
+- Livelli in dBFS, con il silenzio a −120. `peak` è il massimo dall'invio precedente; `rms` è calcolato su 300 ms; `hold` tiene il picco per 2 s; `clips` conta i blocchi in clip dall'ultimo reset.
+- `cpu` è per nodo: media per blocco e massimo nell'ultimo secondo, in µs.
+- `host.maxCallbackUs` va confrontato con `budgetUs`. I target della spec sono P99.9 ≤ 70 % e massimo ≤ 90 %.
+
+## Provarlo
+
+```sh
+CLI=build/macos-arm64-release/apps/dsp-cli/dsp-cli
+$CLI serve configs/graphs/b0-gain-8x8.json --sim yes      # senza interfaccia: audio simulato
+$CLI serve configs/graphs/b0-gain-8x8.json                # con il device (vedi README, setup audio)
+# apri l'indirizzo della console stampato da serve: ui/dev/index.html?ws=127.0.0.1:8787&token=…
+```
+
+## Previsto nelle prossime versioni
+
+Messaggi aggiuntivi, che non rompono la v1: preset (`preset.save` / `load` / `list`), scene, bypass per nodo con crossfade, mapping e learn MIDI, `setup.select` / `profile.save` per la pagina Setup audio, alias delle porte, telemetria di analisi (LUFS, spettro).

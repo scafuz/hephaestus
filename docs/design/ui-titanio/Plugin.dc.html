@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Plugin DAW VST3 / AU</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0e10}
+.pb{font-family:'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid #070809;border-radius:6px;background:linear-gradient(180deg,#464b52,#2a2d32);color:#d7dbe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 4px rgba(0,0,0,.6)}
+.mtr{background:linear-gradient(0deg,#1fb59e 0 80%,#ffb020 80% 95%,#ff4d3d 95%)}
+.seg{background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(9,10,11,.9) 3px 4px)}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.lcd{background:#090b0a;box-shadow:inset 0 2px 7px rgba(0,0,0,.95),inset 0 0 0 1px #000;border-radius:8px}
+.knob{border-radius:50%;background:repeating-conic-gradient(#4d525a 0 5deg,#2a2d32 5deg 10deg);box-shadow:0 4px 8px rgba(0,0,0,.75),inset 0 1px 1px rgba(255,255,255,.25)}
+</style>
+</helmet>
+<div style="width: 1120px; height: 720px; box-sizing: border-box; display: flex; flex-direction: column; font-family: Inter, sans-serif; color: #d7dbe0; background: #0b0c0e">
+  <div style="height: 30px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #1c1d20; border-bottom: 1px solid #000; font-size: 12px; color: #9aa1a9">
+    <span>Traccia 3 · Gtr DI · Inserto 1</span><span style="flex: 1"></span><span>VST3 · AU · AAX (da valutare)</span>
+  </div>
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, rgba(0,0,0,.05) 1px 3px), linear-gradient(180deg, #34383e, #1e2124 60%, #17191c)">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="etch" style="font-size: 20px; font-weight: 700; color: #eef0f2; letter-spacing: .24em">DSP·8×8</span>
+      <span class="etch" style="font-size: 11px; color: #9aa1a9">Hardware insert</span>
+      <div style="display: flex; padding: 3px; border-radius: 8px; background: #0d0e10; box-shadow: inset 0 2px 5px #000" role="group" aria-label="Modalità plugin">
+        <sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button class="pb" onClick="{{m.go}}" style="height: 34px; padding: 0 12px; font-size: 11px; {{m.style}}">{{m.name}}</button></sc-for>
+      </div>
+      <span style="flex: 1"></span>
+      <div class="lcd" style="padding: 6px 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 15px; color: #d9a24a">USB UAC2 · <b style="color: #36d39a">connesso</b> · 48 kHz<br>PDC riportata al host: {{pdc}} campioni</div>
+      <button class="pb" style="height: 40px; padding: 0 12px; font-size: 11px">A / B</button>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex: 1; min-height: 0">
+      <div class="lcd" style="width: 92px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span class="etch" style="font-size: 9px; color: #9aa1a9">DAW → USB {{usbOut}}</span>
+        <div class="mtr" style="position: relative; width: 16px; flex: 1; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{inCover}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb020">{{inDb}}</span>
+      </div>
+
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+        <div class="lcd" style="padding: 10px; display: flex; flex-direction: column; gap: 8px">
+          <span class="etch" style="font-size: 10px; color: #9aa1a9">{{modeDesc}}</span>
+          <div style="display: flex; align-items: center; flex-wrap: wrap; row-gap: 8px">
+            <sc-for list="{{blocks}}" as="b" hint-placeholder-count="8">
+              <div style="width: 14px; height: 2px; background: #ffb020"></div>
+              <div style="width: 96px; height: 84px; box-sizing: border-box; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 3px; background: linear-gradient(180deg, #34383e, #1d2023); {{b.frame}}">
+                <span style="display: flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; {{b.led}}"></span><span class="etch" style="font-size: 10px; font-weight: 700; color: #eef0f2; letter-spacing: .04em">{{b.name}}</span></span>
+                <span style="display: flex; gap: 2px; align-items: flex-end; flex: 1">
+                  <span class="mtr" style="position: relative; display: block; width: 5px; height: 36px; overflow: hidden"><span style="position: absolute; left: 0; right: 0; top: 0; height: {{b.inCover}}%; background: #0b0c0e"></span></span>
+                  <span class="mtr" style="position: relative; display: block; width: 5px; height: 36px; overflow: hidden"><span style="position: absolute; left: 0; right: 0; top: 0; height: {{b.outCover}}%; background: #0b0c0e"></span></span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 9px; line-height: 12px; color: #c9cdd2; margin-left: 4px">{{b.read}}<br><span style="color: #8e959e">{{b.cpu}}µs</span></span>
+                </span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px; flex: 1">
+          <div class="lcd" style="flex: 3; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <span class="etch" style="font-size: 10px; color: #9aa1a9">Macro automazione DAW → parametri device (registry universale)</span>
+            <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px">
+              <sc-for list="{{macros}}" as="m" hint-placeholder-count="8">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+                  <div style="width: 56px; height: 56px; border-radius: 50%; background: {{m.ring}}; display: flex; align-items: center; justify-content: center"><div class="knob" style="width: 44px; height: 44px; position: relative; transform: rotate({{m.rot}}deg)"><div style="position: absolute; left: 21px; top: 4px; width: 2px; height: 10px; background: #ffb020"></div></div></div>
+                  <span class="etch" style="font-size: 9px; color: #c9cdd2; letter-spacing: .04em; text-align: center">{{m.name}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb020">{{m.val}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 8.5px; color: #8e959e">{{m.target}}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div class="lcd" style="flex: 1.3; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 17px; color: #d9a24a">
+            <span class="etch" style="font-size: 10px; color: #9aa1a9">Round-trip</span>
+            <span>Buffer host 128 fr · 2,67 ms</span>
+            <span>FIFO USB 1,00 ms</span>
+            <span>DSP device 0,67 ms + 24 smp</span>
+            <span style="color: #ffb020; font-weight: 700">RTL misurata {{rtl}} ms</span>
+            <span>Allineamento ping: <b style="color: #36d39a">OK</b> · ±1 smp</span>
+            <button class="pb" style="height: 36px; font-size: 10px; margin-top: auto">Misura latenza</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lcd" style="width: 92px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span class="etch" style="font-size: 9px; color: #9aa1a9">USB {{usbIn}} → DAW</span>
+        <div style="display: flex; gap: 3px; flex: 1">
+          <div class="mtr" style="position: relative; width: 14px; height: 100%; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{oL}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div>
+          <div class="mtr" style="position: relative; width: 14px; height: 100%; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{oR}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div>
+        </div>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb020">{{outDb}}</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":720}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 0, mode: 'reamp' }; }
+  componentDidMount(){
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => { if (!this.t) this.t = setInterval(() => this.setState({ k: this.state.k + 1 }), 70); };
+    const stop = () => { clearInterval(this.t); this.t = null; };
+    this.onMq = () => (mq.matches ? stop() : start()); this.mq = mq; mq.addEventListener('change', this.onMq); this.onMq();
+  }
+  componentWillUnmount(){ clearInterval(this.t); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  lv(i, base){ const k = this.state.k; return Math.max(-60, Math.min(0, base + 6 * Math.sin(k * 0.2 + i * 1.7) + 3 * Math.sin(k * 0.7 + i) + (Math.random() - 0.5) * 2)); }
+  renderVals(){
+    const s = this.state, k = s.k, pct = (db) => Math.max(0, (db + 60) / 60 * 100), f = (db) => '−' + Math.abs(db).toFixed(1);
+    const onS = 'color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)';
+    const M = [['reamp', 'Reamp', 'Reamp: traccia DI → USB 3 → catena NAM + IR + FX → USB 3·4 → DAW'], ['remote', 'Editor remoto', 'Editor remoto: il plugin controlla il preset live senza passare audio'], ['insert', 'Insert FX', 'Insert FX esterno: send/return USB stereo, latenza compensata']];
+    const B = [['Gate', -16, '—', 6], ['Comp', -15, 'GR −4', 9], ['Drive', -10, '6,2', 31], ['NAM', -12, 'std', 118], ['Cab IR', -13, '2048', 22], ['Chorus', -13, '35 %', 14], ['Delay', -12, '24 %', 18], ['Reverb', -11, '18 %', 46]];
+    const blocks = B.map((b, i) => ({ name: b[0], read: b[2], cpu: b[3], inCover: 100 - pct(this.lv(i, b[1])), outCover: 100 - pct(this.lv(i + 2, b[1] + 1)), led: 'background: #ffb020; box-shadow: 0 0 6px #ffb020', frame: i === 3 ? 'border: 1px solid #ffb020' : 'border: 1px solid #060708' }));
+    const MC = [['Gain', '6,2', 62, 'drive-01.drive'], ['Amp vol', '−12 dB', 30, 'nam-01.output'], ['Bass', '0,0', 50, 'nam-01.bass'], ['Mid', '+1,5', 56, 'nam-01.mid'], ['Treble', '−1,0', 46, 'nam-01.treble'], ['Cab mix', '30 %', 30, 'ir-01.blend'], ['Delay', '24 %', 24, 'delay-01.mix'], ['Reverb', '18 %', 18, 'reverb-01.mix']];
+    const inDb = this.lv(0, -12), oL = this.lv(5, -9), oR = this.lv(6, -9);
+    return {
+      modes: M.map((m) => ({ name: m[1], go: () => this.setState({ mode: m[0] }), style: s.mode === m[0] ? onS : '' })), modeDesc: M.find((m) => m[0] === s.mode)[2],
+      pdc: s.mode === 'remote' ? 0 : 382, usbOut: s.mode === 'remote' ? '—' : '3', usbIn: s.mode === 'remote' ? '—' : '3·4', rtl: s.mode === 'remote' ? '—' : '7,96',
+      blocks, macros: MC.map((m) => ({ name: m[0], val: m[1], target: m[3], rot: -135 + m[2] * 2.7, ring: 'conic-gradient(from 225deg, #ffb020 0 ' + (m[2] * 2.7) + 'deg, #2a2d31 ' + (m[2] * 2.7) + 'deg 270deg, transparent 270deg)' })),
+      inCover: 100 - pct(s.mode === 'remote' ? -60 : inDb), inDb: s.mode === 'remote' ? '—' : f(inDb), oL: 100 - pct(s.mode === 'remote' ? -60 : oL), oR: 100 - pct(s.mode === 'remote' ? -60 : oR), outDb: s.mode === 'remote' ? '—' : f(Math.max(oL, oR))
+    };
+  }
+}
+</script>
+</body>
+</html>

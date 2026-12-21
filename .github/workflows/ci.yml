@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, preset: macos-arm64-release }
+          - { os: macos-15, preset: macos-arm64-asan }
+          - { os: ubuntu-24.04-arm, preset: linux-arm64-release }
+          - { os: ubuntu-24.04-arm, preset: linux-arm64-debug }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DHEP_WERROR=ON
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Offline smoke (bit-exact 8x8 passthrough)
+        shell: bash
+        run: |
+          CLI=build/${{ matrix.preset }}/apps/dsp-cli/dsp-cli
+          $CLI tones "$RUNNER_TEMP/tones.wav"
+          $CLI render configs/graphs/passthrough-8x8.json "$RUNNER_TEMP/tones.wav" "$RUNNER_TEMP/out.wav" --block 7,64,13 --format s24
+          cmp "$RUNNER_TEMP/tones.wav" "$RUNNER_TEMP/out.wav"
+      - name: Bench (informative, not a gate)
+        if: endsWith(matrix.preset, 'release')
+        run: build/${{ matrix.preset }}/apps/dsp-cli/dsp-cli bench configs/graphs/b0-gain-8x8.json --seconds 5

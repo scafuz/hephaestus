@@ -1,0 +1,145 @@
+# Hephaestus
+
+Multieffetto DSP per chitarra e basso: un unico engine C++20 per plugin (CLAP/VST3/AU), app macOS e hardware Linux ARM64 (Raspberry Pi 5 → Radxa CM5).
+
+- Specifica: [`specificheProgetto.md`](specificheProgetto.md)
+- Analisi dell'engine: [`docs/architecture/engine-analysis.md`](docs/architecture/engine-analysis.md)
+- Decisioni: [`docs/adr/`](docs/adr/) · Licenze: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md)
+
+## Stato: E0 (skeleton)
+
+| Componente | Stato |
+|---|---|
+| `hep_dsp` — kernel header-only (smoother, gain, FTZ) | ✅ |
+| `hep_engine` — `Node`, grafo compilato, `Engine` RT (snapshot atomici, code SPSC, meter, guardia NaN) | ✅ |
+| Nodi: `hep.gain` (N canali, mute, invert), `hep.pan` (potenza costante) | ✅ |
+| `hep_control` — grafo JSON v1, catalogo nodi, diagnostica strutturata | ✅ |
+| Descrittori dei moduli (gruppi, curve, unità, meter propri) e telemetria RT per porta e per nodo (peak, RMS, hold, clip, CPU) | ✅ |
+| Protocollo UI ↔ engine v1 su WebSocket locale (`dsp-cli serve`, live o `--sim yes`), client JS e console con pannelli generati | ✅ |
+| Backend offline — WAV f32/s24/s16, render deterministico | ✅ |
+| `dsp-cli` — `nodes`, `validate`, `render`, `bench`, `tones`, `devices`, `profile`, `run`, `serve` | ✅ |
+| `hep_audio` — scoperta e negoziazione device, profili I/O (porte logiche ↔ canali reali), routing RT, safety ramp | ✅ |
+| Backend CoreAudio HAL (macOS) — enumerazione verificata; streaming non ancora provato con l'interfaccia 4×4 | 🟡 |
+| CI macOS arm64 + Linux arm64 | ✅ configurata, non ancora eseguita (repository non pubblicato) |
+| Plugin CLAP/VST3/AU, backend ALSA, effetti P0+ | ⏳ E1+ |
+
+## Build
+
+Requisiti: CMake ≥ 3.25, Ninja, Clang/GCC con C++20. Le dipendenze vengono scaricate da CMake con hash verificato.
+
+```sh
+# macOS Apple Silicon
+cmake --preset macos-arm64-release
+cmake --build --preset macos-arm64-release
+ctest --preset macos-arm64-release
+
+# Linux ARM64 (Pi 5 / Radxa), build nativa
+cmake --preset linux-arm64-release
+cmake --build --preset linux-arm64-release
+ctest --preset linux-arm64-release
+```
+
+Altri preset: `macos-arm64-debug`, `macos-arm64-asan` (AddressSanitizer + UBSan), `linux-arm64-debug`. `-DHEP_WERROR=ON` tratta i warning come errori (attivo in CI). Nessun `-ffast-math`.
+
+## Uso di `dsp-cli`
+
+```sh
+CLI=build/macos-arm64-release/apps/dsp-cli/dsp-cli
+
+$CLI nodes                                          # catalogo nodi (JSON, per la UI)
+$CLI validate configs/graphs/b0-gain-8x8.json       # diagnostica JSON, exit 1 se non valido
+$CLI tones /tmp/tones8.wav                          # fixture 8 canali: tono + impulso per canale
+$CLI render configs/graphs/passthrough-8x8.json /tmp/tones8.wav /tmp/out.wav --block 7,64,13 --format s24
+$CLI bench configs/graphs/b0-gain-8x8.json --block 32 --seconds 10
+```
+
+`bench` misura solo il costo DSP sulla macchina di build, senza device: è un benchmark di sviluppo, non una qualifica real-time (spec §6.2).
+
+## Setup dell'interfaccia audio
+
+L'I/O non viene mai presunto: [ADR-0002](docs/adr/0002-device-discovery-porte-logiche.md).
+
+```sh
+$CLI devices                                        # device reali: canali IN/OUT, frequenze, buffer, mappatura
+$CLI run configs/graphs/b0-gain-8x8.json            # sceglie da solo il device full-duplex
+$CLI run configs/graphs/b0-gain-8x8.json --device "UMC404" --block 64 --seconds 30
+$CLI run configs/graphs/b0-gain-8x8.json --map in1=3,in3=none   # chitarra sull'ingresso 3, return 1 L staccato
+$CLI profile save --map in1=3                       # rende permanente la mappatura per questa interfaccia
+```
+
+- Grafi e preset usano le **porte logiche** del layout di riferimento 8×8 (spec §4).
+- **Qualsiasi interfaccia funziona senza configurazione**: le porte occupano i canali reali in ordine di priorità (in1 Guitar Hi-Z 1, in2 Hi-Z 2, in3-4 FX Return 1, in5-6 FX Return 2, in7-8 AUX; out1-2 Main, out3-4 FX Send 1, …). Una 2×2 ha chitarra e Main, una 4×4 aggiunge il loop FX 1, una 8×8 ha tutto, interfacce più grandi lasciano liberi i canali in più.
+- Per cablaggi diversi: `--map` per la singola sessione, `profile save` per un profilo personale legato a quella interfaccia (riconosciuta per UID), salvato in `~/Library/Application Support/Hephaestus/devices`. Priorità: override > profilo per UID > per nome > per numero di canali > automatico. `configs/devices/` resta per i profili condivisi del progetto.
+- Le porte non presenti sul device diventano silenzio, con un warning per ogni connessione coinvolta.
+- La frequenza deve essere supportata nativamente, senza ricampionamento. Il buffer viene adattato al range del device, con una nota.
+- Le uscite partono in mute e salgono in dissolvenza. Lo stream si ferma se il device viene scollegato o ne cambia la frequenza.
+- Sul Mac il primo `run` chiede il permesso microfono per il terminale.
+
+## Primi suoni
+
+Effetti disponibili: `hep.drive` (overdrive 2× oversampled), `hep.cabsim` (cassa a filtri, in attesa delle IR), `hep.delay` (stereo, ripetizioni smorzate, ping-pong), `hep.reverb` (stereo), oltre a `hep.gain` e `hep.pan`.
+
+```sh
+# Senza strumento: riff DI sintetico, passato nella catena
+python3 tools/make_di_riff.py demo/di-riff.wav
+dsp-cli render configs/graphs/guitar-rig.json demo/di-riff.wav demo/guitar-rig.wav
+afplay demo/guitar-rig.wav
+
+# Senza interfaccia, dal vivo: riff in loop su cuffie/altoparlanti, manopole nella console
+./start.sh guitar-rig --play                # oppure: ./start.sh guitar-rig --play mio-di.wav
+
+# Con l'interfaccia: chitarra nell'ingresso 1 (Hi-Z/Inst), cuffie o monitor su Main 1/2
+dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "console": manopole dal vivo
+dsp-cli run configs/graphs/guitar-rig.json          # solo audio, senza UI
+```
+
+Preset: `guitar-rig.json` (crunch + cassa + delay + riverbero), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
+
+## UI e protocollo
+
+```sh
+$CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket su 127.0.0.1:8787, audio simulato
+# poi apri nel browser l'indirizzo "console" che serve stampa (contiene il token di sessione):
+# ui/dev/index.html?ws=127.0.0.1:8787&token=…   meter, CPU, pannelli dei moduli dai descrittori
+```
+
+Senza `--sim` usa il device reale, con le stesse opzioni di `run`. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
+
+## Formato del grafo (v1)
+
+Le porte sono canali mono indicizzati da 0 (la UI li mostra da 1). Più connessioni sullo stesso ingresso vengono sommate, ciascuna con il proprio `gainDb` esplicito: nessuna somma implicita a +6 dB. I cicli sono vietati.
+
+```json
+{
+  "version": 1,
+  "io": { "inputs": 1, "outputs": 2 },
+  "nodes": [
+    { "id": "input-trim", "type": "hep.gain", "params": { "gain_db": -3 } },
+    { "id": "pan", "type": "hep.pan", "params": { "pan": 0 } }
+  ],
+  "connections": [
+    { "from": "in:0", "to": "input-trim:0" },
+    { "from": "input-trim:0", "to": "pan:0" },
+    { "from": "pan:0", "to": "out:0" },
+    { "from": "pan:1", "to": "out:1" }
+  ]
+}
+```
+
+## Struttura
+
+```text
+core/dsp/        hep_dsp      kernel DSP header-only, solo STL
+core/engine/     hep_engine   nodi, compilatore del grafo, engine real-time
+core/audio/      hep_audio    modello device, negoziazione, profili I/O, routing RT
+core/control/    hep_control  documenti JSON, catalogo, profili (mai sul thread audio)
+backends/offline/             WAV I/O e render senza device
+backends/coreaudio/           macOS CoreAudio HAL (enumerazione + IOProc full duplex)
+configs/devices/              profili I/O condivisi (facoltativi)
+apps/dsp-cli/                 CLI (serve: WebSocket, simulatore audio)
+ui/lib/hep-client.js          client JS del protocollo (nessun build)
+ui/dev/                       console di sviluppo
+docs/design/                  export Claude Design e requisiti derivati
+configs/graphs/               grafi di esempio
+tests/unit/                   GoogleTest
+```

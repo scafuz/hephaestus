@@ -1,0 +1,145 @@
+#include <algorithm>
+#include "hep/control/protocol.hpp"
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+using namespace hep;
+using namespace hep::control;
+using json = nlohmann::json;
+
+namespace {
+
+GraphDesc gainGraph() {
+    GraphDesc g;
+    g.numInputs = 1;
+    g.numOutputs = 2;
+    g.nodes = {{"g1", "hep.gain", {}, {}}, {"p1", "hep.pan", {}, {}}};
+    g.connections = {{Endpoint::graphInput(0), Endpoint::node("g1", 0)},
+                     {Endpoint::node("g1", 0), Endpoint::node("p1", 0)},
+                     {Endpoint::node("p1", 0), Endpoint::graphOutput(0)},
+                     {Endpoint::node("p1", 1), Endpoint::graphOutput(1)}};
+    return g;
+}
+
+struct Fixture : ::testing::Test {
+    NodeRegistry registry = NodeRegistry::withBuiltins();
+    std::unique_ptr<Engine> engine = std::make_unique<Engine>();
+    ControlPlane plane{*engine, registry, {48000.0, 32}};
+    TelemetryAggregator telemetry;
+    ProtocolHandler handler{plane, registry, telemetry, {"sim", "", 48000.0, 32}, "null"};
+
+    void SetUp() override {
+        const auto r = plane.load(gainGraph());
+        ASSERT_TRUE(r.ok) << r.errors.front().path << ": " << r.errors.front().message;
+    }
+    json only(const ProtocolHandler::Outgoing& o) {
+        EXPECT_EQ(o.reply.size(), 1u);
+        return json::parse(o.reply.at(0));
+    }
+};
+
+} // namespace
+
+TEST_F(Fixture, WelcomeSendsHelloCatalogSetupGraph) {
+    const auto w = handler.welcome();
+    ASSERT_EQ(w.size(), 4u);
+    const json hello = json::parse(w[0]);
+    EXPECT_EQ(hello["protocol"], 1);
+    EXPECT_EQ(hello["mode"], "sim");
+    const json catalog = json::parse(w[1]);
+    EXPECT_EQ(catalog["type"], "catalog");
+    const auto& types = catalog["nodeTypes"];
+    const auto it = std::find_if(types.begin(), types.end(), [](const json& t) { return t["type"] == "hep.gain"; });
+    ASSERT_NE(it, types.end());
+    const json& gain = *it;
+    EXPECT_EQ(gain["params"][0]["taper"], "linear");
+    EXPECT_EQ(gain["params"][2]["group"], "Advanced");
+    EXPECT_TRUE(json::parse(w[2])["setup"].is_null());
+    const json graph = json::parse(w[3]);
+    EXPECT_EQ(graph["generation"], 1);
+    EXPECT_EQ(graph["graph"]["nodes"].size(), 2u);
+}
+
+TEST_F(Fixture, ParamSetClampsAcksAndBroadcasts) {
+    const auto out = handler.handle(R"({"type":"param.set","id":7,"node":"g1","param":"gain_db","value":99})");
+    const json a = only(out);
+    EXPECT_EQ(a["type"], "ack");
+    EXPECT_EQ(a["id"], 7);
+    EXPECT_DOUBLE_EQ(a["value"].get<double>(), 24.0);
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    EXPECT_EQ(json::parse(out.broadcast[0])["type"], "param");
+    EXPECT_DOUBLE_EQ(plane.graph().nodes[0].params.at("gain_db"), 24.0); // document follows live value
+}
+
+TEST_F(Fixture, ParamSetQuantisesBoolAndStep) {
+    EXPECT_DOUBLE_EQ(only(handler.handle(R"({"type":"param.set","node":"g1","param":"mute","value":0.7})"))["value"].get<double>(), 1.0);
+    EXPECT_DOUBLE_EQ(only(handler.handle(R"({"type":"param.set","node":"g1","param":"gain_db","value":-3.04})"))["value"].get<double>(), -3.0);
+}
+
+TEST_F(Fixture, ReportsStructuredErrors) {
+    auto code = [&](const char* m) { return only(handler.handle(m))["code"].get<std::string>(); };
+    EXPECT_EQ(code("{nope"), "bad_request");
+    EXPECT_EQ(code(R"([1,2])"), "bad_request");
+    EXPECT_EQ(code(R"({"type":"warp"})"), "unknown_type");
+    EXPECT_EQ(code(R"({"type":"param.set","node":"zz","param":"gain_db","value":1})"), "unknown_node");
+    EXPECT_EQ(code(R"({"type":"param.set","node":"g1","param":"zz","value":1})"), "unknown_param");
+    EXPECT_EQ(code(R"({"type":"param.set","node":"g1","param":"gain_db","value":"loud"})"), "bad_request");
+    EXPECT_EQ(code(R"({"type":"get","what":"secrets"})"), "bad_request");
+    EXPECT_EQ(only(handler.handle(R"({"type":"warp","id":"abc"})"))["id"], "abc");
+}
+
+TEST_F(Fixture, GraphLoadValidatesThenBroadcasts) {
+    const auto bad = handler.handle(R"({"type":"graph.load","id":1,"graph":{"version":1,"io":{"inputs":1,"outputs":1},
+        "nodes":[{"id":"x","type":"hep.nope"}],"connections":[]}})");
+    const json err = only(bad);
+    EXPECT_EQ(err["code"], "invalid_graph");
+    EXPECT_FALSE(err["diagnostics"].empty());
+    EXPECT_EQ(plane.generation(), 1u); // unchanged
+
+    const auto good = handler.handle(R"({"type":"graph.load","id":2,"graph":{"version":1,"io":{"inputs":1,"outputs":1},
+        "nodes":[],"connections":[{"from":"in:0","to":"out:0"}]}})");
+    EXPECT_EQ(only(good)["generation"], 2);
+    ASSERT_EQ(good.broadcast.size(), 1u);
+    EXPECT_EQ(json::parse(good.broadcast[0])["type"], "graph");
+}
+
+TEST_F(Fixture, PingAndGet) {
+    EXPECT_EQ(only(handler.handle(R"({"type":"ping","id":3})"))["type"], "pong");
+    EXPECT_EQ(only(handler.handle(R"({"type":"get","what":"catalog"})"))["type"], "catalog");
+    EXPECT_EQ(only(handler.handle(R"({"type":"telemetry.reset","id":4})"))["type"], "ack");
+}
+
+TEST(Origin, OnlyLocalPagesAreAllowed) {
+    for (const char* ok : {"", "null", "file://", "http://localhost", "http://localhost:5173", "http://127.0.0.1:8787",
+                           "https://localhost", "http://[::1]:3000"}) {
+        EXPECT_TRUE(isAllowedOrigin(ok)) << ok;
+    }
+    for (const char* bad : {"http://evil.com", "http://localhost.evil.com", "http://127.0.0.1.evil.com",
+                            "http://evil.com:80@localhost", "http://localhost/path", "http://localhost:", "ftp://localhost",
+                            "http://localhost:99999x", "chrome-extension://abc"}) {
+        EXPECT_FALSE(isAllowedOrigin(bad)) << bad;
+    }
+}
+
+TEST(SessionToken, IsRandomHexAndCheckedExactly) {
+    const std::string a = generateSessionToken();
+    EXPECT_EQ(a.size(), 32u);
+    EXPECT_NE(a, generateSessionToken());
+    EXPECT_TRUE(uriHasToken("/?token=" + a, a));
+    EXPECT_TRUE(uriHasToken("/ws?x=1&token=" + a + "&y=2", a));
+    EXPECT_FALSE(uriHasToken("/", a));
+    EXPECT_FALSE(uriHasToken("/?token=", a));
+    EXPECT_FALSE(uriHasToken("/?token=" + a.substr(1), a));
+    EXPECT_FALSE(uriHasToken("/?token=" + a + "x", a));
+    EXPECT_FALSE(uriHasToken("/?xtoken=" + a, a));
+    EXPECT_FALSE(uriHasToken("/?token=abc", ""));
+}
+
+TEST_F(Fixture, OversizedGraphsAreRejected) {
+    std::string nodes;
+    for (int i = 0; i < 65; ++i) nodes += std::string(i ? "," : "") + R"({"id":"g)" + std::to_string(i) + R"(","type":"hep.gain"})";
+    const auto out = handler.handle(R"({"type":"graph.load","id":1,"graph":{"version":1,"io":{"inputs":1,"outputs":1},"nodes":[)" +
+                                    nodes + R"(],"connections":[]}})");
+    EXPECT_EQ(only(out)["code"], "invalid_graph");
+}

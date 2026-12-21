@@ -1,0 +1,157 @@
+/*
+ * Hephaestus UI protocol client, v1 (docs/protocol/ui-engine-v1.md).
+ * Plain script (no modules, no build): works from file:// pages, Claude Design
+ * exports, the plugin WebView and the device. Exposes window.Hep.
+ */
+(function (global) {
+  'use strict';
+
+  const SEND_INTERVAL_MS = 16;      // coalesce knob drags to ~60 messages/s per parameter
+  const RECONNECT_MAX_MS = 5000;
+
+  // --- parameter helpers: every module panel uses these, generated or hand-made ---
+  const param = {
+    // Control travel 0..1 ↔ plain value, honouring the descriptor taper.
+    toNormalized(d, value) {
+      const v = Math.min(d.max, Math.max(d.min, value));
+      if (d.taper === 'log') return Math.log(v / d.min) / Math.log(d.max / d.min);
+      return (v - d.min) / (d.max - d.min);
+    },
+    fromNormalized(d, x) {
+      const t = Math.min(1, Math.max(0, x));
+      let v = d.taper === 'log' ? d.min * Math.pow(d.max / d.min, t) : d.min + t * (d.max - d.min);
+      if (d.step > 0) v = d.min + Math.round((v - d.min) / d.step) * d.step;
+      return Math.min(d.max, Math.max(d.min, v));
+    },
+    format(d, value) {
+      if (d.type === 'bool') return value >= 0.5 ? 'on' : 'off';
+      if (d.type === 'enum') return d.enumLabels[Math.round(value)] ?? String(value);
+      if (d.type === 'trigger') return '';
+      if (d.unit === 'dB' && value <= -119.95) return '−∞ dB';
+      const text = value.toFixed(d.decimals).replace('-', '−');
+      return d.unit ? text + ' ' + d.unit : text;
+    },
+    // Descriptor params grouped by panel section, in declaration order ('' = main).
+    groups(descriptor) {
+      const out = new Map();
+      for (const p of descriptor.params) {
+        const g = p.group || '';
+        if (!out.has(g)) out.set(g, []);
+        out.get(g).push(p);
+      }
+      return out;
+    },
+  };
+
+  function connect(url, opts) {
+    const options = opts || {};
+    const listeners = {};
+    const pending = new Map();
+    const queued = new Map();   // "node/param" → value waiting to be sent
+    let ws = null;
+    let nextId = 1;
+    let retryMs = 250;
+    let flushTimer = null;
+    let closed = false;
+
+    const state = { connected: false, hello: null, catalog: null, setup: null, graph: null, telemetry: null };
+
+    function emit(type, payload) {
+      for (const fn of listeners[type] || []) fn(payload, state);
+      for (const fn of listeners['*'] || []) fn(payload, state);
+    }
+
+    function nodeTypes() {
+      const m = new Map();
+      for (const t of (state.catalog && state.catalog.nodeTypes) || []) m.set(t.type, t);
+      return m;
+    }
+
+    function applyParam(msg) {
+      const node = state.graph && state.graph.graph.nodes.find((n) => n.id === msg.node);
+      if (node) node.params = Object.assign({}, node.params, { [msg.param]: msg.value });
+    }
+
+    function onMessage(event) {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (e) { return; }
+      if (msg.type === 'hello' || msg.type === 'catalog' || msg.type === 'graph' || msg.type === 'telemetry') {
+        state[msg.type] = msg;
+      } else if (msg.type === 'setup') {
+        state.setup = msg.setup;
+      } else if (msg.type === 'param') {
+        applyParam(msg);
+      }
+      if ((msg.type === 'ack' || msg.type === 'error' || msg.type === 'pong') && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        (msg.type === 'error' ? reject : resolve)(msg);
+      }
+      emit(msg.type, msg);
+    }
+
+    function open() {
+      ws = new WebSocket(url);
+      ws.onopen = () => { state.connected = true; retryMs = 250; emit('open', null); };
+      ws.onmessage = onMessage;
+      ws.onclose = () => {
+        state.connected = false;
+        for (const { reject } of pending.values()) reject({ type: 'error', code: 'disconnected' });
+        pending.clear();
+        emit('close', null);
+        if (!closed && options.reconnect !== false) {
+          setTimeout(open, retryMs);
+          retryMs = Math.min(RECONNECT_MAX_MS, retryMs * 2);
+        }
+      };
+    }
+
+    function request(msg) {
+      return new Promise((resolve, reject) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return reject({ type: 'error', code: 'disconnected' });
+        const id = nextId++;
+        pending.set(id, { resolve, reject });
+        ws.send(JSON.stringify(Object.assign({}, msg, { id })));
+      });
+    }
+
+    function flush() {
+      flushTimer = null;
+      for (const [key, value] of queued) {
+        const [node, p] = key.split('/');
+        request({ type: 'param.set', node, param: p, value }).catch((e) => emit('requestError', e));
+      }
+      queued.clear();
+    }
+
+    open();
+    return {
+      state,
+      on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); return this; },
+      request,
+      nodeTypes,
+      descriptorOf(nodeId) {
+        const node = state.graph && state.graph.graph.nodes.find((n) => n.id === nodeId);
+        return node ? nodeTypes().get(node.type) : undefined;
+      },
+      // Current value of a parameter: graph document, else descriptor default.
+      valueOf(nodeId, paramId) {
+        const node = state.graph && state.graph.graph.nodes.find((n) => n.id === nodeId);
+        if (node && node.params && paramId in node.params) return node.params[paramId];
+        const d = node && nodeTypes().get(node.type);
+        const p = d && d.params.find((x) => x.id === paramId);
+        return p ? p.default : undefined;
+      },
+      // Coalesced: safe to call on every pointer move.
+      setParam(node, p, value) {
+        queued.set(node + '/' + p, value);
+        if (!flushTimer) flushTimer = setTimeout(flush, SEND_INTERVAL_MS);
+      },
+      loadGraph(graph) { return request({ type: 'graph.load', graph }); },
+      resetPeaks() { return request({ type: 'telemetry.reset' }); },
+      close() { closed = true; if (ws) ws.close(); },
+    };
+  }
+
+  global.Hep = { connect, param, PROTOCOL: 1 };
+})(typeof window !== 'undefined' ? window : globalThis);

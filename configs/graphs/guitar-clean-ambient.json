@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "io": {
+    "inputs": 1,
+    "outputs": 2
+  },
+  "nodes": [
+    {
+      "id": "drive",
+      "type": "hep.drive",
+      "params": {
+        "drive": 1.0,
+        "tone": 7000,
+        "level": -2,
+        "shape": 0
+      }
+    },
+    {
+      "id": "cab",
+      "type": "hep.cabsim",
+      "params": {
+        "low_cut": 90,
+        "high_cut": 5500
+      }
+    },
+    {
+      "id": "delay",
+      "type": "hep.delay",
+      "params": {
+        "time_ms": 380,
+        "feedback": 40,
+        "mix": 32,
+        "ping_pong": 1
+      }
+    },
+    {
+      "id": "sum",
+      "type": "hep.gain",
+      "params": {
+        "gain_db": -6.02
+      }
+    },
+    {
+      "id": "reverb",
+      "type": "hep.reverb",
+      "params": {
+        "decay": 80,
+        "mix": 35
+      }
+    },
+    {
+      "id": "master",
+      "type": "hep.gain",
+      "config": {
+        "channels": 2
+      },
+      "params": {
+        "gain_db": 12
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "in:0",
+      "to": "drive:0"
+    },
+    {
+      "from": "drive:0",
+      "to": "cab:0"
+    },
+    {
+      "from": "cab:0",
+      "to": "delay:0"
+    },
+    {
+      "from": "delay:0",
+      "to": "sum:0"
+    },
+    {
+      "from": "delay:1",
+      "to": "sum:0"
+    },
+    {
+      "from": "sum:0",
+      "to": "reverb:0"
+    },
+    {
+      "from": "reverb:0",
+      "to": "master:0"
+    },
+    {
+      "from": "reverb:1",
+      "to": "master:1"
+    },
+    {
+      "from": "master:0",
+      "to": "out:0"
+    },
+    {
+      "from": "master:1",
+      "to": "out:1"
+    }
+  ]
+}

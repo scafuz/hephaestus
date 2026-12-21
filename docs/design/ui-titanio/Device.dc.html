@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Display del device 800×600</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.dbtn{font-family:'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border:1px solid #070809;border-radius:8px;background:linear-gradient(180deg,#3d4148,#25282c);color:#d7dbe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 4px rgba(0,0,0,.6)}
+.mtr{background:linear-gradient(0deg,#1fb59e 0 80%,#ffb020 80% 95%,#ff4d3d 95%)}
+.seg{background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(9,10,11,.9) 3px 4px)}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+</style>
+</helmet>
+<div style="width: 800px; height: 600px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, sans-serif; color: #d7dbe0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 0%, #22252a, #0b0c0e 75%)">
+  <div style="height: 36px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #08090a; border-bottom: 1px solid #2a2d31; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+    <span style="color: #ffb020; font-weight: 700">012 · CLEAN CRUNCH 4CM</span>
+    <span style="color: #1a1205; background: #ffb020; border-radius: 3px; padding: 1px 6px; font-weight: 700">SC {{scene}}</span>
+    <span style="flex: 1"></span>
+    <span style="color: #c9cdd2">48k · 32fr</span>
+    <span style="color: {{dspCol}}">DSP {{dsp}}%</span>
+    <span style="color: #c9cdd2">{{temp}}°C</span>
+    <span style="color: #36d39a">XRUN 0</span>
+    <span style="display: flex; gap: 4px; align-items: center"><span style="color: #9aa1a9">MIDI</span><span style="width: 8px; height: 8px; border-radius: 50%; {{midiIn}}"></span><span style="width: 8px; height: 8px; border-radius: 50%; {{midiOut}}"></span></span>
+    <span style="color: #7fd4f0">USB ●</span>
+  </div>
+  <nav style="height: 52px; flex: none; display: flex; gap: 4px; padding: 4px 8px; box-sizing: border-box; background: #121416; border-bottom: 1px solid #060708" aria-label="Pagine">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
+      <button class="dbtn" onClick="{{t.go}}" style="flex: 1; height: 44px; font-size: 13px; font-weight: 600; {{t.style}}">{{t.name}}</button>
+    </sc-for>
+  </nav>
+
+  <div style="flex: 1; min-height: 0; padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+    <sc-if value="{{isPerform}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; gap: 12px; height: 100%">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+          <div style="border-radius: 10px; padding: 14px 16px; background: #08090a; box-shadow: inset 0 2px 8px #000, inset 0 0 0 1px #000">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #b07a1a">BANK 0 · PRESET 012 · PC 12 ch1</div>
+            <div class="etch" style="font-size: 38px; font-weight: 700; color: #ffb020; letter-spacing: .04em; line-height: 46px">CLEAN CRUNCH 4CM</div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #d9a24a">TAP 128 BPM · DLY 1/4 · OUT −6,0 dB</div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex: 1">
+            <sc-for list="{{scenes}}" as="s" hint-placeholder-count="4">
+              <button class="dbtn" onClick="{{s.pick}}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; {{s.style}}"><span style="font-size: 34px; font-weight: 700">{{s.id}}</span><span style="font-size: 11px">{{s.label}}</span></button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="width: 190px; flex: none; border-radius: 10px; padding: 10px; background: #08090a; box-shadow: inset 0 2px 8px #000; display: flex; flex-direction: column; gap: 6px">
+          <span class="etch" style="font-size: 11px; color: #9aa1a9">I/O peak</span>
+          <div style="display: flex; gap: 6px; flex: 1; align-items: stretch">
+            <sc-for list="{{meters4}}" as="m" hint-placeholder-count="4">
+              <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px">
+                <div class="mtr" style="position: relative; width: 16px; flex: 1; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{m.cover}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb020">{{m.db}}</span>
+                <span class="etch" style="font-size: 9px; color: #c9cdd2; letter-spacing: .02em">{{m.name}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #d9a24a; text-align: center">♪ E2 {{cents}} ct</div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isChain}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="etch" style="font-size: 11px; color: #9aa1a9">Catena 1 · tocca un blocco per editarlo · tieni premuto per bypass</span>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{blocks}}" as="b" hint-placeholder-count="8">
+            <button onClick="{{b.pick}}" style="height: 104px; border-radius: 10px; cursor: pointer; padding: 8px; box-sizing: border-box; text-align: left; color: #d7dbe0; display: flex; flex-direction: column; gap: 4px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, rgba(0,0,0,.05) 1px 3px), linear-gradient(180deg, #3a3e44, #202327); {{b.frame}}">
+              <span style="display: flex; gap: 6px; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; {{b.led}}"></span><span class="etch" style="font-size: 14px; font-weight: 700; color: #eef0f2">{{b.name}}</span></span>
+              <span style="font-size: 11px; color: #9aa1a9">{{b.sub}}</span>
+              <span style="display: flex; gap: 6px; align-items: center; margin-top: auto; width: 100%">
+                <span style="flex: 1; height: 8px; border-radius: 2px; background: #0b0c0e; overflow: hidden; display: block"><span style="display: block; height: 100%; width: {{b.lvl}}%; background: linear-gradient(90deg, #1fb59e 0 80%, #ffb020)"></span></span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb020">{{b.read}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 10px; height: 100%">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span class="etch" style="font-size: 22px; font-weight: 700; color: #eef0f2">{{edit.name}}</span>
+          <span style="font-size: 13px; color: #9aa1a9">{{edit.sub}}</span>
+          <span style="flex: 1"></span>
+          <button class="dbtn" style="height: 44px; padding: 0 14px; font-size: 12px">Pagina 1/2</button>
+          <button class="dbtn" style="height: 44px; padding: 0 14px; font-size: 12px; color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)">Learn MIDI</button>
+        </div>
+        <div style="display: flex; gap: 12px; flex: 1">
+          <div style="flex: 1; border-radius: 10px; background: #08090a; box-shadow: inset 0 2px 8px #000; position: relative; overflow: hidden">
+            <svg role="img" aria-label="Curva statica del compressore, soglia meno 24 dB, rapporto 4 a 1" viewBox="0 0 300 220" preserveAspectRatio="none" style="position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px)">
+              <path d="M0 220 L300 0" stroke="#2c2410" stroke-dasharray="4 4" fill="none"></path>
+              <path d="M0 220 L150 110 Q165 100 180 98 L300 70" stroke="#ffb020" stroke-width="2.5" fill="none"></path>
+              <circle cx="{{dotX}}" cy="{{dotY}}" r="6" fill="#ffd27a"></circle>
+            </svg>
+            <span style="position: absolute; left: 14px; top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #d9a24a">IN {{inDb}} · GR −{{gr}} dB</span>
+          </div>
+          <div style="width: 80px; border-radius: 10px; background: #08090a; box-shadow: inset 0 2px 8px #000; display: flex; gap: 6px; justify-content: center; padding: 10px 0">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div class="mtr" style="position: relative; width: 14px; flex: 1; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{inCover}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div><span style="font-size: 9px; color: #c9cdd2">IN</span></div>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><div style="position: relative; width: 14px; flex: 1; border-radius: 2px; overflow: hidden; background: #0b0c0e"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{grPct}}%; background: #ff8a2a"></div><div class="seg" style="position: absolute; inset: 0"></div></div><span style="font-size: 9px; color: #c9cdd2">GR</span></div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isTuner}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%">
+        <div style="font-family: 'Chakra Petch', sans-serif; font-size: 120px; line-height: 120px; font-weight: 700; color: {{tunerCol}}">E<span style="font-size: 48px">2</span></div>
+        <div style="position: relative; width: 640px; height: 54px; border-radius: 8px; background: #08090a; box-shadow: inset 0 2px 8px #000">
+          <div style="position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: #36d39a"></div>
+          <div style="position: absolute; left: {{needle}}%; top: 4px; bottom: 4px; width: 6px; margin-left: -3px; border-radius: 3px; background: {{tunerCol}}; box-shadow: 0 0 12px {{tunerCol}}"></div>
+          <span style="position: absolute; left: 10px; bottom: 4px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9aa1a9">−50</span><span style="position: absolute; right: 10px; bottom: 4px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9aa1a9">+50</span>
+        </div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 16px; color: #d9a24a">{{cents}} cent · 82,41 Hz · A4 = 440 Hz · uscite in mute</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isIO}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 8px; height: 100%">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span class="etch" style="font-size: 12px; color: #9aa1a9">Modello hardware</span>
+          <button class="dbtn" onClick="{{set4}}" style="height: 44px; width: 80px; font-size: 15px; font-weight: 700; {{io4}}">4×4</button>
+          <button class="dbtn" onClick="{{set8}}" style="height: 44px; width: 80px; font-size: 15px; font-weight: 700; {{io8}}">8×8</button>
+          <span style="flex: 1"></span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #d9a24a">RTL dry 2,88 ms · scenario E</span>
+        </div>
+        <div style="display: flex; gap: 6px; flex: 1; border-radius: 10px; background: #08090a; box-shadow: inset 0 2px 8px #000; padding: 10px">
+          <sc-for list="{{ioMeters}}" as="m" hint-placeholder-count="16">
+            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; {{m.gap}}">
+              <div class="mtr" style="position: relative; width: 14px; flex: 1; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{m.cover}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div>
+              <span class="etch" style="font-size: 9px; color: {{m.col}}; letter-spacing: 0">{{m.name}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isMidi}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 8px; height: 100%">
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <div style="border-radius: 10px; background: #08090a; padding: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #d9a24a">DIN IN · 43 msg/s<br>carico 4,1 %</div>
+          <div style="border-radius: 10px; background: #08090a; padding: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #d9a24a">DIN OUT · PC 5 ch2<br>coda 0/256</div>
+          <div style="border-radius: 10px; background: #08090a; padding: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #36d39a">THRU HW · IN = THRU<br>0 differenze</div>
+        </div>
+        <div style="flex: 1; border-radius: 10px; background: #08090a; box-shadow: inset 0 2px 8px #000; padding: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 24px; color: #ffb020; display: flex; flex-direction: column">
+          <span>IN  ch1  CC 27 = {{exp}}   → wah-01.position</span>
+          <span style="color: #d9a24a">IN  ch1  CC 20 = 127  → drive-01.bypass</span>
+          <span style="color: #36d39a">OUT ch2  PC 5        ← preset 012 onLoad</span>
+          <span style="color: #d9a24a">IN  ch1  PC 12       → preset.load</span>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="height: 96px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #060708; border-top: 1px solid #2a2d31">
+    <sc-for list="{{enc}}" as="e" hint-placeholder-count="4">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 12px; background: linear-gradient(180deg, #17191c, #0d0e10)">
+        <div style="width: 58px; height: 58px; border-radius: 50%; flex: none; background: {{e.ring}}; display: flex; align-items: center; justify-content: center"><div style="width: 46px; height: 46px; border-radius: 50%; background: #0b0c0e; display: flex; align-items: center; justify-content: center; font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #9aa1a9">E{{e.n}}</div></div>
+        <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <span class="etch" style="font-size: 11px; color: #c9cdd2">{{e.name}}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 700; color: #ffb020; white-space: nowrap">{{e.val}}</span>
+          <span style="font-size: 10px; color: #8e959e">push: {{e.push}}</span>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 0, page: 'perform', scene: 'B', io: 8, sel: 1 }; }
+  componentDidMount(){
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => { if (!this.t) this.t = setInterval(() => this.setState({ k: this.state.k + 1 }), 70); };
+    const stop = () => { clearInterval(this.t); this.t = null; };
+    this.onMq = () => (mq.matches ? stop() : start()); this.mq = mq; mq.addEventListener('change', this.onMq); this.onMq();
+  }
+  componentWillUnmount(){ clearInterval(this.t); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  lv(i, base){ const k = this.state.k; return Math.max(-60, Math.min(0, base + 6 * Math.sin(k * 0.2 + i * 1.7) + 3 * Math.sin(k * 0.7 + i) + (Math.random() - 0.5) * 2)); }
+  renderVals(){
+    const s = this.state, k = s.k;
+    const pct = (db) => Math.max(0, (db + 60) / 60 * 100), f = (db) => (db <= -59.5 ? '−∞' : '−' + Math.abs(db).toFixed(0));
+    const onS = 'color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)';
+    const ring = (p) => 'conic-gradient(from 225deg, #ffb020 0 ' + (p * 2.7) + 'deg, #2a2d31 ' + (p * 2.7) + 'deg 270deg, transparent 270deg)';
+    const T = [['perform', 'Live'], ['chain', 'Catena'], ['edit', 'Edit'], ['tuner', 'Tuner'], ['io', 'I/O'], ['midi', 'MIDI']];
+    const B = [['Gate', 'expander', -16, '—'], ['Comp', 'opto · RMS', -15, 'GR −4'], ['Wah', 'EXP1 CC27', -14, '62 %'], ['Drive', 'OS 2×', -10, '6,2'], ['Loop', 'SEND/RET 1L', -13, 'RTT 1,9'], ['Chorus', 'stereo', -13, '35 %'], ['Delay', 'tape 1/4', -12, '24 %'], ['Reverb', 'hall 2,4 s', -11, '18 %']];
+    const blocks = B.map((b, i) => ({ name: b[0], sub: b[1], read: b[3], lvl: pct(this.lv(i, b[2])), pick: () => this.setState({ sel: i, page: 'edit' }),
+      led: i === 0 ? 'background: #3b2a10' : 'background: #ffb020; box-shadow: 0 0 8px #ffb020',
+      frame: s.sel === i ? 'border: 2px solid #ffb020' : 'border: 1px solid #060708' }));
+    const page = s.page; const inDb = this.lv(2, -14); const gr = Math.max(0, 4 + 3 * Math.sin(k * 0.23));
+    const x = pct(inDb) / 100 * 300; const y = x <= 150 ? 220 - x * 220 / 300 * 1 : 110 - (x - 150) * 0.25 - 10;
+    const cents = Math.round(3 * Math.sin(k * 0.15) + (Math.random() - 0.5) * 2);
+    const ins = s.io === 8 ? ['IN1', 'IN2', 'IN3', 'IN4', 'IN5', 'IN6', 'IN7', 'IN8'] : ['IN1', 'IN2', 'IN3', 'IN4'];
+    const outs = s.io === 8 ? ['OUT1', 'OUT2', 'OUT3', 'OUT4', 'OUT5', 'OUT6', 'OUT7', 'OUT8'] : ['OUT1', 'OUT2', 'OUT3', 'OUT4'];
+    const ioMeters = ins.map((n, i) => ({ name: n, col: '#eef0f2', gap: '', cover: 100 - pct(i < 3 ? this.lv(i, -12) : -60) })).concat(outs.map((n, i) => ({ name: n, col: '#ffb020', gap: i === 0 ? 'margin-left: 12px' : '', cover: 100 - pct(i === 3 ? -60 : this.lv(i + 9, -9)) })));
+    const encMap = {
+      perform: [['Volume out', '−6,0 dB', 70, 'mute'], ['Preset', '012', 50, 'carica'], ['Scena', s.scene, 35, 'tap'], ['Delay mix', '24 %', 24, 'bypass']],
+      chain: [['Seleziona', B[s.sel][0], s.sel * 12, 'edit'], ['Sposta', 'pos ' + (s.sel + 1), s.sel * 12, 'conferma'], ['Mix blocco', '100 %', 100, 'bypass'], ['Livello', '0,0 dB', 50, '0 dB']],
+      edit: [['Threshold', '−24,0 dB', 45, 'learn'], ['Ratio', '4,0:1', 50, 'default'], ['Attack', '8 ms', 25, 'default'], ['Makeup', '+5,5 dB', 58, 'auto']],
+      tuner: [['Riferimento', 'A 440 Hz', 50, '—'], ['Modo', 'cromatico', 30, '—'], ['Uscita', 'mute', 0, 'thru'], ['Ingresso', 'HI-Z 1', 10, 'cambia']],
+      io: [['Ingresso', 'IN 1', 10, 'solo'], ['Gain', '0,0 dB', 50, '0 dB'], ['Uscita', 'OUT 1', 10, 'solo'], ['Trim', '0,0 dB', 50, '0 dB']],
+      midi: [['Canale RX', 'ch 1', 6, 'omni'], ['Canale TX', 'ch 2', 12, '—'], ['Filtro', 'PC+CC', 40, '—'], ['Panic', '—', 0, 'all notes off']]
+    };
+    const blink = (ph) => ((k + ph) % 7 < 2);
+    const tc = Math.abs(cents) <= 2 ? '#36d39a' : '#ffb020';
+    return {
+      scene: s.scene, dsp: s.io === 8 ? Math.round(62 + 4 * Math.sin(k * 0.13)) : Math.round(41 + 3 * Math.sin(k * 0.13)), dspCol: '#ffb020', temp: (58 + Math.sin(k * 0.02)).toFixed(0),
+      midiIn: blink(0) ? 'background: #ffb020; box-shadow: 0 0 6px #ffb020' : 'background: #3b2a10', midiOut: blink(3) && k % 20 < 6 ? 'background: #36d39a' : 'background: #10301f',
+      tabs: T.map((t) => ({ name: t[1], go: () => this.setState({ page: t[0] }), style: page === t[0] ? onS : '' })),
+      isPerform: page === 'perform', isChain: page === 'chain', isEdit: page === 'edit', isTuner: page === 'tuner', isIO: page === 'io', isMidi: page === 'midi',
+      scenes: [['A', 'Clean'], ['B', 'Crunch'], ['C', 'Lead'], ['D', 'Ambient']].map((x) => ({ id: x[0], label: x[1], pick: () => this.setState({ scene: x[0] }), style: s.scene === x[0] ? onS + '; box-shadow: 0 0 16px rgba(255,176,32,.5)' : '' })),
+      meters4: [['IN1', -12], ['RET', -10], ['L', -8], ['R', -8]].map((m, i) => { const db = this.lv(i, m[1]); return { name: m[0], db: f(db), cover: 100 - pct(db) }; }),
+      cents: (cents > 0 ? '+' : '') + cents, needle: 50 + cents, tunerCol: tc, blocks,
+      edit: { name: B[s.sel][0], sub: s.sel === 1 ? 'Dinamica · opto · RMS · knee 6 dB' : B[s.sel][1] }, dotX: x.toFixed(0), dotY: Math.max(0, y).toFixed(0), inDb: '−' + Math.abs(inDb).toFixed(1), gr: gr.toFixed(1), inCover: 100 - pct(inDb), grPct: gr * 5,
+      set4: () => this.setState({ io: 4 }), set8: () => this.setState({ io: 8 }), io4: s.io === 4 ? onS : '', io8: s.io === 8 ? onS : '', ioMeters,
+      exp: Math.round(64 + 60 * Math.sin(k * 0.12)),
+      enc: encMap[page].map((e, i) => ({ n: i + 1, name: e[0], val: e[1], push: e[3], ring: ring(e[2]) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1480,
+      "title": "Editor — browser / Mac",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Routing.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Matrice I/O 4×4 / 8×8 + USB",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Metering.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "Metering audio, real-time e MIDI",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Device.dc.html",
+      "x": 0,
+      "y": 1800,
+      "w": 800,
+      "h": 600,
+      "title": "Display device 800×600 (touch + 4 encoder)",
+      "is_interactive": true
+    },
+    {
+      "file": "Faceplate.dc.html",
+      "x": 880,
+      "y": 1800,
+      "w": 1240,
+      "h": 900,
+      "title": "Pannello frontale con display",
+      "is_interactive": true
+    },
+    {
+      "file": "Mobile.dc.html",
+      "x": 2200,
+      "y": 1800,
+      "w": 390,
+      "h": 844,
+      "title": "Mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "Plugin.dc.html",
+      "x": 2670,
+      "y": 1800,
+      "w": 1120,
+      "h": 720,
+      "title": "Plugin DAW (VST3 / AU)",
+      "is_interactive": true
+    },
+    {
+      "file": "Flussi.dc.html",
+      "x": 0,
+      "y": 3100,
+      "w": 1440,
+      "h": 1000,
+      "title": "Flussi di editing e utilizzo",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Assets.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1040,
+      "title": "Libreria NAM / IR / microfono virtuale",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "DeviceAssets.dc.html",
+      "x": 3870,
+      "y": 1800,
+      "w": 800,
+      "h": 600,
+      "title": "Display device: libreria asset",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6000,
+      "text": "Editor, routing, metering e asset",
+      "kind": "title1"
+    },
+    {
+      "id": "t2",
+      "x": 0,
+      "y": 1500,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Device fisico, mobile e plugin DAW",
+      "kind": "title1"
+    },
+    {
+      "id": "s2",
+      "x": -420,
+      "y": 1800,
+      "w": 340,
+      "text": "Display 800×600: barra di stato fissa, 6 pagine touch (target ≥44 px), striscia inferiore allineata ai 4 encoder fisici: la legenda cambia per pagina, push = azione secondaria.",
+      "size": 24,
+      "fill": "orange"
+    },
+    {
+      "id": "t3",
+      "x": 0,
+      "y": 2800,
+      "w": 240,
+      "maxW": 1440,
+      "text": "Flussi",
+      "kind": "title1"
+    },
+    {
+      "id": "s1",
+      "x": -420,
+      "y": 0,
+      "w": 340,
+      "text": "Look: titanio scuro spazzolato, viti, serigrafie incise, LED e display ambra.\nMeter: scala dBFS lineare −60…0, verde < −12, ambra −12…−3, rosso > −3, peak-hold e contatore clip.\nSelettore 4×4 / 8×8 nella barra superiore di ogni schermata.\nTelemetria simulata a ~15 Hz (spec §7: 10–30 Hz).",
+      "size": 24,
+      "fill": "orange"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

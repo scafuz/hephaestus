@@ -1,0 +1,19 @@
+# hep_engine — nodes, graph compiler, real-time engine. No host/framework dependencies.
+add_library(hep_engine STATIC
+    src/compiled_graph.cpp
+    src/graph_compiler.cpp
+    src/engine.cpp
+    src/node_registry.cpp
+    src/node_descriptor.cpp
+    src/telemetry.cpp
+    src/nodes/gain_node.cpp
+    src/nodes/pan_node.cpp
+    src/nodes/drive_node.cpp
+    src/nodes/cabsim_node.cpp
+    src/nodes/delay_node.cpp
+    src/nodes/reverb_node.cpp
+)
+add_library(hep::engine ALIAS hep_engine)
+target_include_directories(hep_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(hep_engine PUBLIC hep::dsp PRIVATE hep::compile_options)
+target_compile_features(hep_engine PUBLIC cxx_std_20)

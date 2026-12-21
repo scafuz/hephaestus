@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Editor mobile</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0e10}
+.mb{font-family:'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border:1px solid #070809;border-radius:10px;background:linear-gradient(180deg,#3d4148,#25282c);color:#d7dbe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 4px rgba(0,0,0,.6)}
+.mtr{background:linear-gradient(0deg,#1fb59e 0 80%,#ffb020 80% 95%,#ff4d3d 95%)}
+.mtrh{background:linear-gradient(90deg,#1fb59e 0 80%,#ffb020 80% 95%,#ff4d3d 95%)}
+.seg{background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(9,10,11,.9) 3px 4px)}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.lcd{background:#08090a;box-shadow:inset 0 2px 7px #000,inset 0 0 0 1px #000;border-radius:12px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, sans-serif; color: #d7dbe0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, rgba(0,0,0,.04) 1px 3px), linear-gradient(180deg, #2b2e33, #131517 40%, #0d0e10)">
+  <header style="padding: 20px 16px 10px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span class="etch" style="font-size: 15px; font-weight: 700; color: #eef0f2; letter-spacing: .2em">DSP·8×8</span>
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #36d39a; box-shadow: 0 0 6px #36d39a"></span>
+      <span style="font-size: 11px; color: #9aa1a9">connesso · LAN</span>
+      <span style="flex: 1"></span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #ffb020">DSP {{dsp}}% · XRUN 0</span>
+    </div>
+    <div class="lcd" style="padding: 10px 12px; display: flex; align-items: center; gap: 10px">
+      <button class="mb" aria-label="Preset precedente" style="width: 44px; height: 44px; font-size: 18px">‹</button>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #b07a1a">012 · SCENA {{scene}}</span>
+        <span class="etch" style="font-size: 18px; font-weight: 700; color: #ffb020; letter-spacing: .03em">CLEAN CRUNCH 4CM</span>
+      </div>
+      <button class="mb" aria-label="Preset successivo" style="width: 44px; height: 44px; font-size: 18px">›</button>
+    </div>
+  </header>
+
+  <main style="flex: 1; min-height: 0; padding: 4px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+    <sc-if value="{{isLive}}" hint-placeholder-val="{{true}}">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{scenes}}" as="s" hint-placeholder-count="4">
+          <button class="mb" onClick="{{s.pick}}" style="height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; {{s.style}}"><span style="font-size: 32px; font-weight: 700">{{s.id}}</span><span style="font-size: 11px">{{s.label}}</span></button>
+        </sc-for>
+      </div>
+      <div class="lcd" style="padding: 12px; display: flex; flex-direction: column; gap: 8px">
+        <span class="etch" style="font-size: 10px; color: #9aa1a9">Uscite Main · dBFS</span>
+        <sc-for list="{{hm}}" as="m" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; width: 14px; color: #c9cdd2">{{m.n}}</span><div style="position: relative; flex: 1; height: 12px; border-radius: 2px; overflow: hidden"><div class="mtrh" style="position: absolute; inset: 0"></div><div style="position: absolute; right: 0; top: 0; bottom: 0; width: {{m.cover}}%; background: #0b0c0e"></div></div><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #ffb020; width: 42px; text-align: right">{{m.db}}</span></div>
+        </sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+        <button class="mb" style="height: 56px; font-size: 12px">Tap 128</button>
+        <button class="mb" style="height: 56px; font-size: 12px">Tuner</button>
+        <button class="mb" style="height: 56px; font-size: 12px">Mute</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isChain}}" hint-placeholder-val="{{false}}">
+      <span class="etch" style="font-size: 11px; color: #9aa1a9">Catena 1 · scorri e tocca</span>
+      <div style="display: flex; flex-direction: column; gap: 0">
+        <sc-for list="{{blocks}}" as="b" hint-placeholder-count="8">
+          <div style="width: 3px; height: 8px; margin-left: 30px; background: #ffb020"></div>
+          <button onClick="{{b.pick}}" style="height: 52px; border-radius: 10px; cursor: pointer; padding: 0 12px; display: flex; align-items: center; gap: 10px; color: #d7dbe0; text-align: left; background: linear-gradient(180deg, #35393f, #1e2124); {{b.frame}}">
+            <span style="width: 10px; height: 10px; border-radius: 50%; {{b.led}}"></span>
+            <span class="etch" style="font-size: 13px; font-weight: 700; color: #eef0f2; width: 80px">{{b.name}}</span>
+            <span style="font-size: 11px; color: #9aa1a9; flex: 1">{{b.sub}}</span>
+            <span style="width: 50px; height: 6px; border-radius: 2px; background: #0b0c0e; overflow: hidden; display: block"><span style="display: block; height: 100%; width: {{b.lvl}}%; background: linear-gradient(90deg, #1fb59e 0 80%, #ffb020)"></span></span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; align-items: center; gap: 8px"><span class="etch" style="font-size: 18px; font-weight: 700; color: #eef0f2">Comp Opto</span><span style="font-size: 11px; color: #9aa1a9">comp-01 · GR −{{gr}} dB</span></div>
+      <sc-for list="{{params}}" as="p" hint-placeholder-count="5">
+        <div class="lcd" style="padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="etch" style="font-size: 11px; color: #c9cdd2">{{p.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; color: #ffb020">{{p.val}}</span></div>
+          <div style="position: relative; height: 24px; display: flex; align-items: center">
+            <div style="position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: #1a1c1f"></div>
+            <div style="position: absolute; left: 0; height: 6px; width: {{p.pct}}%; border-radius: 3px; background: linear-gradient(90deg, #6b4a10, #ffb020)"></div>
+            <div style="position: absolute; left: {{p.pct}}%; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: repeating-conic-gradient(#565b63 0 8deg, #2b2e33 8deg 16deg); box-shadow: 0 2px 6px #000"></div>
+          </div>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{p.ccCol}}">{{p.cc}}</span>
+        </div>
+      </sc-for>
+    </sc-if>
+
+    <sc-if value="{{isMeter}}" hint-placeholder-val="{{false}}">
+      <div class="lcd" style="padding: 12px; display: flex; gap: 6px; height: 260px">
+        <sc-for list="{{vm}}" as="m" hint-placeholder-count="8">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px"><div class="mtr" style="position: relative; width: 14px; flex: 1; border-radius: 2px; overflow: hidden"><div style="position: absolute; left: 0; right: 0; top: 0; height: {{m.cover}}%; background: #0b0c0e"></div><div class="seg" style="position: absolute; inset: 0"></div></div><span style="font-size: 9px; color: #c9cdd2">{{m.n}}</span></div>
+        </sc-for>
+      </div>
+      <div class="lcd" style="padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #d9a24a">Callback P99.9 {{p999}} / 667 µs<br>RTL dry 2,88 ms · T {{temp}} °C<br>MIDI IN 43 msg/s · CC 27 = {{exp}}</div>
+    </sc-if>
+  </main>
+
+  <nav style="height: 84px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 12px 24px; box-sizing: border-box; background: #08090a; border-top: 1px solid #2a2d31" aria-label="Sezioni">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="mb" onClick="{{t.go}}" style="height: 48px; font-size: 11px; font-weight: 600; {{t.style}}">{{t.name}}</button></sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 0, tab: 'live', scene: 'B' }; }
+  componentDidMount(){
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => { if (!this.t) this.t = setInterval(() => this.setState({ k: this.state.k + 1 }), 70); };
+    const stop = () => { clearInterval(this.t); this.t = null; };
+    this.onMq = () => (mq.matches ? stop() : start()); this.mq = mq; mq.addEventListener('change', this.onMq); this.onMq();
+  }
+  componentWillUnmount(){ clearInterval(this.t); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  lv(i, base){ const k = this.state.k; return Math.max(-60, Math.min(0, base + 6 * Math.sin(k * 0.2 + i * 1.7) + 3 * Math.sin(k * 0.7 + i) + (Math.random() - 0.5) * 2)); }
+  renderVals(){
+    const s = this.state, k = s.k, pct = (db) => Math.max(0, (db + 60) / 60 * 100);
+    const onS = 'color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)';
+    const B = [['Gate', 'expander', -16], ['Comp', 'opto · GR −4', -15], ['Wah', 'EXP1 · CC 27', -14], ['Drive', 'OS 2× · 6,2', -10], ['Loop', 'SEND/RET 1L', -13], ['Chorus', 'stereo 35 %', -13], ['Delay', 'tape 1/4', -12], ['Reverb', 'hall 2,4 s', -11]];
+    const gr = Math.max(0, 4 + 3 * Math.sin(k * 0.23));
+    return {
+      dsp: Math.round(62 + 4 * Math.sin(k * 0.13)), scene: s.scene,
+      tabs: [['live', 'Live'], ['chain', 'Catena'], ['edit', 'Edit'], ['meter', 'Meter']].map((t) => ({ name: t[1], go: () => this.setState({ tab: t[0] }), style: s.tab === t[0] ? onS : '' })),
+      isLive: s.tab === 'live', isChain: s.tab === 'chain', isEdit: s.tab === 'edit', isMeter: s.tab === 'meter',
+      scenes: [['A', 'Clean'], ['B', 'Crunch'], ['C', 'Lead'], ['D', 'Ambient']].map((x) => ({ id: x[0], label: x[1], pick: () => this.setState({ scene: x[0] }), style: s.scene === x[0] ? onS : '' })),
+      hm: ['L', 'R'].map((n, i) => { const db = this.lv(i, -8); return { n, cover: 100 - pct(db), db: '−' + Math.abs(db).toFixed(1) }; }),
+      blocks: B.map((b, i) => ({ name: b[0], sub: b[1], lvl: pct(this.lv(i, b[2])), pick: () => this.setState({ tab: 'edit' }), led: i === 0 ? 'background: #3b2a10' : 'background: #ffb020; box-shadow: 0 0 6px #ffb020', frame: i === 1 ? 'border: 2px solid #ffb020' : 'border: 1px solid #060708' })),
+      gr: gr.toFixed(1),
+      params: [['Threshold', '−24,0 dB', 45, 'CC 21 · ch1'], ['Ratio', '4,0:1', 50, 'non mappato'], ['Attack', '8 ms', 25, 'non mappato'], ['Release', '120 ms', 45, 'non mappato'], ['Makeup', '+5,5 dB', 58, 'CC 22 · ch1']].map((p) => ({ name: p[0], val: p[1], pct: p[2], cc: p[3], ccCol: p[3].startsWith('CC') ? '#ffb020' : '#8e959e' })),
+      vm: ['I1', 'I2', 'I3', 'I4', 'O1', 'O2', 'O3', 'O4'].map((n, i) => ({ n, cover: 100 - pct(i === 3 || i === 7 ? -60 : this.lv(i, i < 4 ? -12 : -9)) })),
+      p999: Math.round(398 + 30 * Math.sin(k * 0.13)), temp: (58 + Math.sin(k * 0.02)).toFixed(0), exp: Math.round(64 + 60 * Math.sin(k * 0.12))
+    };
+  }
+}
+</script>
+</body>
+</html>

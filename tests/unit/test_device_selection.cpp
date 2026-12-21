@@ -1,0 +1,151 @@
+#include "hep/audio/device.hpp"
+
+#include <gtest/gtest.h>
+
+using namespace hep;
+using namespace hep::audio;
+
+namespace {
+
+DeviceInfo device(std::string name, std::uint32_t in, std::uint32_t out, std::vector<SampleRateRange> rates,
+                  std::string transport = "USB") {
+    DeviceInfo d;
+    d.uid = name + "-uid";
+    d.name = std::move(name);
+    d.transport = std::move(transport);
+    d.inputChannels = in;
+    d.outputChannels = out;
+    d.sampleRates = std::move(rates);
+    d.minBufferFrames = 16;
+    d.maxBufferFrames = 4096;
+    return d;
+}
+
+const std::vector<SampleRateRange> kPro{{44100, 44100}, {48000, 48000}, {96000, 96000}};
+
+// What this Mac reports today, plus the 4x4 interface when it is connected.
+std::vector<DeviceInfo> macLikeSetup(bool interfaceConnected) {
+    std::vector<DeviceInfo> v = {
+        device("MacBook Pro Microphone", 1, 0, {{48000, 48000}}, "Built-in"),
+        device("MacBook Pro Speakers", 0, 2, kPro, "Built-in"),
+        device("Bluetooth Headset", 1, 0, {{16000, 16000}}, "Bluetooth"),
+        device("HD Webcam", 2, 0, {{16000, 16000}}),
+    };
+    v[1].isDefaultOutput = true;
+    if (interfaceConnected) v.push_back(device("USB Audio 4x4", 4, 4, kPro));
+    return v;
+}
+
+} // namespace
+
+TEST(DeviceSelection, PicksTheFullDuplexInterfaceAndUsesItsRealChannels) {
+    const auto sel = selectDevice(macLikeSetup(true), {});
+    ASSERT_TRUE(sel.config) << sel.errors.front().message;
+    EXPECT_EQ(sel.config->device.name, "USB Audio 4x4");
+    EXPECT_EQ(sel.config->inputChannels, 4u);
+    EXPECT_EQ(sel.config->outputChannels, 4u);
+    EXPECT_EQ(sel.config->sampleRate, 48000.0);
+    EXPECT_EQ(sel.config->bufferFrames, 32u);
+}
+
+TEST(DeviceSelection, PrefersMostChannels8x8OverSmallerDevices) {
+    auto devices = macLikeSetup(true);
+    devices.push_back(device("Hephaestus 8x8", 8, 8, {{48000, 48000}}, "I2S"));
+    const auto sel = selectDevice(devices, {});
+    ASSERT_TRUE(sel.config);
+    EXPECT_EQ(sel.config->inputChannels, 8u);
+    EXPECT_EQ(sel.config->outputChannels, 8u);
+}
+
+TEST(DeviceSelection, FailsClearlyWhenNoFullDuplexDeviceExists) {
+    const auto sel = selectDevice(macLikeSetup(false), {});
+    EXPECT_FALSE(sel.config);
+    ASSERT_FALSE(sel.errors.empty());
+    EXPECT_NE(sel.errors.front().message.find("no full-duplex device"), std::string::npos);
+}
+
+TEST(DeviceSelection, AggregateDevicesAreLastResortAndFlagged) {
+    auto devices = macLikeSetup(true);
+    devices.push_back(device("Big Aggregate", 16, 16, kPro, "Aggregate"));
+    auto sel = selectDevice(devices, {});
+    ASSERT_TRUE(sel.config);
+    EXPECT_EQ(sel.config->device.name, "USB Audio 4x4");
+
+    sel = selectDevice(devices, {"Big Aggregate", 48000.0, 32});
+    ASSERT_TRUE(sel.config);
+    bool warned = false;
+    for (const auto& n : sel.notes) warned |= n.message.find("aggregate") != std::string::npos;
+    EXPECT_TRUE(warned);
+}
+
+TEST(DeviceSelection, ExplicitDeviceByUidOrNameFragment) {
+    const auto devices = macLikeSetup(true);
+    EXPECT_EQ(selectDevice(devices, {"USB Audio 4x4-uid", 48000.0, 32}).config->device.name, "USB Audio 4x4");
+    EXPECT_EQ(selectDevice(devices, {"4x4", 48000.0, 32}).config->device.name, "USB Audio 4x4");
+    EXPECT_FALSE(selectDevice(devices, {"nothing-like-this", 48000.0, 32}).config);
+    EXPECT_FALSE(selectDevice(devices, {"MacBook", 48000.0, 32}).config); // ambiguous
+}
+
+TEST(DeviceSelection, RejectsHalfDuplexDeviceEvenIfRequested) {
+    const auto sel = selectDevice(macLikeSetup(true), {"Speakers", 48000.0, 32});
+    EXPECT_FALSE(sel.config);
+    EXPECT_NE(sel.errors.front().message.find("not full duplex"), std::string::npos);
+}
+
+TEST(DeviceSelection, NeverResamplesSilently) {
+    auto devices = macLikeSetup(false);
+    devices.push_back(device("Old Interface", 2, 2, {{44100, 44100}}));
+    const auto sel = selectDevice(devices, {"Old Interface", 48000.0, 32});
+    EXPECT_FALSE(sel.config);
+    EXPECT_NE(sel.errors.front().message.find("No resampling"), std::string::npos);
+}
+
+TEST(DeviceSelection, AdaptsBufferToDeviceRangeWithANote) {
+    auto devices = macLikeSetup(true);
+    devices.back().minBufferFrames = 64;
+    const auto sel = selectDevice(devices, {"4x4", 48000.0, 32});
+    ASSERT_TRUE(sel.config);
+    EXPECT_EQ(sel.config->bufferFrames, 64u);
+    EXPECT_FALSE(sel.notes.empty());
+}
+
+TEST(DeviceSelection, RangeRatesAreSupported) {
+    std::vector<DeviceInfo> devices = {device("Range", 2, 2, {{8000, 192000}})};
+    EXPECT_TRUE(selectDevice(devices, {"", 96000.0, 64}).config);
+    EXPECT_FALSE(selectDevice({}, {}).config);
+    EXPECT_FALSE(selectDevice(devices, {"", 0.0, 64}).config);
+}
+
+TEST(DeviceSelection, IdenticalInterfacesAreReportedAsAmbiguous) {
+    auto devices = macLikeSetup(true);
+    auto twin = devices.back();
+    twin.uid = "second-uid";
+    devices.push_back(twin);
+    const auto sel = selectDevice(devices, {});
+    ASSERT_TRUE(sel.config);
+    bool warned = false;
+    for (const auto& n : sel.notes) warned |= n.message.find("equivalent device") != std::string::npos;
+    EXPECT_TRUE(warned);
+}
+
+TEST(SelectDevice, OutputOnlyPrefersTheSystemOutputAndIgnoresInputs) {
+    auto speakers = device("Speakers", 0, 2, {{48000, 48000}}, "Built-in");
+    auto headset = device("Headset", 1, 2, {{48000, 48000}}, "Bluetooth");
+    headset.isDefaultOutput = true;
+    const auto monitor = device("Monitor", 0, 8, {{48000, 48000}}, "DisplayPort");
+    StreamRequest req;
+    req.outputOnly = true;
+    const auto sel = selectDevice({speakers, monitor, headset}, req);
+    ASSERT_TRUE(sel.config.has_value());
+    EXPECT_EQ(sel.config->device.name, "Headset");
+    EXPECT_EQ(sel.config->inputChannels, 0u);
+    EXPECT_EQ(sel.config->outputChannels, 2u);
+}
+
+TEST(SelectDevice, FullDuplexStillRequiredUnlessOutputOnly) {
+    const auto speakers = device("Speakers", 0, 2, {{48000, 48000}}, "Built-in");
+    EXPECT_FALSE(selectDevice({speakers}, StreamRequest{}).config.has_value());
+    StreamRequest req;
+    req.outputOnly = true;
+    EXPECT_TRUE(selectDevice({speakers}, req).config.has_value());
+}

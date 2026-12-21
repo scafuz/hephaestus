@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Flussi di editing e di utilizzo</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0e10}
+a{color:#ffb020}a:hover{color:#ffd27a}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.step{flex:1 1 180px;min-width:0;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;border:1px solid #060708;background:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,.05) 1px 3px),linear-gradient(180deg,#363a40,#1e2124);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 3px 8px rgba(0,0,0,.6)}
+.chev{flex:none;align-self:center;color:#ffb020;font-family:'Chakra Petch',sans-serif;font-size:22px;font-weight:700}
+.go{font-family:'JetBrains Mono',monospace;font-size:11px;text-decoration:none;margin-top:auto}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 22px; font-family: Inter, sans-serif; color: #d7dbe0; background: radial-gradient(ellipse at 50% -10%, #23262a, #0d0e10 70%)">
+  <header style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px">
+    <h1 class="etch" style="margin: 0; font-size: 26px; font-weight: 700; color: #eef0f2">Flussi</h1>
+    <p style="margin: 0; font-size: 14px; color: #9aa1a9; max-width: 760px">Ogni passo apre la schermata che lo realizza. Le stesse azioni sono disponibili da browser, mobile, display del device e plugin DAW.</p>
+    <span style="flex: 1"></span>
+    <a href="Main.dc.html" style="font-family: 'Chakra Petch', sans-serif; font-size: 13px; letter-spacing: .1em; text-transform: uppercase">← Editor</a>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 class="etch" style="margin: 0; font-size: 14px; color: #ffb020">1 · Creare ed editare un preset</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Libreria</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Trascina un blocco su un cavo del grafo; il costo stimato appare prima dell’inserimento.</span><a class="go" href="Main.dc.html">→ Editor</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Regola</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Inspector con manopole in unità reali, meter IN/GR/OUT e latenza del blocco.</span><a class="go" href="Main.dc.html">→ Inspector</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">MIDI Learn</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Muovi un controller, conferma porta, canale, CC, modo e scope globale/preset.</span><a class="go" href="Main.dc.html">→ Mapping</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Scene A–D</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Variazioni di parametri, bypass e PC/CC in uscita verso apparati esterni.</span><a class="go" href="Main.dc.html">→ Scene</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Salva · A/B</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Salvataggio atomico con versione; confronto A/B a volume normalizzato.</span><a class="go" href="Main.dc.html">→ Barra superiore</a></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 class="etch" style="margin: 0; font-size: 14px; color: #ffb020">2 · Importare un modello NAM o una IR</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Importa</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">File .nam o WAV; tag preamp / full rig / cab included per evitare doppio cabinet.</span><a class="go" href="Assets.dc.html">→ Libreria asset</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Validazione</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Sample rate, architettura, dimensione, checksum e licenza, prima di allocare.</span><a class="go" href="Assets.dc.html">→ Import (worker)</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Costo</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Stima µs per istanza da curve misurate; il preset non eseguibile viene rifiutato prima del live.</span><a class="go" href="Metering.dc.html">→ Real-time</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Warm-up · crossfade</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Stato preparato in worker, ingresso nel grafo con crossfade preallocato.</span><a class="go" href="DeviceAssets.dc.html">→ Display asset</a></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 class="etch" style="margin: 0; font-size: 14px; color: #ffb020">3 · Uso dal vivo</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Accensione</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Safe mute, ultimo preset valido, nessuna rete o account necessari.</span><a class="go" href="Faceplate.dc.html">→ Device</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Program Change</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">FCB1010 invia PC 12: preset pronto, PC 5 inviato all’ampli su ch 2.</span><a class="go" href="Metering.dc.html">→ MIDI monitor</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Scene · espressione</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Scene dal touch o dalla pedaliera, EXP1 su wah, EXP2 su volume.</span><a class="go" href="Device.dc.html">→ Display Live</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Tuner</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Uscite in mute, lettura in cent, ritorno al preset con un tocco.</span><a class="go" href="Device.dc.html">→ Display Tuner</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Controllo remoto</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Dal telefono in LAN: scene, preset e meter; il motore non dipende dalla UI.</span><a class="go" href="Mobile.dc.html">→ Mobile</a></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 class="etch" style="margin: 0; font-size: 14px; color: #ffb020">4 · Routing, USB e DAW</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">4×4 o 8×8</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Il selettore adatta matrice, meter e catene; i rami che richiedono I/O 5–8 vengono segnalati.</span><a class="go" href="Routing.dc.html">→ Matrice</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Scenario A–E</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Scheda audio, dry+wet, reamp, direct monitoring, 4CM con USB.</span><a class="go" href="Routing.dc.html">→ Scenari</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Clock</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">FIFO, drift e SRC solo sul ramo USB; il percorso dry resta senza buffer aggiuntivi.</span><a class="go" href="Metering.dc.html">→ USB</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Plugin DAW</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Reamp o insert con PDC riportata al host, macro automatizzabili.</span><a class="go" href="Plugin.dc.html">→ Plugin</a></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px">
+    <h2 class="etch" style="margin: 0; font-size: 14px; color: #ffb020">5 · Sovraccarico e recovery</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Preflight</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Il preset supera il budget P99.9: avviso prima del live, ultimo preset valido intatto.</span><a class="go" href="Metering.dc.html">→ Real-time</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Proposte esplicite</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Es. NAM light, IR 2048, OS 2×: scelta dell’utente, nessun downgrade silenzioso.</span><a class="go" href="Main.dc.html">→ Editor</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">XRUN</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Contatore, mute/ramp sicuro, causa e timestamp nel log.</span><a class="go" href="Metering.dc.html">→ Metering</a></div>
+      <span class="chev" aria-hidden="true">›</span>
+      <div class="step"><span class="etch" style="font-size: 12px; font-weight: 700; color: #eef0f2">Asset corrotto</span><span style="font-size: 12px; line-height: 17px; color: #c9cdd2">Errore esplicito sul blocco, ultimo stato valido mantenuto.</span><a class="go" href="Main.dc.html">→ Grafo</a></div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals(){ return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+#include "hep/engine/node_registry.hpp"
+#include "hep/engine/nodes/cabsim_node.hpp"
+#include "hep/engine/nodes/delay_node.hpp"
+#include "hep/engine/nodes/drive_node.hpp"
+#include "hep/engine/nodes/gain_node.hpp"
+#include "hep/engine/nodes/pan_node.hpp"
+#include "hep/engine/nodes/reverb_node.hpp"
+
+#include <cmath>
+#include <stdexcept>
+#include <string>
+
+namespace hep {
+
+NodeRegistry NodeRegistry::withBuiltins() {
+    NodeRegistry r;
+    r.add(nodes::GainNode::kTypeId, &nodes::GainNode::create);
+    r.add(nodes::PanNode::kTypeId, &nodes::PanNode::create);
+    r.add(nodes::DriveNode::kTypeId, &nodes::DriveNode::create);
+    r.add(nodes::CabSimNode::kTypeId, &nodes::CabSimNode::create);
+    r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);
+    r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
+    return r;
+}
+
+void NodeRegistry::add(std::string typeId, NodeFactory factory) {
+    if (!factory) {
+        throw std::invalid_argument("NodeRegistry::add: empty factory for '" + typeId + "'");
+    }
+    const std::string id = typeId;
+    if (!factories_.emplace(std::move(typeId), std::move(factory)).second) {
+        throw std::invalid_argument("NodeRegistry::add: duplicate type '" + id + "'");
+    }
+}
+
+bool NodeRegistry::contains(std::string_view typeId) const { return factories_.find(typeId) != factories_.end(); }
+
+std::unique_ptr<Node> NodeRegistry::create(std::string_view typeId, const NodeConfig& config) const {
+    const auto it = factories_.find(typeId);
+    if (it == factories_.end()) {
+        throw std::invalid_argument("unknown node type '" + std::string(typeId) + "'");
+    }
+    auto node = it->second(config);
+    if (!node) {
+        throw std::invalid_argument("factory for '" + std::string(typeId) + "' returned null");
+    }
+    return node;
+}
+
+std::vector<std::string> NodeRegistry::typeIds() const {
+    std::vector<std::string> ids;
+    ids.reserve(factories_.size());
+    for (const auto& [id, factory] : factories_) {
+        ids.push_back(id);
+    }
+    return ids;
+}
+
+std::uint32_t configUint(const NodeConfig& config, std::string_view key, std::uint32_t fallback,
+                         std::uint32_t minValue, std::uint32_t maxValue) {
+    for (const auto& [k, v] : config) {
+        if (k != key) {
+            throw std::invalid_argument("unknown config key '" + k + "'");
+        }
+    }
+    const auto it = config.find(key);
+    if (it == config.end()) {
+        return fallback;
+    }
+    const double v = it->second;
+    if (!std::isfinite(v) || v != std::floor(v) || v < minValue || v > maxValue) {
+        throw std::invalid_argument("config '" + std::string(key) + "' must be an integer in [" +
+                                    std::to_string(minValue) + ", " + std::to_string(maxValue) + "]");
+    }
+    return static_cast<std::uint32_t>(v);
+}
+
+} // namespace hep

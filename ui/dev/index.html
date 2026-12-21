@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Hephaestus · console di sviluppo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Developer console for the UI protocol. Every module panel is generated from
+  the node descriptor (params, groups, tapers, meters): new effects appear here
+  with no UI change. Hand-made panels (Claude Design) use the same client API.
+  Start the engine:  dsp-cli serve configs/graphs/b0-gain-8x8.json --sim yes
+  then open the console URL it prints (it carries the session token).
+-->
+<style>
+  :root { --bg:#0d0e10; --plate:#1d2024; --edge:#08090a; --text:#d7dbe0; --dim:#9aa1a9; --amber:#ffb020;
+          --green:#1fb59e; --red:#ff4d3d; --lcd:#090b0a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:radial-gradient(ellipse at 50% -10%,#23262a,var(--bg) 70%); color:var(--text);
+         font:13px/1.4 Inter, system-ui, sans-serif; min-height:100vh; }
+  header, section.panel { background:linear-gradient(160deg,#2b2e33,#1a1c1f); border:1px solid var(--edge);
+         border-radius:12px; box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.55); }
+  header { margin:16px; padding:12px 16px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+  h1 { font:700 18px 'Chakra Petch', system-ui; letter-spacing:.2em; margin:0; text-transform:uppercase; }
+  h2 { font:600 12px 'Chakra Petch', system-ui; letter-spacing:.12em; text-transform:uppercase; margin:0; }
+  h3 { font:600 10px system-ui; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:8px 0 4px; }
+  .lcd { background:var(--lcd); color:var(--amber); font-family:'JetBrains Mono', ui-monospace, monospace;
+         border-radius:6px; padding:6px 10px; box-shadow:inset 0 2px 7px rgba(0,0,0,.95); font-size:12px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:#3a1210; }
+  .dot.on { background:var(--green); box-shadow:0 0 6px var(--green); }
+  main { display:flex; flex-direction:column; gap:14px; margin:0 16px 16px; }
+  section.panel { padding:14px; }
+  .meters { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+  .meter { display:flex; flex-direction:column; align-items:center; gap:3px; width:46px; }
+  .bar { position:relative; width:12px; height:110px; border-radius:2px; overflow:hidden;
+         background:linear-gradient(0deg,var(--green) 0 80%,var(--amber) 80% 95%,var(--red) 95%); }
+  .bar .cover { position:absolute; left:0; right:0; top:0; background:#0b0c0e; }
+  .bar .rms { position:absolute; left:0; right:0; height:2px; background:rgba(255,255,255,.55); }
+  .bar .hold { position:absolute; left:0; right:0; height:2px; background:#f4f6f8; }
+  .clip { width:9px; height:9px; border-radius:50%; background:#3a1210; cursor:pointer; }
+  .clip.on { background:var(--red); box-shadow:0 0 8px var(--red); }
+  .mlabel { font-size:9px; color:var(--dim); text-align:center; text-transform:uppercase; letter-spacing:.04em; }
+  .mval { font:10px ui-monospace, monospace; color:var(--amber); }
+  .nodes { display:flex; flex-wrap:wrap; gap:14px; }
+  .node { flex:1 1 300px; max-width:420px; background:#121416; border-radius:10px; padding:12px;
+          box-shadow:inset 0 2px 8px rgba(0,0,0,.8); }
+  .node .head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .node .sub { font:11px ui-monospace, monospace; color:var(--dim); }
+  .node .stats { display:flex; gap:12px; align-items:flex-end; margin:8px 0; }
+  .node .bar { height:60px; width:8px; }
+  .ctl { display:grid; grid-template-columns:110px 1fr 86px; gap:8px; align-items:center; margin:6px 0; }
+  .ctl label { font-size:12px; color:#c9cdd2; }
+  .ctl .val { text-align:right; }
+  input[type=range] { width:100%; accent-color:var(--amber); }
+  button, select { font:600 11px 'Chakra Petch', system-ui; letter-spacing:.08em; text-transform:uppercase;
+         color:var(--text); background:linear-gradient(180deg,#464b52,#2a2d32); border:1px solid #070809;
+         border-radius:6px; padding:6px 10px; cursor:pointer; }
+  button.on { color:#1a1205; background:linear-gradient(180deg,#ffc84a,#e09210); }
+  .err { color:var(--red); font-size:12px; min-height:16px; }
+  .meterbox { display:flex; gap:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hephaestus</h1>
+  <span class="lcd" id="conn"><span class="dot" id="dot"></span>disconnesso</span>
+  <span class="lcd" id="host">—</span>
+  <span class="lcd" id="cpu">—</span>
+  <span style="flex:1"></span>
+  <label class="lcd">ws:// <input id="url" style="background:none;border:0;color:inherit;font:inherit;width:150px"></label>
+  <button id="reset">Reset peak / clip</button>
+</header>
+<main>
+  <section class="panel"><h2>Ingressi</h2><div class="meters" id="ins"></div></section>
+  <section class="panel"><h2>Moduli</h2><div class="err" id="err"></div><div class="nodes" id="nodes"></div></section>
+  <section class="panel"><h2>Uscite</h2><div class="meters" id="outs"></div></section>
+</main>
+<script src="../lib/hep-client.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? (e[k] = v) : e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+};
+const pct = (db) => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+const fmtDb = (db) => (db <= -59.5 ? '−∞' : db.toFixed(1).replace('-', '−'));
+
+// --- level meter (peak bar, RMS line, peak-hold line, clip LED) -------------
+function makeMeter(label, small) {
+  const cover = el('div', { class: 'cover' }), rms = el('div', { class: 'rms' }), hold = el('div', { class: 'hold' });
+  const bar = el('div', { class: 'bar' }, cover, rms, hold);
+  const clip = el('div', { class: 'clip', title: 'clip · clic per azzerare', onclick: () => client.resetPeaks() });
+  const val = el('span', { class: 'mval' }, '−∞');
+  const root = el('div', { class: 'meter' }, ...(small ? [bar] : [clip, bar, val]), el('span', { class: 'mlabel' }, label));
+  return {
+    root,
+    set(m) {
+      cover.style.height = 100 - pct(m.peak) + '%';
+      rms.style.bottom = pct(m.rms) + '%';
+      hold.style.bottom = pct(m.hold) + '%';
+      clip.classList.toggle('on', m.clips > 0);
+      val.textContent = fmtDb(m.peak);
+    },
+  };
+}
+
+// --- generated module panel -------------------------------------------------
+function makeControl(nodeId, p) {
+  const value = () => client.valueOf(nodeId, p.id);
+  const val = el('span', { class: 'lcd val' });
+  let input;
+  if (p.type === 'bool') {
+    input = el('button', { onclick: () => client.setParam(nodeId, p.id, value() >= 0.5 ? 0 : 1) });
+  } else if (p.type === 'enum') {
+    input = el('select', { onchange: (e) => client.setParam(nodeId, p.id, Number(e.target.value)) },
+      ...p.enumLabels.map((l, i) => el('option', { value: String(i) }, l)));
+  } else if (p.type === 'trigger') {
+    input = el('button', { onclick: () => client.setParam(nodeId, p.id, 1) }, p.name);
+  } else {
+    input = el('input', { type: 'range', min: '0', max: '1000', step: '1' });
+    input.oninput = () => {
+      const v = Hep.param.fromNormalized(p, input.value / 1000);
+      val.textContent = Hep.param.format(p, v);
+      client.setParam(nodeId, p.id, v);
+    };
+    input.ondblclick = () => client.setParam(nodeId, p.id, p.default); // double click: default
+  }
+  const row = el('div', { class: 'ctl', title: p.description || '' }, el('label', {}, p.name), input, val);
+  row.refresh = () => {
+    const v = value();
+    val.textContent = Hep.param.format(p, v);
+    if (p.type === 'bool') { input.textContent = v >= 0.5 ? 'on' : 'off'; input.classList.toggle('on', v >= 0.5); }
+    else if (p.type === 'enum') input.value = String(Math.round(v));
+    else if (p.type === 'continuous' && document.activeElement !== input) input.value = Hep.param.toNormalized(p, v) * 1000;
+  };
+  return row;
+}
+
+let nodeViews = new Map();
+function buildNodes() {
+  const box = $('nodes');
+  box.replaceChildren();
+  nodeViews = new Map();
+  for (const node of client.state.graph.graph.nodes) {
+    const d = client.descriptorOf(node.id);
+    if (!d) continue;
+    const inM = makeMeter('in', true), outM = makeMeter('out', true);
+    const cpu = el('span', { class: 'sub' });
+    const custom = new Map(d.meters.map((m) => [m.id, el('span', { class: 'lcd' }, m.name + ' —')]));
+    const controls = [];
+    const card = el('div', { class: 'node' },
+      el('div', { class: 'head' }, el('h2', {}, node.id), el('span', { class: 'sub' }, d.name + ' · ' + d.type + ' v' + d.version)),
+      el('div', { class: 'stats' }, el('div', { class: 'meterbox' }, inM.root, outM.root), cpu, ...custom.values()));
+    for (const [group, params] of Hep.param.groups(d)) {
+      if (group) card.append(el('h3', {}, group));
+      for (const p of params) { const c = makeControl(node.id, p); controls.push(c); card.append(c); }
+    }
+    box.append(card);
+    nodeViews.set(node.id, { inM, outM, cpu, custom, controls, d });
+  }
+  refreshControls();
+}
+function refreshControls() { for (const v of nodeViews.values()) v.controls.forEach((c) => c.refresh()); }
+
+// --- port meters --------------------------------------------------------------
+let portMeters = { ins: [], outs: [] };
+function portNames(dir) {
+  const setup = client.state.setup;
+  const ports = setup && (dir === 'ins' ? setup.inputPorts : setup.outputPorts);
+  return (i) => (ports && ports[i] ? ports[i].name + (ports[i].channel === null ? ' ✕' : '') : (dir === 'ins' ? 'In ' : 'Out ') + (i + 1));
+}
+function buildPorts(t) {
+  for (const dir of ['ins', 'outs']) {
+    const list = dir === 'ins' ? t.inputs : t.outputs, name = portNames(dir);
+    if (portMeters[dir].length === list.length) continue;
+    portMeters[dir] = list.map((_, i) => makeMeter(name(i)));
+    $(dir).replaceChildren(...portMeters[dir].map((m) => m.root));
+  }
+}
+
+// --- wiring -------------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+$('url').value = params.get('ws') || '127.0.0.1:8787';
+const token = params.get('token') || '';
+if (!token) $('err').textContent = 'manca il token: apri l\'indirizzo stampato da "dsp-cli serve"';
+let client = Hep.connect('ws://' + $('url').value + '/?token=' + encodeURIComponent(token));
+$('url').onchange = () => {
+  client.close();
+  location.search = '?ws=' + encodeURIComponent($('url').value) + '&token=' + encodeURIComponent(token);
+};
+$('reset').onclick = () => client.resetPeaks();
+
+client
+  .on('open', () => { $('dot').classList.add('on'); $('conn').lastChild.textContent = 'connesso'; })
+  .on('close', () => { $('dot').classList.remove('on'); $('conn').lastChild.textContent = 'disconnesso'; })
+  .on('hello', (h) => { $('host').textContent = h.mode + (h.device ? ' · ' + h.device : '') + ' · ' + h.sampleRate / 1000 + ' kHz · ' + h.bufferFrames + ' fr'; })
+  .on('graph', () => { portMeters = { ins: [], outs: [] }; buildNodes(); })
+  .on('param', refreshControls)
+  .on('error', (e) => { $('err').textContent = e.code + ': ' + e.message; setTimeout(() => ($('err').textContent = ''), 4000); })
+  .on('telemetry', (t) => {
+    buildPorts(t);
+    t.inputs.forEach((m, i) => portMeters.ins[i].set(m));
+    t.outputs.forEach((m, i) => portMeters.outs[i].set(m));
+    for (const [id, v] of nodeViews) {
+      const n = t.nodes[id];
+      if (!n) continue;
+      v.inM.set(n.in); v.outM.set(n.out);
+      v.cpu.textContent = 'CPU ' + n.cpu.meanUs.toFixed(1) + ' / ' + n.cpu.maxUs.toFixed(1) + ' µs';
+      for (const m of v.d.meters) v.custom.get(m.id).textContent = m.name + ' ' + (n.meters[m.id] ?? 0).toFixed(1) + ' ' + m.unit;
+    }
+    const h = t.host;
+    $('cpu').textContent = 'callback max ' + h.maxCallbackUs.toFixed(0) + ' / ' + h.budgetUs.toFixed(0) + ' µs · XRUN ' + h.overloads;
+  });
+</script>
+</body>
+</html>

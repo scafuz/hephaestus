@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Libreria NAM e IR</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0e10}
+a{color:#ffb020}a:hover{color:#ffd27a}
+.brushed{background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.05) 1px 3px),linear-gradient(180deg,#3b3f45,#25282c 55%,#1b1d20)}
+.plate{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 2px),linear-gradient(160deg,#2b2e33,#1a1c1f);border:1px solid #08090a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.55);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.screw{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e2e5e9,#737a82 55%,#2a2d31);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);flex:none}
+.lcd{background:#090b0a;box-shadow:inset 0 2px 7px rgba(0,0,0,.95),inset 0 0 0 1px #000,0 1px 0 rgba(255,255,255,.07);color:#ffb020;font-family:'JetBrains Mono',monospace;border-radius:8px}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.mbtn{font-family:'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid #070809;border-radius:6px;background:linear-gradient(180deg,#464b52,#2a2d32);color:#d7dbe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 4px rgba(0,0,0,.6)}
+.amb{color:#1a1205;background:linear-gradient(180deg,#ffc84a,#e09210)}
+.at td,.at th{border-bottom:1px solid #23262a;padding:7px 8px;text-align:left;vertical-align:middle}
+.at{border-collapse:separate;border-spacing:0;overflow:clip}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:16px}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, sans-serif; color: #d7dbe0; background: radial-gradient(ellipse at 50% -10%, #23262a, #0d0e10 70%)">
+<header class="brushed" style="border-radius: 12px; border: 1px solid #060708; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.6); padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+  <div class="screw"></div>
+  <a class="mbtn" href="Main.dc.html" style="height: 40px; padding: 0 12px; display: flex; align-items: center; font-size: 11px; text-decoration: none">← Editor</a>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <h1 class="etch" style="margin: 0; font-size: 20px; font-weight: 700; color: #eef0f2">Libreria asset</h1>
+    <span style="font-size: 12px; color: #9aa1a9">Profili NAM, IR cabinet e ambienti, microfono virtuale</span>
+  </div>
+  <div style="display: flex; padding: 3px; border-radius: 8px; background: #0d0e10; box-shadow: inset 0 2px 5px rgba(0,0,0,.9)" role="group" aria-label="Sezione">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button class="mbtn" onClick="{{t.go}}" style="height: 40px; padding: 0 14px; font-size: 12px; font-weight: 600; {{t.style}}">{{t.name}}</button></sc-for>
+  </div>
+  <div style="flex: 1"></div>
+  <div class="lcd" style="padding: 8px 12px; font-size: 11px; line-height: 16px; color: #d9a24a">42 NAM · 67 IR · 1,8 / 28 GB<br>checksum <b style="color: #36d39a">OK</b> · backup 20/12 23:10</div>
+  <button class="mbtn amb" onClick="{{startImport}}" style="height: 44px; padding: 0 16px; font-size: 12px; font-weight: 700">Importa…</button>
+  <div class="screw"></div>
+</header>
+
+<sc-if value="{{importing}}" hint-placeholder-val="{{false}}">
+  <section class="plate" style="flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px; box-shadow: inset 0 0 0 1px #ffb020, 0 2px 8px rgba(0,0,0,.55)">
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 220px">
+      <span class="etch" style="font-size: 12px; font-weight: 700; color: #ffb020">Import in corso · worker, fuori dal thread audio</span>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c9cdd2">{{impFile}}</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1">
+      <sc-for list="{{impSteps}}" as="p" hint-placeholder-count="6">
+        <div class="lcd" style="flex: 1 1 120px; padding: 8px; display: flex; flex-direction: column; gap: 4px; {{p.ring}}">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: {{p.col}}"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{p.col}}"></span>{{p.name}}</span>
+          <span style="font-size: 10px; line-height: 14px; color: #9aa1a9">{{p.detail}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <button class="mbtn" onClick="{{stopImport}}" style="height: 40px; padding: 0 12px; font-size: 11px">Chiudi</button>
+  </section>
+</sc-if>
+
+<sc-if value="{{isNam}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+  <aside class="plate" style="flex: 1 1 190px; max-width: 220px">
+    <label style="display: flex; flex-direction: column; gap: 4px"><span class="etch" style="font-size: 10px; color: #9aa1a9">Cerca</span><input class="lcd" placeholder="nome, tag, hash…" style="border: 0; height: 36px; padding: 0 10px; font-size: 12px"></label>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Tipo di cattura</span>
+    <sc-for list="{{namTypes}}" as="f" hint-placeholder-count="5"><button class="mbtn" onClick="{{f.go}}" style="height: 36px; padding: 0 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; {{f.style}}"><span>{{f.name}}</span><span style="font-family: 'JetBrains Mono', monospace">{{f.n}}</span></button></sc-for>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Complessità</span>
+    <div style="display: flex; flex-direction: column; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c9cdd2">
+      <span>● light · ~40–70 µs</span><span>● standard · ~110–130 µs</span><span>● heavy · da misurare</span>
+    </div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Strumento</span>
+    <div style="display: flex; gap: 6px"><button class="mbtn" style="flex: 1; height: 36px; font-size: 10px">Chitarra</button><button class="mbtn" style="flex: 1; height: 36px; font-size: 10px">Basso</button></div>
+  </aside>
+
+  <main class="plate" style="flex: 999 1 600px; min-width: 0">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Profili NAM</h2><span style="font-size: 11px; color: #9aa1a9">costo misurato per istanza mono · Pi 5 · 32 frame · budget 667 µs · runtime NeuralAmpModelerCore (commit fissato)</span></div>
+    <div style="overflow-x: auto">
+    <table class="at" style="width: 100%; min-width: 760px; font-size: 12px; color: #c9cdd2; background: #121416; border-radius: 8px">
+      <thead><tr><th scope="col" style="width: 25%; color: #9aa1a9; font-weight: 500">Nome</th><th scope="col" style="width: 12%; color: #9aa1a9; font-weight: 500">Tipo</th><th scope="col" style="width: 12%; color: #9aa1a9; font-weight: 500">Architettura</th><th scope="col" style="width: 10%; color: #9aa1a9; font-weight: 500">Rate</th><th scope="col" style="width: 15%; color: #9aa1a9; font-weight: 500">CPU / istanza</th><th scope="col" style="width: 8%; color: #9aa1a9; font-weight: 500">Preset</th><th scope="col" style="width: 18%; color: #9aa1a9; font-weight: 500">Stato</th></tr></thead>
+      <tbody>
+        <sc-for list="{{nams}}" as="r" hint-placeholder-count="7">
+          <tr>
+            <td style="{{r.bg}}"><button onClick="{{r.pick}}" style="all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: #eef0f2">{{r.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #8e959e">{{r.hash}}</span></button></td>
+            <td style="{{r.bg}}">{{r.type}}</td>
+            <td style="{{r.bg}}">{{r.arch}}</td>
+            <td style="font-family: 'JetBrains Mono', monospace; {{r.bg}}">{{r.rate}}</td>
+            <td style="{{r.bg}}"><div style="display: flex; align-items: center; gap: 6px"><div style="width: 64px; height: 6px; border-radius: 2px; background: #0a0b0c; overflow: hidden"><div style="height: 100%; width: {{r.costPct}}%; background: {{r.costCol}}"></div></div><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">{{r.cost}}</span></div></td>
+            <td style="font-family: 'JetBrains Mono', monospace; {{r.bg}}">{{r.used}}</td>
+            <td style="{{r.bg}}"><span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid {{r.stCol}}; color: {{r.stCol}}">{{r.status}}</span></td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table>
+    </div>
+    <div style="border: 1px dashed #6b4a10; border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: #c9cdd2">
+      <span class="etch" style="font-size: 12px; color: #ffb020">Trascina qui .nam</span>
+      <span>Rate diverso da 48 kHz: rifiuto o SRC dichiarato · solo catture con licenza compatibile · NAM2 dietro feature flag finché la matrice di equivalenza non passa</span>
+    </div>
+  </main>
+
+  <aside class="plate" style="flex: 1 1 360px; max-width: 420px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div class="screw"></div>
+      <div style="display: flex; flex-direction: column; flex: 1"><span class="etch" style="font-size: 15px; font-weight: 700; color: #eef0f2">{{nam.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9aa1a9">sha256 {{nam.hash}}</span></div>
+    </div>
+    <sc-if value="{{nam.cabWarn}}" hint-placeholder-val="{{false}}"><div style="border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 17px; color: #ffb020; border: 1px solid #6b4a10; background: #1d1608">Cattura con cabinet incluso: nei preset che la usano la IR a valle viene proposta in bypass per evitare il doppio cabinet.</div></sc-if>
+    <div class="lcd kv" style="padding: 10px; color: #d9a24a">
+      <span style="color: #9aa1a9">Architettura</span><span>{{nam.arch}}</span>
+      <span style="color: #9aa1a9">Struttura</span><span>{{nam.struct}}</span>
+      <span style="color: #9aa1a9">Rate nativo</span><span>{{nam.rate}}</span>
+      <span style="color: #9aa1a9">Livello rif. IN</span><span>{{nam.ref}}</span>
+      <span style="color: #9aa1a9">Loudness OUT</span><span>{{nam.loud}}</span>
+      <span style="color: #9aa1a9">Latenza</span><span>{{nam.lat}}</span>
+      <span style="color: #9aa1a9">Licenza</span><span>{{nam.lic}}</span>
+      <span style="color: #9aa1a9">Versione file</span><span>{{nam.ver}}</span>
+    </div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Costo e capacità per piattaforma</span>
+    <sc-for list="{{nam.plat}}" as="p" hint-placeholder-count="3">
+      <div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+        <span style="width: 74px; color: #c9cdd2">{{p.name}}</span>
+        <div style="flex: 1; height: 10px; border-radius: 2px; background: #0a0b0c; overflow: hidden; position: relative"><div style="height: 100%; width: {{p.pct}}%; background: {{p.col}}"></div><div style="position: absolute; left: 70%; top: 0; bottom: 0; width: 1px; background: #e8ebee"></div></div>
+        <span style="width: 120px; text-align: right; color: {{p.txtCol}}">{{p.txt}}</span>
+      </div>
+    </sc-for>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Verifiche</span>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <sc-for list="{{nam.checks}}" as="c" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: #c9cdd2">{{c.k}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: {{c.col}}">{{c.v}}</span></div></sc-for>
+    </div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Ascolto con DI di riferimento</span>
+    <div class="lcd" style="padding: 8px; display: flex; flex-direction: column; gap: 6px">
+      <svg role="img" aria-label="Forma d'onda della DI di prova" viewBox="0 0 300 50" preserveAspectRatio="none" style="width: 100%; height: 50px"><path d="{{wave}}" fill="none" stroke="#ffb020" stroke-width="1"></path><line x1="{{playX}}" y1="0" x2="{{playX}}" y2="50" stroke="#f4f6f8" stroke-width="1.5"></line></svg>
+      <div style="display: flex; gap: 6px">
+        <sc-for list="{{clips}}" as="c" hint-placeholder-count="3"><button class="mbtn" onClick="{{c.go}}" style="flex: 1; height: 36px; font-size: 10px; {{c.style}}">{{c.name}}</button></sc-for>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button class="mbtn" onClick="{{togglePlay}}" style="height: 44px; font-size: 11px; {{playStyle}}">{{playLabel}}</button>
+      <button class="mbtn" style="height: 44px; font-size: 11px">A/B vs attuale</button>
+      <button class="mbtn amb" style="height: 44px; font-size: 11px; font-weight: 700">Carica in nam-01</button>
+      <button class="mbtn" style="height: 44px; font-size: 11px">Esporta + manifest</button>
+    </div>
+    <span style="font-size: 11px; line-height: 16px; color: #9aa1a9">Il cambio modello avviene con warm-up nel worker e crossfade di 50 ms; se il profilo non consente due runtime insieme, mute controllato. Eliminazione bloccata finché il modello è usato in {{nam.used}} preset.</span>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{isIr}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+  <main class="plate" style="flex: 999 1 640px; min-width: 0">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Risposte all'impulso</h2><span style="font-size: 11px; color: #9aa1a9">convoluzione head diretta + tail FFT partizionata · costo per kernel effettivo, non per blocco UI</span></div>
+    <div style="overflow-x: auto">
+    <table class="at" style="width: 100%; min-width: 760px; font-size: 12px; color: #c9cdd2; background: #121416; border-radius: 8px">
+      <thead><tr><th scope="col" style="width: 27%; color: #9aa1a9; font-weight: 500">Nome</th><th scope="col" style="width: 11%; color: #9aa1a9; font-weight: 500">Uso</th><th scope="col" style="width: 13%; color: #9aa1a9; font-weight: 500">Canali / kernel</th><th scope="col" style="width: 15%; color: #9aa1a9; font-weight: 500">Lunghezza</th><th scope="col" style="width: 14%; color: #9aa1a9; font-weight: 500">Origine</th><th scope="col" style="width: 10%; color: #9aa1a9; font-weight: 500">CPU</th><th scope="col" style="width: 10%; color: #9aa1a9; font-weight: 500">Stato</th></tr></thead>
+      <tbody>
+        <sc-for list="{{irs}}" as="r" hint-placeholder-count="7">
+          <tr>
+            <td style="{{r.bg}}"><button onClick="{{r.pick}}" style="all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: #eef0f2">{{r.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #8e959e">{{r.hash}}</span></button></td>
+            <td style="{{r.bg}}">{{r.use}}</td>
+            <td style="{{r.bg}}">{{r.ch}}</td>
+            <td style="font-family: 'JetBrains Mono', monospace; {{r.bg}}">{{r.len}}</td>
+            <td style="font-family: 'JetBrains Mono', monospace; font-size: 11px; {{r.bg}}">{{r.src}}</td>
+            <td style="font-family: 'JetBrains Mono', monospace; {{r.bg}}">{{r.cost}}</td>
+            <td style="{{r.bg}}"><span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid {{r.stCol}}; color: {{r.stCol}}">{{r.status}}</span></td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px">
+      <div class="lcd" style="flex: 1 1 300px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 10px; color: #9aa1a9">Impulso · prima {{ir.ms}} · marker = onset / trim</span>
+        <svg role="img" aria-label="Forma d'onda della risposta all'impulso selezionata" viewBox="0 0 300 120" preserveAspectRatio="none" style="width: 100%; height: 120px"><line x1="0" y1="60" x2="300" y2="60" stroke="#2c2410"></line><path d="{{irWave}}" fill="none" stroke="#ffb020" stroke-width="1"></path><line x1="{{trimX}}" y1="0" x2="{{trimX}}" y2="120" stroke="#36d39a" stroke-dasharray="3 3"></line><rect x="{{fadeX}}" y="0" width="{{fadeW}}" height="120" fill="rgba(255,77,61,.12)"></rect></svg>
+      </div>
+      <div class="lcd" style="flex: 1 1 300px; padding: 10px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 10px; color: #9aa1a9">Modulo dB · 20 Hz–20 kHz · <span style="color: #ffb020">A</span> / <span style="color: #7fd4f0">B</span> / <span style="color: #e8ebee">blend</span></span>
+        <svg role="img" aria-label="Risposta in frequenza delle IR A, B e della loro miscela" viewBox="0 0 300 120" preserveAspectRatio="none" style="width: 100%; height: 120px"><line x1="0" y1="40" x2="300" y2="40" stroke="#2c2410" stroke-dasharray="2 4"></line><line x1="0" y1="80" x2="300" y2="80" stroke="#2c2410" stroke-dasharray="2 4"></line><path d="{{magA}}" fill="none" stroke="#ffb020" stroke-width="1.5"></path><path d="{{magB}}" fill="none" stroke="#7fd4f0" stroke-width="1.2"></path><path d="{{magM}}" fill="none" stroke="#e8ebee" stroke-width="1.8"></path></svg>
+        <div style="display: flex; justify-content: space-between; font-size: 9px; color: #9aa1a9"><span>20</span><span>100</span><span>1k</span><span>10k</span><span>20k</span></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="plate" style="flex: 1 1 360px; max-width: 420px">
+    <div style="display: flex; align-items: center; gap: 10px"><div class="screw"></div><div style="display: flex; flex-direction: column"><span class="etch" style="font-size: 15px; font-weight: 700; color: #eef0f2">{{ir.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9aa1a9">{{ir.ch}} · {{ir.len}}</span></div></div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Lunghezza utilizzata</span>
+    <div style="display: flex; gap: 6px"><sc-for list="{{lens}}" as="l" hint-placeholder-count="4"><button class="mbtn" onClick="{{l.go}}" style="flex: 1; height: 40px; font-size: 12px; font-weight: 600; {{l.style}}">{{l.name}}</button></sc-for></div>
+    <div class="lcd kv" style="padding: 10px; color: #d9a24a">
+      <span style="color: #9aa1a9">Trim inizio</span><span>{{ir.trim}}</span>
+      <span style="color: #9aa1a9">Fade-out coda</span><span>8 ms</span>
+      <span style="color: #9aa1a9">Normalizzazione</span><span>RMS −18 dBFS · off</span>
+      <span style="color: #9aa1a9">Polarità</span><span>+ originale</span>
+      <span style="color: #9aa1a9">Fase</span><span>originale · min-phase su scelta</span>
+      <span style="color: #9aa1a9">Conversione</span><span>{{ir.src}}</span>
+      <span style="color: #9aa1a9">Partizioni</span><span>head 32 · tail 256/2048</span>
+      <span style="color: #9aa1a9">Latenza DSP</span><span>0 smp</span>
+    </div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Dual cab · blend A / B</span>
+    <div class="lcd" style="padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 11px">
+      <div style="display: flex; justify-content: space-between"><span style="color: #ffb020">A {{ir.name}}</span><span style="color: #c9cdd2">{{blendA}} %</span></div>
+      <div style="display: flex; justify-content: space-between"><span style="color: #7fd4f0">B 4×12 · ribbon 30 cm</span><span style="color: #c9cdd2">{{blendB}} %</span></div>
+      <div style="position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #ffb020, #7fd4f0)"><div style="position: absolute; top: -6px; left: {{blendB}}%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: repeating-conic-gradient(#565b63 0 8deg, #2b2e33 8deg 16deg); box-shadow: 0 2px 6px #000"></div></div>
+      <div style="display: flex; gap: 6px"><button class="mbtn" onClick="{{blendDown}}" style="flex: 1; height: 36px; font-size: 10px">← A</button><button class="mbtn" onClick="{{blendUp}}" style="flex: 1; height: 36px; font-size: 10px">B →</button></div>
+      <span style="color: #d9a24a">Coerenza di fase A/B {{coh}} · allineamento consigliato +0,12 ms</span>
+      <span style="color: #9aa1a9">Rischio comb filtering sopra 3 kHz: {{combRisk}}</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button class="mbtn" style="height: 44px; font-size: 11px">Ascolta</button>
+      <button class="mbtn" style="height: 44px; font-size: 11px">Allinea auto</button>
+      <button class="mbtn amb" style="height: 44px; font-size: 11px; font-weight: 700">Carica in ir-01</button>
+      <button class="mbtn" style="height: 44px; font-size: 11px">Esporta + manifest</button>
+    </div>
+    <span style="font-size: 11px; line-height: 16px; color: #9aa1a9">Una IR statica riproduce la parte lineare: niente saturazione o dinamica del cabinet. Le IR più lunghe di 2 s restano funzione di ricerca non certificata.</span>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{isMic}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+  <main class="plate" style="flex: 1 1 520px">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Microfono virtuale · 4×12 V30 · dataset 24 IR misurate</h2></div>
+    <div style="display: flex; gap: 18px; flex-wrap: wrap; align-items: center">
+      <div style="position: relative; width: 300px; height: 300px; flex: none; border-radius: 50%; background: radial-gradient(circle, #0a0b0c 0 14%, #2a2d31 15% 17%, #111315 18% 44%, #2a2d31 45% 46%, repeating-radial-gradient(circle, #16181b 0 3px, #1d2023 3px 6px) 47% 100%); box-shadow: 0 0 0 10px #1a1c1f, 0 0 0 12px #050606, inset 0 0 30px #000">
+        <sc-for list="{{micPts}}" as="p" hint-placeholder-count="6"><button onClick="{{p.go}}" aria-label="{{p.label}}" style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; cursor: pointer; padding: 0; {{p.style}}"></button></sc-for>
+        <span style="position: absolute; left: 50%; bottom: -30px; transform: translateX(-50%); font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9aa1a9; white-space: nowrap">centro → bordo cono</span>
+      </div>
+      <div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px">
+        <span class="etch" style="font-size: 10px; color: #9aa1a9">Distanza dalla griglia</span>
+        <div style="display: flex; gap: 6px"><sc-for list="{{dists}}" as="d" hint-placeholder-count="4"><button class="mbtn" onClick="{{d.go}}" style="flex: 1; height: 40px; font-size: 11px; {{d.style}}">{{d.name}}</button></sc-for></div>
+        <span class="etch" style="font-size: 10px; color: #9aa1a9">Microfono del dataset</span>
+        <div style="display: flex; gap: 6px"><button class="mbtn amb" style="flex: 1; height: 40px; font-size: 11px">Dinamico</button><button class="mbtn" style="flex: 1; height: 40px; font-size: 11px">Ribbon</button><button class="mbtn" style="flex: 1; height: 40px; font-size: 11px">Condensatore</button></div>
+        <div class="lcd" style="padding: 10px; font-size: 11px; line-height: 17px; color: #d9a24a">{{micMode}}<br>Posizione: {{micPos}} · {{micDist}}<br>Allineamento tempo/fase prima dell'interpolazione<br>Errore vs IR misurata di controllo: {{micErr}}</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #9aa1a9">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ffb020"></span>IR misurata</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid #e8ebee"></span>Posizione corrente</span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside class="plate" style="flex: 1 1 360px; max-width: 460px">
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Modalità</span>
+    <div class="lcd" style="padding: 10px; font-size: 11px; line-height: 17px; color: #c9cdd2">
+      <b style="color: #36d39a">Dataset a griglia</b> · interpolazione coerente o crossfade tra IR misurate vicine; validata contro punti di controllo non usati nell'interpolazione.<br><br>
+      <b style="color: #ffb020">IR singola</b> · solo EQ + ritardo, etichettata in UI come «approssimazione timbrica», mai come simulazione verificata.
+    </div>
+    <span class="etch" style="font-size: 10px; color: #9aa1a9">Griglia del dataset</span>
+    <table class="at" style="width: 100%; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c9cdd2; background: #121416; border-radius: 8px">
+      <thead><tr><th scope="col" style="width: 28%; color: #9aa1a9; font-weight: 500">Distanza</th><th scope="col" style="width: 18%; color: #9aa1a9; font-weight: 500">Centro</th><th scope="col" style="width: 18%; color: #9aa1a9; font-weight: 500">Metà</th><th scope="col" style="width: 18%; color: #9aa1a9; font-weight: 500">Bordo</th><th scope="col" style="width: 18%; color: #9aa1a9; font-weight: 500">45°</th></tr></thead>
+      <tbody>
+        <tr><th scope="row" style="font-weight: 500">2,5 cm</th><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td></tr>
+        <tr><th scope="row" style="font-weight: 500">5 cm</th><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td></tr>
+        <tr><th scope="row" style="font-weight: 500">10 cm</th><td style="color: #36d39a">●</td><td style="color: #ffb020">○ ctrl</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td></tr>
+        <tr><th scope="row" style="font-weight: 500">30 cm</th><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #36d39a">●</td><td style="color: #8e959e">—</td></tr>
+      </tbody>
+    </table>
+    <span style="font-size: 11px; line-height: 16px; color: #9aa1a9">● misurata · ○ ctrl = misurata ma riservata al confronto · — mancante (la posizione resta selezionabile solo come crossfade dichiarato).</span>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button class="mbtn" style="height: 44px; font-size: 11px">Ascolta</button><button class="mbtn amb" style="height: 44px; font-size: 11px; font-weight: 700">Applica a ir-01</button></div>
+  </aside>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 0, tab: 'nam', nam: 0, ir: 0, irLen: 2048, blend: 30, clip: 0, playing: false, imp: -1, ftype: 'all', mic: 4, dist: 1 }; }
+  componentDidMount(){
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.rm = mq.matches;
+    const start = () => { if (!this.t) this.t = setInterval(() => { const s = this.state; const imp = s.imp >= 0 && s.imp < 6 && s.k % 12 === 11 ? s.imp + 1 : s.imp; this.setState({ k: s.k + 1, imp }); }, 90); };
+    const stop = () => { clearInterval(this.t); this.t = null; };
+    this.onMq = () => { this.rm = mq.matches; mq.matches ? stop() : start(); }; this.mq = mq; mq.addEventListener('change', this.onMq); this.onMq();
+  }
+  componentWillUnmount(){ clearInterval(this.t); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  rnd(seed){ let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
+  renderVals(){
+    const s = this.state, k = s.k;
+    const onS = 'color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)';
+    const G = '#36d39a', A = '#ffb020', R = '#ff4d3d';
+    const N = [
+      { name: 'Crunch 50W · canale 2', hash: 'a3f2…9c41', type: 'Amp', t: 'amp', arch: 'WaveNet std', struct: '2 array · 16 ch · 13,8k param', rate: '48 kHz', cost: 118, used: 4, status: 'Validato', st: G, lic: 'cattura propria · CC-BY 4.0', ref: '+8,0 dBu ≙ 0 dBFS', loud: '−18,4 LUFS', ver: 'nam 0.5.x', cab: false },
+      { name: 'Lead 100W · high gain', hash: '7c01…de07', type: 'Amp', t: 'amp', arch: 'WaveNet std', struct: '2 array · 16 ch · 13,8k param', rate: '48 kHz', cost: 121, used: 2, status: 'Validato', st: G, lic: 'licenza acquistata', ref: '+6,0 dBu ≙ 0 dBFS', loud: '−17,9 LUFS', ver: 'nam 0.5.x', cab: false },
+      { name: 'Clean combo 2×12', hash: '0b9e…1a52', type: 'Full rig', t: 'full', arch: 'WaveNet std', struct: '2 array · 16 ch · 13,8k param', rate: '48 kHz', cost: 116, used: 1, status: 'Cab incluso', st: A, lic: 'cattura propria', ref: 'non indicato · assunto +4 dBu', loud: '−19,0 LUFS', ver: 'nam 0.5.x', cab: true },
+      { name: 'Bass tube DI', hash: '55d1…77f0', type: 'Amp basso', t: 'amp', arch: 'WaveNet lite', struct: '2 array · 12 ch · 6,2k param', rate: '48 kHz', cost: 64, used: 3, status: 'Validato', st: G, lic: 'cattura propria', ref: '+8,0 dBu ≙ 0 dBFS', loud: '−18,8 LUFS', ver: 'nam 0.5.x', cab: false },
+      { name: 'Overdrive verde', hash: 'c4a7…0e19', type: 'Drive', t: 'drive', arch: 'WaveNet feather', struct: '2 array · 8 ch · 2,9k param', rate: '48 kHz', cost: 38, used: 2, status: 'Validato', st: G, lic: 'cattura propria', ref: '+4,0 dBu ≙ 0 dBFS', loud: '−18,1 LUFS', ver: 'nam 0.5.x', cab: false },
+      { name: 'Fuzz al silicio', hash: '9fe0…3bb2', type: 'Drive', t: 'drive', arch: 'WaveNet std', struct: '2 array · 16 ch · 13,8k param', rate: '44,1 → 48', cost: 133, used: 0, status: 'SRC +0,7 ms', st: A, lic: 'cattura community · da verificare', ref: 'non indicato', loud: '−16,2 LUFS', ver: 'nam 0.5.x', cab: false },
+      { name: 'Stack 4×12 · formato NAM2', hash: 'e12c…88aa', type: 'Sconosciuto', t: 'unk', arch: 'non riconosciuta', struct: '—', rate: '48 kHz', cost: 0, used: 0, status: 'Bloccato · NAM2', st: R, lic: '—', ref: '—', loud: '—', ver: 'non supportata', cab: false }
+    ];
+    const types = [['all', 'Tutti'], ['amp', 'Amp / preamp'], ['full', 'Full rig'], ['drive', 'Drive'], ['unk', 'Sconosciuto']];
+    const list = N.map((n, i) => ({ ...n, i })).filter((n) => s.ftype === 'all' || n.t === s.ftype);
+    const sel = 'background: #2a2109';
+    const nams = list.map((n) => ({ name: n.name, hash: n.hash, type: n.type, arch: n.arch, rate: n.rate, cost: n.cost ? n.cost + ' µs' : '—', costPct: n.cost / 667 * 100, costCol: n.cost > 100 ? A : G, used: n.used, status: n.status, stCol: n.st, bg: s.nam === n.i ? sel : '', pick: () => this.setState({ nam: n.i }) }));
+    const n = N[s.nam];
+    const plat = n.cost ? [
+      { name: 'Pi 5', pct: n.cost / 667 * 100, col: n.cost > 100 ? A : G, txt: n.cost + ' µs · max ' + Math.floor(467 / n.cost) + ' ist.', txtCol: '#ffb020' },
+      { name: 'Mac M', pct: n.cost * 0.32 / 667 * 100, col: G, txt: Math.round(n.cost * 0.32) + ' µs · riferimento', txtCol: '#c9cdd2' },
+      { name: 'Radxa CM5', pct: 0, col: G, txt: 'NON MISURATO', txtCol: '#8e959e' }
+    ] : [{ name: 'Pi 5', pct: 0, col: G, txt: 'non eseguibile', txtCol: R }, { name: 'Mac M', pct: 0, col: G, txt: 'non eseguibile', txtCol: R }, { name: 'Radxa CM5', pct: 0, col: G, txt: 'NON MISURATO', txtCol: '#8e959e' }];
+    const checks = n.cost ? [
+      { k: 'Equivalenza vs runtime di riferimento', v: 'NMSE −64 dB · PASS', col: G },
+      { k: 'Determinismo / reset stato', v: 'PASS', col: G },
+      { k: 'NaN · Inf · denormal', v: '0 · 0 · FTZ', col: G },
+      { k: 'DC in uscita', v: '−92 dBFS', col: G }
+    ] : [{ k: 'Schema / architettura', v: 'FAIL · formato non supportato', col: R }, { k: 'Matrice NAM2', v: 'NON ESEGUITA', col: '#8e959e' }, { k: 'Allocazione', v: 'non effettuata', col: '#8e959e' }, { k: 'Ultimo stato valido', v: 'conservato', col: G }];
+    const r1 = this.rnd(7 + s.clip); let wave = ''; for (let i = 0; i <= 150; i++) { const env = Math.abs(Math.sin(i / 150 * Math.PI * (s.clip === 1 ? 3 : 6))) * (s.clip === 2 ? 0.9 : 0.7); const y = 25 + (r1() - 0.5) * 46 * env; wave += (i ? 'L' : 'M') + (i * 2) + ' ' + y.toFixed(1) + ' '; }
+    const I = [
+      { name: '4×12 V30 · dinamico, bordo', hash: '1f3a…c2d0', use: 'Cabinet', ch: 'mono · 1', len: 2048, src: '48k · 24 bit', costK: 22, status: 'OK', st: G, trim: '12 smp onset' },
+      { name: '4×12 V30 · ribbon 30 cm', hash: '6b20…94e1', use: 'Cabinet', ch: 'mono · 1', len: 2048, src: '48k · 32f', costK: 22, status: 'OK', st: G, trim: '31 smp onset' },
+      { name: '2×12 alnico · cond. 1 m', hash: 'd04e…5a7f', use: 'Cabinet', ch: 'stereo · 2', len: 4096, src: '44,1k → 48k offline', costK: 29, status: 'SRC', st: A, trim: '88 smp onset' },
+      { name: '8×10 basso · dinamico', hash: '3c91…ee02', use: 'Cab basso', ch: 'mono · 1', len: 4096, src: '48k · 24 bit', costK: 29, status: 'OK', st: G, trim: '9 smp onset' },
+      { name: 'Plate 1,8 s', hash: 'a7b5…01c3', use: 'Ambiente', ch: 'true stereo · 4', len: 86400, src: '96k → 48k offline', costK: 95, status: 'OK', st: G, trim: '0 smp' },
+      { name: 'Hall 3,2 s', hash: 'f8e6…7d44', use: 'Ambiente', ch: 'true stereo · 4', len: 153600, src: '48k · 32f', costK: 160, status: '> 2 s · ricerca', st: A, trim: '0 smp' },
+      { name: 'Cab import · 8 bit', hash: '22aa…9b0c', use: 'Cabinet', ch: 'mono · 1', len: 1024, src: '22,05k · 8 bit', costK: 0, status: 'Rifiutata', st: R, trim: '—' }
+    ];
+    const ms = (n) => (n / 48).toFixed(n > 4800 ? 0 : 1) + ' ms';
+    const kern = (c) => parseInt(c.split('· ')[1], 10);
+    const irs = I.map((r, i) => ({ name: r.name, hash: r.hash, use: r.use, ch: r.ch, len: r.len.toLocaleString('it-IT') + ' · ' + ms(r.len), src: r.src, cost: r.costK ? (r.costK * kern(r.ch)) + ' µs' : '—', status: r.status, stCol: r.st, bg: s.ir === i ? sel : '', pick: () => this.setState({ ir: i, irLen: Math.min(r.len, 8192) > 4096 ? 8192 : Math.max(1024, Math.min(r.len, 8192)) }) }));
+    const ir = I[s.ir];
+    const r2 = this.rnd(31 + s.ir); let irWave = ''; const dec = ir.len > 10000 ? 140 : ir.len > 3000 ? 60 : 30;
+    for (let i = 0; i <= 300; i++) { const e = i < 6 ? i / 6 : Math.exp(-(i - 6) / dec); const y = 60 - (r2() - 0.5) * 110 * e * (i < 10 ? 1.4 : 1); irWave += (i ? 'L' : 'M') + i + ' ' + Math.max(2, Math.min(118, y)).toFixed(1) + ' '; }
+    const used = Math.min(ir.len, s.irLen); const shownLen = Math.min(ir.len, 8192);
+    const fadeX = Math.round(used / shownLen * 300 * 0.92);
+    const mag = (seed, off) => { const r = this.rnd(seed); const ph = [r() * 6, r() * 6, r() * 6]; const pts = []; for (let i = 0; i <= 60; i++) { const x = i / 60; let y = 60 - 30 * Math.min(1, x * 6) + 46 * Math.max(0, x - 0.72) * 3.2 - 8 * Math.sin(x * 14 + ph[0]) - 5 * Math.sin(x * 31 + ph[1]) - 3 * Math.sin(x * 57 + ph[2]) + off; pts.push([x * 300, Math.max(4, Math.min(116, y + (x < 0.08 ? (0.08 - x) * 600 : 0)))]); } return pts; };
+    const pa = mag(11 + s.ir, 0), pb = mag(99, 4); const w = s.blend / 100;
+    const toPath = (p) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+    const coh = (0.93 - Math.abs(s.blend - 50) * 0.0).toFixed(2);
+    const micGrid = [];
+    const pos = ['centro', 'metà', 'bordo', 'off-axis 45°'];
+    [[150, 150], [150, 105], [150, 62], [150, 30], [225, 75], [245, 150], [205, 205]].forEach((p, i) => micGrid.push(p));
+    const micPts = micGrid.map((p, i) => ({ x: p[0], y: p[1], label: 'Posizione microfono ' + (i + 1), go: () => this.setState({ mic: i }),
+      style: (i === 4 || i === 6 ? 'background: transparent; border: 2px dashed #8e959e' : 'background: #ffb020; border: 2px solid #3b2a10; box-shadow: 0 0 10px rgba(255,176,32,.6)') + (s.mic === i ? '; outline: 3px solid #e8ebee; outline-offset: 3px' : '') }));
+    const dists = ['2,5 cm', '5 cm', '10 cm', '30 cm'];
+    const interp = s.mic === 4 || s.mic === 6;
+    const steps = [['Lettura', 'Clean combo v2.nam · 412 kB'], ['Schema', 'versione e metadati'], ['Architettura', 'WaveNet std · shape OK'], ['Sample rate', '48 kHz nativo'], ['Benchmark', 'Pi 5 · 117 µs / istanza'], ['Riferimento', 'NMSE −63 dB · PASS']];
+    const impSteps = steps.map((p, i) => ({ name: p[0], detail: i <= s.imp ? p[1] : 'in attesa', col: i < s.imp ? G : i === s.imp ? A : '#5a6068', ring: i === s.imp ? 'box-shadow: inset 0 0 0 1px #ffb020, inset 0 2px 7px #000' : '' }));
+    return {
+      tabs: [['nam', 'Profili NAM'], ['ir', 'IR'], ['mic', 'Microfono virtuale']].map((t) => ({ name: t[1], go: () => this.setState({ tab: t[0] }), style: s.tab === t[0] ? onS : '' })),
+      isNam: s.tab === 'nam', isIr: s.tab === 'ir', isMic: s.tab === 'mic',
+      importing: s.imp >= 0, impFile: s.imp >= 6 ? 'Clean combo v2.nam · pronto: aggiunto alla libreria' : 'Clean combo v2.nam', impSteps,
+      startImport: () => this.setState({ imp: this.rm ? 6 : 0 }), stopImport: () => this.setState({ imp: -1 }),
+      namTypes: types.map((t) => ({ name: t[1], n: t[0] === 'all' ? 42 : N.filter((x) => x.t === t[0]).length, go: () => this.setState({ ftype: t[0] }), style: s.ftype === t[0] ? onS : '' })),
+      nams, nam: { ...n, plat, checks, cabWarn: n.cab, lat: n.rate.indexOf('→') > 0 ? '32 smp (SRC)' : '0 smp' },
+      wave, playX: s.playing ? (k * 4) % 300 : 0, clips: ['Riff palm mute', 'Accordi aperti', 'Basso fingerstyle'].map((c, i) => ({ name: c, go: () => this.setState({ clip: i }), style: s.clip === i ? onS : '' })),
+      togglePlay: () => this.setState({ playing: !s.playing }), playLabel: s.playing ? 'Stop ascolto' : 'Ascolta', playStyle: s.playing ? onS : '',
+      irs, ir: { name: ir.name, ch: ir.ch, len: ir.len.toLocaleString('it-IT') + ' smp · ' + ms(ir.len), trim: ir.trim, src: ir.src, ms: ms(shownLen) },
+      lens: [1024, 2048, 4096, 8192].map((L) => ({ name: L >= 1000 ? (L / 1024) + 'k' : L, go: () => this.setState({ irLen: L }), style: s.irLen === L ? onS : '' })),
+      irWave, trimX: 4, fadeX, fadeW: 300 - fadeX,
+      magA: toPath(pa), magB: toPath(pb), magM: toPath(pa.map((q, i) => [q[0], q[1] * (1 - w) + pb[i][1] * w])),
+      blendA: 100 - s.blend, blendB: s.blend, blendDown: () => this.setState({ blend: Math.max(0, s.blend - 10) }), blendUp: () => this.setState({ blend: Math.min(100, s.blend + 10) }),
+      coh, combRisk: s.blend > 20 && s.blend < 80 ? 'medio · verifica allineamento' : 'basso',
+      micPts, dists: dists.map((d, i) => ({ name: d, go: () => this.setState({ dist: i }), style: s.dist === i ? onS : '' })),
+      micMode: interp ? 'Punto interpolato tra 4 IR misurate' : 'Punto misurato · IR originale', micPos: pos[Math.min(3, s.mic % 4)], micDist: dists[s.dist], micErr: interp ? '0,8 dB rms (100 Hz–8 kHz)' : '0,0 dB (misura diretta)'
+    };
+  }
+}
+</script>
+</body>
+</html>

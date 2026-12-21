@@ -1,0 +1,29 @@
+include(GoogleTest)
+
+add_executable(hep_tests
+    unit/alloc_guard.cpp
+    unit/test_dsp.cpp
+    unit/test_spsc_queue.cpp
+    unit/test_nodes.cpp
+    unit/test_graph_compiler.cpp
+    unit/test_engine.cpp
+    unit/test_graph_json.cpp
+    unit/test_offline.cpp
+    unit/test_device_selection.cpp
+    unit/test_io_profile.cpp
+    unit/test_port_router.cpp
+    unit/test_device_json.cpp
+    unit/test_descriptors.cpp
+    unit/test_loop_player.cpp
+    unit/test_telemetry.cpp
+    unit/test_protocol.cpp
+)
+target_link_libraries(hep_tests PRIVATE
+    hep::engine hep::audio hep::control hep::offline nlohmann_json::nlohmann_json
+    GTest::gtest_main hep::compile_options)
+target_compile_definitions(hep_tests PRIVATE
+    HEP_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp"
+    HEP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tmp")
+
+gtest_discover_tests(hep_tests DISCOVERY_MODE PRE_TEST)

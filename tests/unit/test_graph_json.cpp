@@ -1,0 +1,114 @@
+#include "hep/control/graph_json.hpp"
+#include "hep/engine/compiled_graph.hpp"
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+using namespace hep;
+using namespace hep::control;
+
+namespace {
+
+constexpr const char* kValid = R"({
+  "version": 1,
+  "io": { "inputs": 1, "outputs": 2 },
+  "nodes": [
+    { "id": "g", "type": "hep.gain", "params": { "gain_db": -6, "mute": false } },
+    { "id": "p", "type": "hep.pan", "params": { "pan": 0.25 } }
+  ],
+  "connections": [
+    { "from": "in:0", "to": "g:0" },
+    { "from": "g:0", "to": "p:0", "gainDb": -1.5 },
+    { "from": "p:0", "to": "out:0" },
+    { "from": "p:1", "to": "out:1" }
+  ]
+})";
+
+bool hasPath(const std::vector<Diagnostic>& errors, const std::string& path) {
+    for (const auto& e : errors) {
+        if (e.path == path) return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(GraphJson, ParsesValidDocument) {
+    const auto r = parseGraphJson(kValid);
+    ASSERT_TRUE(r.graph.has_value()) << (r.errors.empty() ? "" : r.errors.front().message);
+    const GraphDesc& g = *r.graph;
+    EXPECT_EQ(g.numInputs, 1u);
+    EXPECT_EQ(g.numOutputs, 2u);
+    ASSERT_EQ(g.nodes.size(), 2u);
+    EXPECT_EQ(g.nodes[0].params.at("gain_db"), -6.0);
+    EXPECT_EQ(g.nodes[0].params.at("mute"), 0.0);
+    ASSERT_EQ(g.connections.size(), 4u);
+    EXPECT_EQ(g.connections[0].from.kind, Endpoint::Kind::GraphInput);
+    EXPECT_EQ(g.connections[1].gainDb, -1.5);
+    EXPECT_EQ(g.connections[3].from.nodeId, "p");
+    EXPECT_EQ(g.connections[3].from.port, 1u);
+
+    const auto compiled = compileGraph(g, NodeRegistry::withBuiltins(), {48000.0, 32});
+    EXPECT_TRUE(compiled.ok());
+}
+
+TEST(GraphJson, RoundTripsThroughSerialisation) {
+    const auto first = parseGraphJson(kValid);
+    ASSERT_TRUE(first.graph);
+    const auto second = parseGraphJson(graphToJson(*first.graph));
+    ASSERT_TRUE(second.graph);
+    EXPECT_EQ(graphToJson(*first.graph), graphToJson(*second.graph));
+}
+
+TEST(GraphJson, ReportsStructuredErrors) {
+    const auto r = parseGraphJson(R"({
+      "version": 2,
+      "io": { "inputs": -1 },
+      "nodes": [ { "type": 5 } ],
+      "connections": [ { "from": "in", "to": "out:x" }, { "from": "in:0", "to": "out:0", "gainDb": "loud" } ]
+    })");
+    EXPECT_FALSE(r.graph.has_value());
+    EXPECT_TRUE(hasPath(r.errors, "/version"));
+    EXPECT_TRUE(hasPath(r.errors, "/io/inputs"));
+    EXPECT_TRUE(hasPath(r.errors, "/io/outputs"));
+    EXPECT_TRUE(hasPath(r.errors, "/nodes/0/id"));
+    EXPECT_TRUE(hasPath(r.errors, "/nodes/0/type"));
+    EXPECT_TRUE(hasPath(r.errors, "/connections/0/from"));
+    EXPECT_TRUE(hasPath(r.errors, "/connections/0/to"));
+    EXPECT_TRUE(hasPath(r.errors, "/connections/1/gainDb"));
+}
+
+TEST(GraphJson, RejectsIntegersThatWouldTruncate) {
+    const auto r = parseGraphJson(R"({ "version": 4294967297, "io": { "inputs": 4294967297, "outputs": 2 } })");
+    EXPECT_FALSE(r.graph);
+    EXPECT_TRUE(hasPath(r.errors, "/version"));
+    EXPECT_TRUE(hasPath(r.errors, "/io/inputs"));
+}
+
+TEST(GraphJson, RejectsMalformedJson) {
+    const auto r = parseGraphJson("{ not json");
+    EXPECT_FALSE(r.graph);
+    ASSERT_EQ(r.errors.size(), 1u);
+    EXPECT_EQ(r.errors[0].path, "/");
+}
+
+TEST(GraphJson, CatalogListsEveryBuiltinWithParams) {
+    const auto catalog = nlohmann::json::parse(catalogToJson(NodeRegistry::withBuiltins()));
+    ASSERT_TRUE(catalog["nodeTypes"].is_array());
+    bool foundGain = false;
+    for (const auto& t : catalog["nodeTypes"]) {
+        EXPECT_TRUE(t.contains("params"));
+        if (t["type"] == "hep.gain") {
+            foundGain = true;
+            EXPECT_EQ(t["params"][0]["id"], "gain_db");
+            EXPECT_EQ(t["params"][0]["unit"], "dB");
+        }
+    }
+    EXPECT_TRUE(foundGain);
+}
+
+TEST(GraphJson, DiagnosticsSerialise) {
+    const auto j = nlohmann::json::parse(diagnosticsToJson({{Diagnostic::Severity::Warning, "/x", "msg"}}));
+    EXPECT_EQ(j[0]["severity"], "warning");
+    EXPECT_EQ(j[0]["path"], "/x");
+}

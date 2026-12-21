@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "io": {
+    "inputs": 1,
+    "outputs": 2
+  },
+  "nodes": [
+    {
+      "id": "input-trim",
+      "type": "hep.gain",
+      "params": {
+        "gain_db": -3
+      }
+    },
+    {
+      "id": "pan",
+      "type": "hep.pan",
+      "params": {
+        "pan": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "in:0",
+      "to": "input-trim:0"
+    },
+    {
+      "from": "input-trim:0",
+      "to": "pan:0"
+    },
+    {
+      "from": "pan:0",
+      "to": "out:0"
+    },
+    {
+      "from": "pan:1",
+      "to": "out:1"
+    }
+  ]
+}

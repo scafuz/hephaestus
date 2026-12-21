@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Matrice di routing analogico e USB</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0e10}
+a{color:#ffb020}a:hover{color:#ffd27a}
+.brushed{background:repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,rgba(0,0,0,.05) 1px 3px),linear-gradient(180deg,#3b3f45,#25282c 55%,#1b1d20)}
+.plate{background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 2px),linear-gradient(160deg,#2b2e33,#1a1c1f);border:1px solid #08090a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 8px rgba(0,0,0,.55)}
+.screw{width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e2e5e9,#737a82 55%,#2a2d31);box-shadow:inset 0 0 0 1px rgba(0,0,0,.6);flex:none}
+.screw::after{content:"";display:block;width:7px;height:1.5px;background:#1d1f22;margin:4px auto 0;transform:rotate(38deg)}
+.lcd{background:#090b0a;box-shadow:inset 0 2px 7px rgba(0,0,0,.95),inset 0 0 0 1px #000,0 1px 0 rgba(255,255,255,.07);color:#ffb020;font-family:'JetBrains Mono',monospace}
+.mtrh{background:linear-gradient(90deg,#1fb59e 0 80%,#ffb020 80% 95%,#ff4d3d 95%)}
+.segh{background:repeating-linear-gradient(90deg,transparent 0 3px,rgba(9,10,11,.9) 3px 4px)}
+.etch{font-family:'Chakra Petch',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.mbtn{font-family:'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;border:1px solid #070809;border-radius:6px;background:linear-gradient(180deg,#464b52,#2a2d32);color:#d7dbe0;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 4px rgba(0,0,0,.6)}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 14px; font-family: Inter, sans-serif; color: #d7dbe0; background: radial-gradient(ellipse at 50% -10%, #23262a, #0d0e10 70%)">
+<header class="brushed" style="border-radius: 12px; border: 1px solid #060708; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.6); padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+  <div class="screw"></div>
+  <a class="mbtn" href="Main.dc.html" style="height: 40px; padding: 0 12px; display: flex; align-items: center; font-size: 11px; text-decoration: none">← Editor</a>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <h1 class="etch" style="margin: 0; font-size: 20px; font-weight: 700; color: #eef0f2">Matrice I/O</h1>
+    <span style="font-size: 12px; color: #9aa1a9">{{srcCount}} sorgenti × {{dstCount}} destinazioni · analogico + USB UAC2 + catene interne</span>
+  </div>
+  <div style="flex: 1"></div>
+  <div style="display: flex; padding: 3px; border-radius: 8px; background: #0d0e10; box-shadow: inset 0 2px 5px rgba(0,0,0,.9)" role="group" aria-label="Variante I/O">
+    <button class="mbtn" onClick="{{set4}}" style="height: 40px; padding: 0 14px; font-size: 13px; font-weight: 600; {{io4style}}">4×4</button>
+    <button class="mbtn" onClick="{{set8}}" style="height: 40px; padding: 0 14px; font-size: 13px; font-weight: 600; {{io8style}}">8×8</button>
+  </div>
+  <div class="lcd" style="border-radius: 8px; padding: 8px 12px; font-size: 11px; line-height: 16px; color: #d9a24a">CLK codec: INT master · <b style="color: #36d39a">LOCK</b><br>USB: feedback asincrono · FIFO {{fifo}} %</div>
+  <div class="screw"></div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start">
+  <main class="plate" style="flex: 999 1 720px; min-width: 0; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-x: auto">
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: #9aa1a9; align-items: center">
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #ffb020; box-shadow: 0 0 6px #ffb020"></span>Crosspoint attivo (riempimento = livello)</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #ff4d3d"></span>Loop di feedback bloccato</span>
+      <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; border: 1px solid #ffb020"></span>Selezionato</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; width: max-content">
+      <div style="display: flex; gap: 2px; align-items: flex-end">
+        <div style="width: 168px; flex: none; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 8px 6px 0; box-sizing: border-box"><span class="etch" style="font-size: 10px; color: #9aa1a9">Sorgente ↓ · Dest →</span></div>
+        <sc-for list="{{dsts}}" as="d" hint-placeholder-count="19">
+          <div style="width: 30px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; {{d.gapStyle}}">
+            <span class="etch" style="writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; letter-spacing: .06em; color: {{d.col}}; height: 74px; text-align: left">{{d.name}}</span>
+            <div style="position: relative; width: 8px; height: 40px; border-radius: 1px; overflow: hidden; background: #0b0c0e"><div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{d.lvl}}%; background: linear-gradient(0deg,#1fb59e,#1fb59e 70%,#ffb020)"></div></div>
+          </div>
+        </sc-for>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="20">
+        <div style="display: flex; gap: 2px; align-items: center; {{r.gapStyle}}">
+          <div style="width: 168px; flex: none; display: flex; align-items: center; gap: 8px; padding-right: 8px; box-sizing: border-box">
+            <span class="etch" style="font-size: 10px; letter-spacing: .06em; color: {{r.col}}; width: 76px">{{r.name}}</span>
+            <div style="position: relative; flex: 1; height: 8px; border-radius: 1px; overflow: hidden"><div class="mtrh" style="position: absolute; inset: 0"></div><div style="position: absolute; right: 0; top: 0; bottom: 0; width: {{r.cover}}%; background: #0b0c0e"></div><div class="segh" style="position: absolute; inset: 0"></div></div>
+          </div>
+          <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="19">
+            <button onClick="{{c.tap}}" aria-label="{{c.label}}" style="width: 30px; height: 26px; flex: none; padding: 0; cursor: pointer; border-radius: 4px; position: relative; overflow: hidden; {{c.style}}"><span style="position: absolute; left: 0; right: 0; bottom: 0; height: {{c.fill}}%; background: rgba(255,214,120,.55)"></span></button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </main>
+
+  <aside style="flex: 1 1 340px; max-width: 420px; display: flex; flex-direction: column; gap: 14px">
+    <section class="plate" style="border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+      <h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Scenari di routing</h2>
+      <sc-for list="{{presets}}" as="p" hint-placeholder-count="5">
+        <button class="mbtn" onClick="{{p.load}}" style="min-height: 52px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; text-align: left; text-transform: none; letter-spacing: 0; font-family: Inter, sans-serif; {{p.style}}">
+          <span class="etch" style="font-size: 16px; font-weight: 700; width: 18px">{{p.id}}</span>
+          <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 600">{{p.name}}</span><span style="font-size: 11px; opacity: .8">{{p.desc}}</span></span>
+        </button>
+      </sc-for>
+    </section>
+    <section class="plate" style="border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Crosspoint selezionato</h2>
+      <div class="lcd" style="border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 18px">
+        <span style="font-size: 14px; font-weight: 700">{{cur.src}} → {{cur.dst}}</span>
+        <span style="color: #d9a24a">Stato: {{cur.state}} · Gain {{cur.gain}} · Fase 0°</span>
+        <span style="color: #d9a24a">Percorso: {{cur.path}}</span>
+        <span style="color: #d9a24a">Latenza tratta: {{cur.lat}}</span>
+        <span style="color: #d9a24a">Livello: {{cur.lvl}} dBFS peak</span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="mbtn" style="flex: 1; height: 44px; font-size: 11px">−1 dB</button>
+        <button class="mbtn" style="flex: 1; height: 44px; font-size: 11px">0 dB</button>
+        <button class="mbtn" style="flex: 1; height: 44px; font-size: 11px">+1 dB</button>
+        <button class="mbtn" style="flex: 1; height: 44px; font-size: 11px">Ø</button>
+      </div>
+    </section>
+    <section class="plate" style="border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+      <h2 class="etch" style="margin: 0; font-size: 12px; font-weight: 600; color: #eef0f2">Sicurezza e clock</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 17px; color: #c9cdd2">
+        <span><b style="color: #ff4d3d">■</b> USB OUT → USB IN bloccato: rischio feedback DAW in software monitoring.</span>
+        <span><b style="color: #36d39a">■</b> Percorso dry analogico senza ASRC né FIFO aggiuntivi.</span>
+        <span><b style="color: #ffb020">■</b> Ramo USB: FIFO elastica + SRC adattivo, latenza contabilizzata a parte.</span>
+        <span><b style="color: #36d39a">■</b> Unplug USB: muto solo il ramo USB, DSP locale continua.</span>
+      </div>
+    </section>
+  </aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { k: 0, io: 8, preset: 'E', on: null, cur: 'aI1|CH1' }; }
+  componentDidMount(){
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const start = () => { if (!this.t) this.t = setInterval(() => this.setState({ k: this.state.k + 1 }), 80); };
+    const stop = () => { clearInterval(this.t); this.t = null; };
+    this.onMq = () => (mq.matches ? stop() : start()); this.mq = mq; mq.addEventListener('change', this.onMq); this.onMq();
+  }
+  componentWillUnmount(){ clearInterval(this.t); if (this.mq) this.mq.removeEventListener('change', this.onMq); }
+  lv(i, base){ const k = this.state.k; return Math.max(-60, Math.min(0, base + 6 * Math.sin(k * 0.2 + i * 1.9) + 3 * Math.sin(k * 0.67 + i) + (Math.random() - 0.5) * 2)); }
+  presetMap(id){
+    const m = {};
+    const add = (a) => a.forEach((x) => { m[x] = true; });
+    if (id === 'A') { for (let i = 1; i <= 8; i++) { m['aI' + i + '|uO' + i] = true; m['uI' + i + '|aO' + i] = true; } }
+    if (id === 'B') add(['aI1|CH1', 'aI1|uO1', 'C1L|uO2', 'C1R|uO3', 'C1L|aO1', 'C1R|aO2']);
+    if (id === 'C') add(['uI1|CH1', 'C1L|uO1', 'C1R|uO2', 'C1L|aO1', 'C1R|aO2']);
+    if (id === 'D') add(['aI1|CH1', 'C1L|aO1', 'C1R|aO2', 'uI1|aO1', 'uI2|aO2', 'aI1|uO1']);
+    if (id === 'E') add(['aI1|CH1', 'C1L|aO1', 'C1R|aO2', 'aI1|uO1', 'C1L|uO2', 'C1R|uO3', 'uI1|aO1', 'uI2|aO2', 'aI3|FOH', 'FOH|aO7', 'FOH|aO8', 'aI2|BAS', 'BAS|aO5', 'BAS|aO6']);
+    return m;
+  }
+  renderVals(){
+    const s = this.state, k = s.k, io = s.io;
+    const on = s.on || this.presetMap(s.preset);
+    const inNames = ['HI-Z 1', 'HI-Z 2', 'RET 1L', 'RET 1R', 'RET 2L', 'RET 2R', 'AUX L', 'AUX R'];
+    const outNames = ['MAIN L', 'MAIN R', 'SEND 1L', 'SEND 1R', 'SEND 2L', 'SEND 2R', 'AUX L', 'AUX R'];
+    const src = [], dst = [];
+    for (let i = 1; i <= io; i++) src.push({ id: 'aI' + i, name: 'A' + i + ' ' + inNames[i - 1], col: '#eef0f2', base: i <= 3 ? -14 : -60 });
+    for (let i = 1; i <= 8; i++) src.push({ id: 'uI' + i, name: 'USB ' + i, col: '#7fd4f0', base: i <= 2 ? -16 : -60, first: i === 1 });
+    [['C1L', 'CAT1 L'], ['C1R', 'CAT1 R'], ['FOH', 'FOH'], ['BAS', 'BASS']].forEach((x, j) => src.push({ id: x[0], name: x[1], col: '#ffb020', base: -10, first: j === 0 }));
+    for (let i = 1; i <= io; i++) dst.push({ id: 'aO' + i, name: 'A' + i + ' ' + outNames[i - 1], col: '#eef0f2' });
+    for (let i = 1; i <= 8; i++) dst.push({ id: 'uO' + i, name: 'USB ' + i, col: '#7fd4f0', first: i === 1 });
+    [['CH1', '→ CAT1'], ['FOH', '→ FOH'], ['BAS', '→ BASS']].forEach((x, j) => dst.push({ id: x[0], name: x[1], col: '#ffb020', first: j === 0 }));
+    const srcLv = {}; src.forEach((x, i) => { srcLv[x.id] = x.base <= -60 ? -60 : this.lv(i, x.base); });
+    const dstLv = {}; dst.forEach((d) => { let m = -60; src.forEach((x) => { if (on[x.id + '|' + d.id]) m = Math.max(m, srcLv[x.id]); }); dstLv[d.id] = m; });
+    const pct = (db) => Math.max(0, (db + 60) / 60 * 100);
+    const rows = src.map((x) => ({ name: x.name, col: x.col, cover: 100 - pct(srcLv[x.id]), gapStyle: x.first ? 'margin-top: 8px' : '',
+      cells: dst.map((d) => {
+        const key = x.id + '|' + d.id; const a = !!on[key]; const fb = x.id.startsWith('uI') && d.id.startsWith('uO'); const sel = s.cur === key;
+        let st = 'border: 1px solid #060708; background: linear-gradient(180deg,#25282c,#181a1d); box-shadow: inset 0 1px 0 rgba(255,255,255,.06)';
+        if (a) st = 'border: 1px solid #6b4a10; background: #ffb020; box-shadow: 0 0 8px rgba(255,176,32,.6)';
+        if (fb) st = 'border: 1px solid #060708; background: repeating-linear-gradient(45deg,#2a1513 0 3px,#1a1c1f 3px 6px)';
+        if (sel) st += '; outline: 2px solid #ffd27a; outline-offset: 1px';
+        return { tap: () => { const m = { ...on }; if (!fb) { if (m[key]) delete m[key]; else m[key] = true; } this.setState({ on: m, cur: key }); },
+          label: x.name + ' verso ' + d.name + (a ? ', attivo' : ''), style: st + (d.first ? '; margin-left: 8px' : ''), fill: a ? pct(srcLv[x.id]) : 0 };
+      }) }));
+    const dsts = dst.map((d) => ({ name: d.name, col: d.col, lvl: pct(dstLv[d.id]), gapStyle: d.first ? 'margin-left: 8px' : '' }));
+    const [cs, cd] = s.cur.split('|'); const S = src.find((x) => x.id === cs), D = dst.find((d) => d.id === cd);
+    const path = cs.startsWith('aI') && cd.startsWith('aO') ? 'ADC → DSP → DAC' : cs.startsWith('uI') ? 'USB host → FIFO → DSP' + (cd.startsWith('aO') ? ' → DAC' : '') : cd.startsWith('uO') ? 'DSP → FIFO → USB host' : 'ADC → grafo interno';
+    const lat = cs.startsWith('aI') && cd.startsWith('aO') ? '2,88 ms RTL dry' : (cs.startsWith('uI') || cd.startsWith('uO')) ? '+1,00 ms FIFO USB (escl. buffer host)' : '0 smp (interno)';
+    const cur = S && D ? { src: S.name, dst: D.name, state: on[s.cur] ? 'ATTIVO' : 'spento', gain: '0,0 dB', path, lat, lvl: srcLv[cs] <= -59.5 ? '−∞' : '−' + Math.abs(srcLv[cs]).toFixed(1) } : { src: '—', dst: '—', state: '—', gain: '—', path: '—', lat: '—', lvl: '—' };
+    const P = [['A', 'Scheda audio trasparente', 'ADC → DAW, DAW → DAC, nessun DSP'], ['B', 'Dry + wet recording', 'DI su USB 1, catena stereo su USB 2·3'], ['C', 'Reamp', 'DAW USB 1 → catena → DAW + monitor'], ['D', 'Direct monitoring', 'Ascolto locale, DAW solo in registrazione'], ['E', '4CM + USB live', 'Loop ampli, FOH, basso e registrazione']];
+    const onS = 'color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210)';
+    return {
+      set4: () => this.setState({ io: 4, cur: 'aI1|CH1' }), set8: () => this.setState({ io: 8 }), io4style: io === 4 ? onS : '', io8style: io === 8 ? onS : '',
+      srcCount: src.length, dstCount: dst.length, fifo: Math.round(48 + 4 * Math.sin(k * 0.05)), rows, dsts, cur,
+      presets: P.map((p) => ({ id: p[0], name: p[1], desc: p[2], load: () => this.setState({ preset: p[0], on: null }), style: s.preset === p[0] && !s.on ? onS : '' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
