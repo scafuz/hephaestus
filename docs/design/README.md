@@ -45,6 +45,7 @@ Questo file elenca cosa il design chiede all'engine e cosa manca oggi. È la bas
 | Bypass per blocco | ⏳ serve bypass con crossfade nel motore |
 | Mapping e learn MIDI | ⏳ serve l'I/O MIDI |
 | Latenza per blocco, temperatura SoC, carico per core, lock clock, USB | ⏳ non ancora in telemetria (o solo hardware) |
-| Dialog "Editor completo" (artboard Editors), Matrice I/O, Metering, Assets | ⏳ prossime schermate |
+| Dialog "Editor completo" (artboard Editors): modelli, visualizzazione, meter, manopole/opzioni, A/B, reset, tempo con TAP | ✅ |
+| Bypass, preset di blocco e MIDI Learn del dialog; Matrice I/O, Metering, Assets | ⏳ prossime schermate |
 
-Gli effetti del design hanno tutti un nodo (`hep.gate`, `hep.comp`, `hep.limiter`, `hep.eq`, `hep.wah`, `hep.drive`, `hep.chorus`, `hep.flanger`, `hep.phaser`, `hep.tremolo`, `hep.rotary`, `hep.delay`, `hep.reverb`, `hep.pitch`, più `hep.tuner`), con i parametri principali. I "modelli" alternativi delle finestre Editors (es. Opto/FET, Tape/BBD, Shimmer) e NAM/IR non ci sono ancora.
+Gli effetti del design hanno tutti un nodo (`hep.gate`, `hep.comp`, `hep.limiter`, `hep.eq`, `hep.wah`, `hep.drive`, `hep.chorus`, `hep.flanger`, `hep.phaser`, `hep.tremolo`, `hep.rotary`, `hep.delay`, `hep.reverb`, `hep.pitch`, più `hep.tuner`), con i modelli delle finestre Editors per dinamica, drive, modulazioni, delay e riverbero (es. Opto/FET, Tape/BBD, Shimmer). Mancano ancora i modelli di gate, EQ, wah e pitch, e NAM/IR.

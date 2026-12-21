@@ -184,8 +184,9 @@
       if (view.model) view.model.refresh();
       for (const [id, c] of view.ctl.controls) if (!c.isActive()) c.refresh(valueOf(id));
       const synced = p('sync', 0) >= 0.5;
-      const rate = view.ctl.controls.get('rate') || view.ctl.controls.get('time_ms');
-      if (rate) rate.root.classList.toggle('muted', synced);
+      // The knob that sync replaces: LFO rate, delay time or reverb pre-delay.
+      const free = ['rate', 'time_ms', 'predelay_ms'].map((id) => view.ctl.controls.get(id)).find(Boolean);
+      if (free && paramOf('sync')) free.root.classList.toggle('muted', synced);
       const division = view.ctl.controls.get('division');
       if (division) division.root.classList.toggle('muted', !synced);
     }

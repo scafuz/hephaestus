@@ -17,6 +17,7 @@ Multieffetto DSP per chitarra e basso: un unico engine C++20 per plugin (CLAP/VS
 | Descrittori dei moduli (gruppi, curve, unità, meter propri) e telemetria RT per porta e per nodo (peak, RMS, hold, clip, CPU) | ✅ |
 | Protocollo UI ↔ engine v1 su WebSocket locale (`dsp-cli serve`, live o `--sim yes`), client JS e console con pannelli generati | ✅ |
 | Editor (`ui/editor/`, dal design Main): grafo con cavi, libreria, inserimento/rimozione blocchi, inspector a manopole, meter | ✅ |
+| Editor dei blocchi (design Editors): modelli, visualizzazioni live, A/B, tempo globale con tap | ✅ |
 | Backend offline — WAV f32/s24/s16, render deterministico | ✅ |
 | `dsp-cli` — `nodes`, `validate`, `render`, `bench`, `tones`, `devices`, `profile`, `run`, `serve` | ✅ |
 | `hep_audio` — scoperta e negoziazione device, profili I/O (porte logiche ↔ canali reali), routing RT, safety ramp | ✅ |
@@ -82,16 +83,16 @@ Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la consol
 
 | Famiglia | Tipi |
 |---|---|
-| Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (soft knee, peak/RMS), `hep.limiter` (stereo, brickwall) |
+| Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (modelli Studio VCA, Opto, FET, Bus, Sustainer; mix parallelo, HPF sul sidechain, rilascio auto), `hep.limiter` (stereo, brickwall) |
 | Filtri | `hep.eq` (5 bande + HPF/LPF), `hep.wah` (pedale, auto, LFO) |
-| Drive e cassa | `hep.drive` (2× oversampled), `hep.cabsim` (a filtri, in attesa delle IR) |
-| Modulazioni | `hep.chorus` (mono→stereo), `hep.flanger`, `hep.phaser` (4–12 stadi), `hep.tremolo` (anche auto-pan), `hep.rotary` (mono→stereo) |
-| Delay, riverbero | `hep.delay` (stereo, ping-pong), `hep.reverb` (stereo) |
+| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri, in attesa delle IR) |
+| Modulazioni | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF sul wet), `hep.phaser` (Classic 4–12 stadi, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; anche auto-pan), `hep.rotary` (cabinet aperto/chiuso, distanza microfoni) |
+| Delay, riverbero | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter, ducking, width), `hep.reverb` (FDN a 16 linee: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in secondi) |
 | Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.tuner`, `hep.gain`, `hep.pan` |
 
 Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi.
 
-Stereo: ogni blocco con un solo ingresso accetta `"config": { "channels": 2 }` e allora prende una coppia L/R. Gate, compressore, drive, cassa, EQ, wah, pitch e tuner girano in dual mono (stessi parametri sui due lati; il meter GR mostra il più profondo). Chorus, delay, riverbero e rotary tengono stereo il segnale dry e calcolano l'effetto dall'ingresso (il chorus su ciascun lato, delay e riverbero/rotary dalla somma L+R). Pan su una coppia diventa un bilanciamento. L'editor lo fa da solo: un blocco che rende stereo un tratto mono porta il lato destro fino alle uscite, allargando i blocchi a valle; toglierlo li riporta mono. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
+Stereo: ogni blocco con un solo ingresso accetta `"config": { "channels": 2 }` e allora prende una coppia L/R. Gate, compressore, drive, cassa, EQ, wah, pitch e tuner girano in dual mono (stessi parametri sui due lati; il meter GR mostra il più profondo). Chorus, delay, riverbero e rotary tengono stereo il segnale dry e calcolano l'effetto dall'ingresso (il chorus su ciascun lato, delay e riverbero/rotary dalla somma L+R). Pan su una coppia diventa un bilanciamento. L'editor lo fa da solo: un blocco che rende stereo un tratto mono porta il lato destro fino alle uscite, allargando i blocchi a valle; toglierlo li riporta mono. Tempo globale: il grafo ha un `"tempo"` in BPM (default 120) che si cambia dal vivo con `tempo.set`; chorus, flanger, phaser e tremolo (LFO), delay (tempo) e riverbero (pre-delay) hanno `sync` + `division` (1/1 … 1/16, puntati e terzine). Il parametro `model` è sempre il primo del blocco; cambiare modello fa una dissolvenza di pochi ms, senza click. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
 
 ```sh
 # Senza strumento: riff DI sintetico, passato nella catena
@@ -120,7 +121,7 @@ $CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket su 1
 
 `./start.sh` apre l'editor; con `HEP_UI=dev ./start.sh …` apre la console.
 
-Nell'editor: trascina un blocco dalla libreria su un cavo per inserirlo, oppure cliccalo per aggiungerlo dopo il blocco selezionato; Canc rimuove il blocco selezionato. Le manopole si muovono trascinando in verticale (Maiusc = fine), con la rotella o con le frecce; doppio clic = valore di default. Ogni modifica al grafo passa da `graph.load`: se il motore la rifiuta non cambia nulla e l'editor mostra il motivo. "Esporta" salva il grafo corrente (con i valori dei parametri) come JSON, "Apri…" lo ricarica.
+Nell'editor: trascina un blocco dalla libreria su un cavo per inserirlo, oppure cliccalo per aggiungerlo dopo il blocco selezionato; Canc rimuove il blocco selezionato. Doppio clic su un blocco (o "Editor" nell'inspector) apre il suo editor completo: modelli, visualizzazione dal vivo (curva del compressore con storia GR, risposta di EQ/phaser/flanger, LFO, curva e armoniche del drive, inviluppo del riverbero, timeline delle ripetizioni del delay sulla griglia del tempo, rotori), meter, tutte le manopole e opzioni, confronto A/B e reset. In testa al grafo c'è il tempo globale: +/− (Maiusc = 5 BPM), TAP o il tasto T. Le manopole si muovono trascinando in verticale (Maiusc = fine), con la rotella o con le frecce; doppio clic = valore di default. Ogni modifica al grafo passa da `graph.load`: se il motore la rifiuta non cambia nulla e l'editor mostra il motivo. "Esporta" salva il grafo corrente (con i valori dei parametri) come JSON, "Apri…" lo ricarica.
 
 Test della logica di modifica del grafo: `node --test ui/editor/test/*.test.js`.
 

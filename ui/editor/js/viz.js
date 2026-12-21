@@ -141,7 +141,8 @@
   function reverbScene(c) {
     const decayParam = c.d.params.find((q) => q.id === 'decay');
     const rt60 = decayParam && decayParam.unit === 's' ? c.p('decay', 2) : 0.3 + c.p('decay', 60) / 100 * 5;
-    const preS = c.p('predelay_ms', 20) / 1000;
+    const synced = c.p('sync', 0) >= 0.5;
+    const preS = synced ? Math.min(0.5, M.divisionSeconds(c.label('division', '1/4'), c.bpm)) : c.p('predelay_ms', 20) / 1000;
     const span = Math.max(3, rt60 * 1.3);
     const damp = c.p('damping', 45) / 100;
     const env = (rt) => path(Array.from({ length: 301 }, (_, i) => [i * 2, H - 10 - M.reverbEnvelope(i / 300 * span, rt, preS) * 180]));
@@ -154,7 +155,7 @@
     return {
       grid: boxGrid(0), ref: er, line, line2: env(rt60 * (1 - 0.6 * damp)), fill: `${line} L${W} ${H - 10} L0 ${H - 10} Z`,
       title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',
-      foot: `RT60 ${fmt(rt60)} s · predelay ${Math.round(preS * 1000)} ms`,
+      foot: `${c.label('model', '')} · RT60 ${fmt(rt60)} s · predelay ${synced ? c.label('division', '1/4') + ' = ' : ''}${Math.round(preS * 1000)} ms`,
     };
   }
 
