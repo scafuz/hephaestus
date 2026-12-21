@@ -74,7 +74,7 @@ void PhaserNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
     for (std::uint32_t i = 0; i < ctx.frames; ++i) {
         if (control_.tick()) {
             for (int c = 0; c < 2; ++c) {
-                const double mod = dsp::Lfo::at(dsp::LfoShape::Sine, lfo_.phase() + (c == 0 ? 0.0 : stereo_));
+                const auto mod = static_cast<double>(dsp::Lfo::at(dsp::LfoShape::Sine, lfo_.phase() + (c == 0 ? 0.0 : stereo_)));
                 const double hz = centreHz_ * std::exp2(0.5 * kSweepOctaves * depth_ * mod);
                 coef_[c] = dsp::Allpass1::coeff(sampleRate_, hz);
             }

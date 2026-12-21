@@ -77,7 +77,18 @@ $CLI profile save --map in1=3                       # rende permanente la mappat
 
 ## Primi suoni
 
-Effetti disponibili: `hep.drive` (overdrive 2× oversampled), `hep.cabsim` (cassa a filtri, in attesa delle IR), `hep.delay` (stereo, ripetizioni smorzate, ping-pong), `hep.reverb` (stereo), oltre a `hep.gain` e `hep.pan`.
+Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la console li mostra da sola):
+
+| Famiglia | Tipi |
+|---|---|
+| Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (soft knee, peak/RMS), `hep.limiter` (stereo, brickwall) |
+| Filtri | `hep.eq` (5 bande + HPF/LPF), `hep.wah` (pedale, auto, LFO) |
+| Drive e cassa | `hep.drive` (2× oversampled), `hep.cabsim` (a filtri, in attesa delle IR) |
+| Modulazioni | `hep.chorus` (mono→stereo), `hep.flanger`, `hep.phaser` (4–12 stadi), `hep.tremolo` (anche auto-pan), `hep.rotary` (mono→stereo) |
+| Delay, riverbero | `hep.delay` (stereo, ping-pong), `hep.reverb` (stereo) |
+| Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.tuner`, `hep.gain`, `hep.pan` |
+
+Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
 
 ```sh
 # Senza strumento: riff DI sintetico, passato nella catena
@@ -93,7 +104,7 @@ dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "cons
 dsp-cli run configs/graphs/guitar-rig.json          # solo audio, senza UI
 ```
 
-Preset: `guitar-rig.json` (crunch + cassa + delay + riverbero), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
+Preset: `guitar-rig.json` (gate + compressore + crunch + cassa + delay + riverbero), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
 
 ## UI e protocollo
 

@@ -79,7 +79,7 @@ void FlangerNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus 
         lfo_.advance();
         for (int c = 0; c < 2; ++c) {
             // Exponential sweep: from manual/(1+3·depth) up to manual·(1+3·depth).
-            const double mod = dsp::Lfo::at(dsp::LfoShape::Triangle, phase + (c == 0 ? 0.0 : stereo_));
+            const auto mod = static_cast<double>(dsp::Lfo::at(dsp::LfoShape::Triangle, phase + (c == 0 ? 0.0 : stereo_)));
             const double ms = std::clamp(manual * std::pow(1.0 + 3.0 * depth, mod), kMinDelayMs, kMaxDelayMs);
             const float x = in.channels[c][i];
             const float wet = line_[c].readFractional(ms * msToSamples - 1.0); // read before write: read(0) is 1 sample old

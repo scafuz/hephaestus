@@ -107,7 +107,7 @@ float WahNode::sweep(float x) noexcept {
 void WahNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
     const float* x = in.channels[0];
     float* y = out.channels[0];
-    const auto norm = static_cast<float>(kWetGain / q_);
+    const auto norm = static_cast<float>(static_cast<double>(kWetGain) / q_);
     for (std::uint32_t i = 0; i < ctx.frames; ++i) {
         const float s = sweep(x[i]);
         if (control_.tick()) {

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "io": {
+    "inputs": 1,
+    "outputs": 2
+  },
+  "nodes": [
+    {
+      "id": "fx",
+      "type": "hep.comp",
+      "params": {
+        "makeup": 6
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "in:0",
+      "to": "fx:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:1"
+    }
+  ]
+}
