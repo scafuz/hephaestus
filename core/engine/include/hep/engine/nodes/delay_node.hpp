@@ -1,21 +1,43 @@
 #pragma once
 
-#include "hep/dsp/delay_line.hpp"
-#include "hep/dsp/one_pole.hpp"
+#include "hep/dsp/delay_parts.hpp"
+#include "hep/dsp/lfo.hpp"
+#include "hep/dsp/model_switch.hpp"
 #include "hep/dsp/smoother.hpp"
 #include "hep/engine/node.hpp"
 #include "hep/engine/node_registry.hpp"
 
 namespace hep::nodes {
 
-// "hep.delay" — mono in, stereo out. Digital delay with damped feedback
-// ("analog-ish" repeats darken), optional ping-pong, dry/wet mix. Time changes
-// glide (tape-like pitch bend) instead of clicking. Tail: until repeats die.
+// "hep.delay" — mono (or stereo) in, stereo out. Models: Digital (clean,
+// damped repeats), Tape (saturation, wow/flutter, head loss), Analog (BBD:
+// dark, gritty, subtle modulation), Multitap (four taps), Reverse (backwards
+// windows), Dual (two lines, R at time × ratio). Feedback loop with LPF/HPF,
+// ducking, wet width, ping-pong, tempo sync. Time changes glide instead of
+// clicking; model changes fade out / swap / fade in. Tail: until repeats die.
 class DelayNode final : public Node {
 public:
     static constexpr const char* kTypeId = "hep.delay";
-    enum Param : std::uint32_t { kTimeMs = 0, kFeedback, kTone, kMix, kPingPong };
+    enum Param : std::uint32_t {
+        kModel = 0,
+        kTimeMs,
+        kFeedback,
+        kTone,
+        kHpf,
+        kMix,
+        kSaturation,
+        kWow,
+        kFlutter,
+        kDucking,
+        kWidth,
+        kPingPong,
+        kRatio,
+        kSync,
+        kDivision,
+    };
+    enum Model : std::uint32_t { kDigital = 0, kTape, kAnalog, kMultitap, kReverse, kDual };
     static constexpr double kMaxTimeMs = 2000.0;
+    static constexpr double kMaxBufferSeconds = 8.2; // Reverse at 4 s (sync 1/1 at 60 BPM) reads 2·(W + fade)
 
     explicit DelayNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
@@ -28,17 +50,57 @@ public:
     std::uint32_t tailSamples() const noexcept override;
 
 private:
+    struct Frame {
+        double t;  // delay in samples
+        float fb;  // feedback gain
+        float xl;  // input left
+        float xr;  // input right
+    };
+    struct Wet {
+        float l;
+        float r;
+    };
+
+    void updateFilters() noexcept;
+    void updateTimeTarget() noexcept;
+    void clearModelState() noexcept;
+    double modulation() noexcept;
+    Wet processModel(std::uint32_t model, const Frame& f) noexcept;
+    Wet processLine(std::uint32_t model, const Frame& f) noexcept; // Digital, Tape, Analog
+    Wet processMultitap(const Frame& f) noexcept;
+    Wet processReverse(const Frame& f) noexcept;
+    Wet processDual(const Frame& f) noexcept;
+    float writeSample(std::uint32_t model, float x) const noexcept;
+
     NodeDescriptor descriptor_;
     std::uint32_t inputs_ = 1;
     double sampleRate_ = 48000.0;
-    dsp::DelayLine left_;
-    dsp::DelayLine right_;
-    dsp::OnePoleLowpass dampL_;
-    dsp::OnePoleLowpass dampR_;
+    dsp::ClearableDelay left_;
+    dsp::ClearableDelay right_;
+    dsp::LoopFilter loopL_;
+    dsp::LoopFilter loopR_;
+    dsp::DarkFilter darkL_; // Tape head loss / Analog BBD filter, on the read signal
+    dsp::DarkFilter darkR_;
+    dsp::ReverseReader reverse_;
+    dsp::EnvelopeFollower ducker_;
+    dsp::Lfo wowLfo_;
+    dsp::Lfo flutterLfo_;
+    dsp::ModelSwitch switch_;
     dsp::LinearSmoother timeSamples_;
     dsp::LinearSmoother feedback_;
     dsp::LinearSmoother mix_;
-    double toneHz_ = 4000.0;
+    dsp::LinearSmoother ratio_;
+    dsp::LinearSmoother width_;
+    dsp::LinearSmoother wow_;
+    dsp::LinearSmoother flutter_;
+    double toneHz_ = 3500.0;
+    double hpfHz_ = 20.0;
+    double timeMs_ = 380.0;
+    double tempoBpm_ = 120.0;
+    float saturation_ = 0.0f;  // 0..1
+    float duckDepth_ = 1.0f;   // wet gain at full ducking (1 = off)
+    std::uint32_t division_ = 3;
+    bool sync_ = false;
     bool pingPong_ = false;
 };
 
