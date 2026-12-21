@@ -5,6 +5,7 @@
 #include "hep/engine/nodes/drive_node.hpp"
 #include "hep/engine/nodes/gain_node.hpp"
 #include "hep/engine/nodes/gate_node.hpp"
+#include "hep/engine/nodes/phaser_node.hpp"
 #include "hep/engine/nodes/flanger_node.hpp"
 #include "hep/engine/nodes/chorus_node.hpp"
 #include "hep/engine/nodes/wah_node.hpp"
@@ -34,6 +35,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::WahNode::kTypeId, &nodes::WahNode::create);
     r.add(nodes::ChorusNode::kTypeId, &nodes::ChorusNode::create);
     r.add(nodes::FlangerNode::kTypeId, &nodes::FlangerNode::create);
+    r.add(nodes::PhaserNode::kTypeId, &nodes::PhaserNode::create);
     return r;
 }
 
