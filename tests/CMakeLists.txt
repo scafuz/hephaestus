@@ -14,6 +14,7 @@ add_executable(hep_tests
     unit/test_port_router.cpp
     unit/test_device_json.cpp
     unit/test_descriptors.cpp
+    unit/test_comp.cpp
     unit/test_loop_player.cpp
     unit/test_telemetry.cpp
     unit/test_protocol.cpp

@@ -79,7 +79,7 @@ double renderPeak(const std::string& typeId, double sampleRate, std::uint32_t bl
 } // namespace
 
 TEST(Effects, StayFiniteAndBounded) {
-    for (const char* type : {"hep.drive", "hep.cabsim", "hep.delay", "hep.reverb"}) {
+    for (const char* type : {"hep.comp", "hep.drive", "hep.cabsim", "hep.delay", "hep.reverb"}) {
         for (double sr : {44100.0, 48000.0}) {
             for (std::uint32_t block : {1u, 37u, 256u}) {
                 const double peak = renderPeak(type, sr, block);
@@ -91,7 +91,7 @@ TEST(Effects, StayFiniteAndBounded) {
 }
 
 TEST(Effects, OutputDoesNotDependOnBlockSize) {
-    for (const char* type : {"hep.drive", "hep.cabsim", "hep.delay", "hep.reverb"}) {
+    for (const char* type : {"hep.comp", "hep.drive", "hep.cabsim", "hep.delay", "hep.reverb"}) {
         EXPECT_EQ(renderPeak(type, 48000.0, 1), renderPeak(type, 48000.0, 256)) << type;
     }
 }

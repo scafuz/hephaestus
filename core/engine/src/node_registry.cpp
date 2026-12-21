@@ -1,5 +1,6 @@
 #include "hep/engine/node_registry.hpp"
 #include "hep/engine/nodes/cabsim_node.hpp"
+#include "hep/engine/nodes/comp_node.hpp"
 #include "hep/engine/nodes/delay_node.hpp"
 #include "hep/engine/nodes/drive_node.hpp"
 #include "hep/engine/nodes/gain_node.hpp"
@@ -16,6 +17,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     NodeRegistry r;
     r.add(nodes::GainNode::kTypeId, &nodes::GainNode::create);
     r.add(nodes::PanNode::kTypeId, &nodes::PanNode::create);
+    r.add(nodes::CompNode::kTypeId, &nodes::CompNode::create);
     r.add(nodes::DriveNode::kTypeId, &nodes::DriveNode::create);
     r.add(nodes::CabSimNode::kTypeId, &nodes::CabSimNode::create);
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);

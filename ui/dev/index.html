@@ -57,6 +57,9 @@
   button.on { color:#1a1205; background:linear-gradient(180deg,#ffc84a,#e09210); }
   .err { color:var(--red); font-size:12px; min-height:16px; }
   .meterbox { display:flex; gap:10px; }
+  .gr { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .gr .bar { background:#0b0c0e; }
+  .gr .fill { position:absolute; left:0; right:0; top:0; height:0; background:var(--amber); box-shadow:0 0 6px rgba(255,176,32,.6); }
 </style>
 </head>
 <body>
@@ -106,6 +109,22 @@ function makeMeter(label, small) {
   };
 }
 
+// --- node meter: gain reduction as a bar from the top, other kinds as text ----
+function makeNodeMeter(m) {
+  if (m.kind === 'gainReduction') {
+    const fill = el('div', { class: 'fill' }), val = el('span', { class: 'mval' }, '0.0');
+    const root = el('div', { class: 'gr', title: m.name + ' (' + m.unit + ')' },
+      el('div', { class: 'bar' }, fill), val, el('span', { class: 'mlabel' }, m.name));
+    const span = m.max - m.min;
+    return { root, set(v) {
+      fill.style.height = Math.max(0, Math.min(100, (m.max - v) / span * 100)) + '%';
+      val.textContent = v.toFixed(1).replace('-', '−');
+    } };
+  }
+  const root = el('span', { class: 'lcd' }, m.name + ' —');
+  return { root, set(v) { root.textContent = m.name + ' ' + v.toFixed(1) + ' ' + m.unit; } };
+}
+
 // --- generated module panel -------------------------------------------------
 function makeControl(nodeId, p) {
   const value = () => client.valueOf(nodeId, p.id);
@@ -148,11 +167,11 @@ function buildNodes() {
     if (!d) continue;
     const inM = makeMeter('in', true), outM = makeMeter('out', true);
     const cpu = el('span', { class: 'sub' });
-    const custom = new Map(d.meters.map((m) => [m.id, el('span', { class: 'lcd' }, m.name + ' —')]));
+    const custom = new Map(d.meters.map((m) => [m.id, makeNodeMeter(m)]));
     const controls = [];
     const card = el('div', { class: 'node' },
       el('div', { class: 'head' }, el('h2', {}, node.id), el('span', { class: 'sub' }, d.name + ' · ' + d.type + ' v' + d.version)),
-      el('div', { class: 'stats' }, el('div', { class: 'meterbox' }, inM.root, outM.root), cpu, ...custom.values()));
+      el('div', { class: 'stats' }, el('div', { class: 'meterbox' }, inM.root, outM.root, ...[...custom.values()].map((c) => c.root)), cpu));
     for (const [group, params] of Hep.param.groups(d)) {
       if (group) card.append(el('h3', {}, group));
       for (const p of params) { const c = makeControl(node.id, p); controls.push(c); card.append(c); }
@@ -208,7 +227,7 @@ client
       if (!n) continue;
       v.inM.set(n.in); v.outM.set(n.out);
       v.cpu.textContent = 'CPU ' + n.cpu.meanUs.toFixed(1) + ' / ' + n.cpu.maxUs.toFixed(1) + ' µs';
-      for (const m of v.d.meters) v.custom.get(m.id).textContent = m.name + ' ' + (n.meters[m.id] ?? 0).toFixed(1) + ' ' + m.unit;
+      for (const m of v.d.meters) v.custom.get(m.id).set(n.meters[m.id] ?? 0);
     }
     const h = t.host;
     $('cpu').textContent = 'callback max ' + h.maxCallbackUs.toFixed(0) + ' / ' + h.budgetUs.toFixed(0) + ' µs · XRUN ' + h.overloads;
