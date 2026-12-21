@@ -4,6 +4,7 @@
 // simple measurements (RMS, single-bin DFT, largest sample-to-sample step).
 
 #include "hep/engine/node.hpp"
+#include "node_test_util.hpp" // rms
 
 #include <algorithm>
 #include <cmath>
@@ -47,13 +48,6 @@ inline std::vector<float> render(Node& node, const std::vector<float>& in, std::
         node.process({n}, {ip, 1}, {op, 1});
     }
     return out;
-}
-
-inline double rms(const std::vector<float>& v, std::size_t from = 0, std::size_t to = 0) {
-    if (to == 0 || to > v.size()) to = v.size();
-    double sum = 0.0;
-    for (std::size_t i = from; i < to; ++i) sum += static_cast<double>(v[i]) * static_cast<double>(v[i]);
-    return to > from ? std::sqrt(sum / static_cast<double>(to - from)) : 0.0;
 }
 
 inline double rmsDb(const std::vector<float>& v, std::size_t from = 0, std::size_t to = 0) {
