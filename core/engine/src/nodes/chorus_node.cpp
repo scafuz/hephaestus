@@ -91,7 +91,7 @@ void ChorusNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
         lfo_.advance();
         for (int c = 0; c < 2; ++c) {
             const double mod = dsp::Lfo::at(shape_, phase + (c == 0 ? 0.0 : spread_));
-            const float wet = tone_[c].process(line_[c].readFractional((centre + depth * mod) * msToSamples));
+            const float wet = tone_[c].process(line_[c].readFractional((centre + depth * mod) * msToSamples - 1.0));
             line_[c].write(x[i] + fb * wet);
             out.channels[c][i] = x[i] + mix * (wet - x[i]);
         }
