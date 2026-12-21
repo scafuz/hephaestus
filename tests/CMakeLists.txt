@@ -16,6 +16,7 @@ add_executable(hep_tests
     unit/test_descriptors.cpp
     unit/test_comp.cpp
     unit/test_gate.cpp
+    unit/test_pitch.cpp
     unit/test_rotary.cpp
     unit/test_tremolo.cpp
     unit/test_phaser.cpp
