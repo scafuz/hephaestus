@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -63,4 +64,30 @@ TEST(FlangerNode, ZeroMixIsDry) {
     initNode(f);
     f.setParam(FlangerNode::kMix, 0.0);
     EXPECT_NEAR(gainAt(f, 700.0), 0.0, 1e-6);
+}
+
+TEST(FlangerNode, FeedbackThroughZeroDoesNotClick) {
+    // Sweeping feedback from + to − flips the wet voice; the flip must glide.
+    FlangerNode f;
+    initNode(f);
+    f.setParam(FlangerNode::kDepth, 0.0);
+    f.setParam(FlangerNode::kFeedback, 20.0);
+    std::vector<float> in(kBlock), l(kBlock), r(kBlock);
+    float prev = 0.0f;
+    float maxStep = 0.0f;
+    for (std::uint32_t pos = 0; pos < 24000; pos += kBlock) {
+        if (pos == 12032) f.setParam(FlangerNode::kFeedback, -20.0); // a block boundary
+        for (std::uint32_t i = 0; i < kBlock; ++i)
+            in[i] = 0.5f; // constant: the wet voice is steady, so a polarity flip is a step
+        const float* ip[2] = {in.data(), in.data()};
+        float* op[2] = {l.data(), r.data()};
+        f.process({kBlock}, {ip, 2}, {op, 2});
+        for (std::uint32_t i = 0; i < kBlock; ++i) {
+            if (pos >= 6000) maxStep = std::max(maxStep, std::abs(l[i] - prev)); // after the line fills
+            prev = l[i];
+        }
+    }
+    // An instant flip at mix 50 % jumps by |wet| ≈ 0.5; gliding over 5 ms keeps
+    // each sample step tiny.
+    EXPECT_LT(maxStep, 0.01f);
 }

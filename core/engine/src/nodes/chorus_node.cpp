@@ -99,7 +99,11 @@ void ChorusNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
 }
 
 std::uint32_t ChorusNode::tailSamples() const noexcept {
-    return static_cast<std::uint32_t>(sampleRate_ * 0.5); // feedback ≤ 90 %: dies well within 0.5 s
+    // Feedback loop of `delay` decays by |fb| per pass: −60 dB after ln(1000)/−ln|fb| passes.
+    const double fb = std::clamp(std::abs(feedback_.target()), 0.0, 0.99);
+    const double passes = fb < 0.001 ? 1.0 : std::log(1000.0) / -std::log(fb);
+    const double seconds = (passes + 1.0) * delayMs_.target() * 0.001 + kTailMarginS;
+    return static_cast<std::uint32_t>(sampleRate_ * seconds);
 }
 
 } // namespace hep::nodes

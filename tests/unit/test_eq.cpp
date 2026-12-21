@@ -74,3 +74,29 @@ TEST(EqNode, OutputLevel) {
     eq.setParam(EqNode::kOutput, -6.0);
     EXPECT_NEAR(gainAt(eq, 1000.0), -6.0, 0.1);
 }
+
+TEST(EqNode, CoefficientsSettleOnTheTargetAfterARamp) {
+    // A move while running must end exactly where a fresh node with the same
+    // settings is, even when the ramp ends between two control ticks.
+    EqNode moved;
+    initNode(moved);
+    runMono(moved, 0.0f, 4800);
+    moved.setParam(EqNode::kMid2Freq, 1000.0);
+    moved.setParam(EqNode::kMid2Gain, 15.0);
+    std::vector<float> in(kBlock), out(kBlock);
+    double ein = 0.0, eout = 0.0;
+    for (std::uint32_t pos = 0; pos < 48000; pos += kBlock) {
+        for (std::uint32_t i = 0; i < kBlock; ++i)
+            in[i] = static_cast<float>(0.25 * std::sin(2.0 * std::numbers::pi * 1000.0 * (pos + i) / kSr));
+        const float* ip[1] = {in.data()};
+        float* op[1] = {out.data()};
+        moved.process({kBlock}, {ip, 1}, {op, 1});
+        if (pos >= 24000) {
+            for (std::uint32_t i = 0; i < kBlock; ++i) {
+                ein += static_cast<double>(in[i] * in[i]);
+                eout += static_cast<double>(out[i] * out[i]);
+            }
+        }
+    }
+    EXPECT_NEAR(10.0 * std::log10(eout / ein), 15.0, 0.02);
+}

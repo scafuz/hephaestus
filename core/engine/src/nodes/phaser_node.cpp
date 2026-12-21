@@ -59,7 +59,14 @@ void PhaserNode::reset() noexcept {
 
 void PhaserNode::setParam(std::uint32_t paramIndex, double value) noexcept {
     switch (paramIndex) {
-    case kStages: stages_ = kStageChoices[std::clamp<long>(std::lround(value), 0, 3)]; break;
+    case kStages: {
+        const std::uint32_t next = kStageChoices[std::clamp<long>(std::lround(value), 0, 3)];
+        // Stages coming back into use must not replay the state they had when dropped.
+        for (auto& ch : allpass_)
+            for (std::uint32_t k = stages_; k < next; ++k) ch[k].reset();
+        stages_ = next;
+        break;
+    }
     case kRate: rateHz_ = std::clamp(value, 0.02, 8.0); lfo_.setRate(sampleRate_, rateHz_); break;
     case kDepth: depth_ = std::clamp(value, 0.0, 100.0) * 0.01; break;
     case kCentre: centreHz_ = std::clamp(value, 100.0, 4000.0); break;

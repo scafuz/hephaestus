@@ -29,6 +29,9 @@ public:
     void setParam(std::uint32_t paramIndex, double value) noexcept override;
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
 
+    std::uint32_t tailSamples() const noexcept override { return static_cast<std::uint32_t>(sampleRate_ * kTailS); }
+    static constexpr double kTailS = 0.05; // short Doppler delay lines and crossover
+
 private:
     struct Rotor {
         double hz = 0.0;

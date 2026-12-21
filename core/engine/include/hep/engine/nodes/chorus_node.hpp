@@ -27,6 +27,7 @@ public:
     void setParam(std::uint32_t paramIndex, double value) noexcept override;
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
     std::uint32_t tailSamples() const noexcept override;
+    static constexpr double kTailMarginS = 0.05; // modulation depth and tone filter
 
 private:
     NodeDescriptor descriptor_;

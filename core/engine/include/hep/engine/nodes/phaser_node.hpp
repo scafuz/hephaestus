@@ -29,6 +29,8 @@ public:
     void setParam(std::uint32_t paramIndex, double value) noexcept override;
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
 
+    std::uint32_t tailSamples() const noexcept override { return static_cast<std::uint32_t>(sampleRate_ * 0.2); } // feedback ≤ 90 % through short all-passes
+
 private:
     NodeDescriptor descriptor_;
     double sampleRate_ = 48000.0;

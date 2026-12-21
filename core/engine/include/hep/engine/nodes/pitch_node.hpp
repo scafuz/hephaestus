@@ -27,6 +27,9 @@ public:
     void setParam(std::uint32_t paramIndex, double value) noexcept override;
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
 
+    // Both heads read up to one window back.
+    std::uint32_t tailSamples() const noexcept override { return static_cast<std::uint32_t>(sampleRate_ * kMaxWindowMs * 0.001) + 1; }
+
 private:
     void updateRatio() noexcept;
 

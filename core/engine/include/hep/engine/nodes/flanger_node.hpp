@@ -34,6 +34,9 @@ private:
     dsp::Lfo lfo_;
     dsp::DelayLine line_[2];
     float fb_[2] = {0.0f, 0.0f};
+    float polarity_ = 1.0f; // wet voice sign, follows sign(feedback) in kPolarityMs
+    float polarityCoef_ = 1.0f;
+    static constexpr double kPolarityMs = 5.0;
     dsp::LinearSmoother manualMs_;
     dsp::LinearSmoother depth_;
     dsp::LinearSmoother feedback_;

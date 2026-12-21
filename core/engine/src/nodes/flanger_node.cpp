@@ -45,6 +45,7 @@ void FlangerNode::prepare(const PrepareSpec& spec) {
     for (auto& l : line_) l.prepare(static_cast<std::uint32_t>(std::ceil(kMaxDelayMs * 0.001 * sampleRate_)) + 4);
     for (auto* s : {&manualMs_, &depth_, &feedback_, &mix_}) s->prepare(sampleRate_, kSmoothingMs);
     lfo_.setRate(sampleRate_, rateHz_);
+    polarityCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (kPolarityMs * 0.001 * sampleRate_)));
 }
 
 void FlangerNode::reset() noexcept {
@@ -54,6 +55,7 @@ void FlangerNode::reset() noexcept {
         fb_[c] = 0.0f;
     }
     lfo_.reset();
+    polarity_ = feedback_.target() < 0.0 ? -1.0f : 1.0f;
 }
 
 void FlangerNode::setParam(std::uint32_t paramIndex, double value) noexcept {
@@ -77,6 +79,9 @@ void FlangerNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus 
         const auto mix = static_cast<float>(mix_.next());
         const double phase = lfo_.phase();
         lfo_.advance();
+        // The wet voice flips with the sign of the feedback; glide the flip so
+        // sweeping feedback through zero does not click.
+        polarity_ += polarityCoef_ * ((fb < 0.0f ? -1.0f : 1.0f) - polarity_);
         for (int c = 0; c < 2; ++c) {
             // Exponential sweep: from manual/(1+3·depth) up to manual·(1+3·depth).
             const auto mod = static_cast<double>(dsp::Lfo::at(dsp::LfoShape::Triangle, phase + (c == 0 ? 0.0 : stereo_)));
@@ -86,7 +91,7 @@ void FlangerNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus 
             line_[c].write(x + fb * wet);
             // Negative feedback also inverts the wet voice: notches move to the
             // odd harmonics of the delay, the classic "negative" flange.
-            const float voice = fb < 0.0f ? -wet : wet;
+            const float voice = polarity_ * wet;
             out.channels[c][i] = x + mix * (voice - x);
         }
     }

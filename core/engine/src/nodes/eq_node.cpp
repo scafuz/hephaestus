@@ -131,11 +131,15 @@ void EqNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) 
         const bool tick = control_.tick();
         float s = x[i];
         for (Band& b : bands_) {
-            const bool moving = b.freq.isSmoothing() || b.gainDb.isSmoothing() || b.q.isSmoothing();
+            if (b.freq.isSmoothing() || b.gainDb.isSmoothing() || b.q.isSmoothing()) b.dirty = true;
             b.freq.next();
             b.gainDb.next();
             b.q.next();
-            if (tick && moving) updateCoeffs(b);
+            if (tick && b.dirty) {
+                updateCoeffs(b);
+                // Stay dirty until a recompute has seen the settled values.
+                b.dirty = b.freq.isSmoothing() || b.gainDb.isSmoothing() || b.q.isSmoothing();
+            }
             s = b.filter.process(s);
         }
         y[i] = s * static_cast<float>(output_.next());

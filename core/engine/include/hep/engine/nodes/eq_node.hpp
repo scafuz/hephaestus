@@ -43,6 +43,7 @@ public:
         dsp::LinearSmoother gainDb;
         dsp::LinearSmoother q;
         dsp::Biquad filter;
+        bool dirty = false; // coefficients lag the smoothers
     };
     static constexpr std::uint32_t kBands = 7;
 
