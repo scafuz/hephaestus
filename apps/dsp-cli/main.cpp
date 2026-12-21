@@ -146,8 +146,9 @@ commands:
                                       --sim yes: simulated audio, no interface needed
                                       --play file.wav: the file loops into the inputs, output to
                                       any device (speakers, headphones): no interface needed
-  asset import <file.wav|file.nam>... | asset list
-                                      the IR / NAM store graphs cite by hash ("assets")
+  asset import <file.wav|file.nam>... | asset list | asset factory
+                                      the IR / NAM store graphs cite by hash ("assets");
+                                      factory: adds our own cabinet IRs (rendered from hep.cabsim)
   profile [save] [--device <uid|name>] [--map ...] [--id <name>]
                                       show the port mapping for a device; 'save' stores it as
                                       your personal profile for that exact device

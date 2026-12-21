@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "name": "Amp + IR",
+  "io": {
+    "inputs": 1,
+    "outputs": 2
+  },
+  "nodes": [
+    {
+      "id": "amp",
+      "type": "hep.amp",
+      "params": {}
+    },
+    {
+      "id": "fx",
+      "type": "hep.ir",
+      "params": {}
+    }
+  ],
+  "connections": [
+    {
+      "from": "in:0",
+      "to": "amp:0"
+    },
+    {
+      "from": "amp:0",
+      "to": "fx:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:0"
+    },
+    {
+      "from": "fx:0",
+      "to": "out:1"
+    }
+  ]
+}
