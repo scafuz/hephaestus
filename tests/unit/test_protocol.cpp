@@ -43,7 +43,7 @@ struct Fixture : ::testing::Test {
 
 TEST_F(Fixture, WelcomeSendsHelloCatalogSetupGraph) {
     const auto w = handler.welcome();
-    ASSERT_EQ(w.size(), 4u);
+    ASSERT_EQ(w.size(), 5u); // hello, catalog, setup, graph, assets
     const json hello = json::parse(w[0]);
     EXPECT_EQ(hello["protocol"], 1);
     EXPECT_EQ(hello["mode"], "sim");
@@ -158,4 +158,105 @@ TEST_F(Fixture, TempoSetClampsBroadcastsAndIsSavedWithTheGraph) {
     EXPECT_DOUBLE_EQ(engine->tempo(), kMaxTempoBpm);
     const json bad = only(handler.handle(R"({"type":"tempo.set","id":8,"bpm":"fast"})"));
     EXPECT_EQ(bad["type"], "error");
+}
+
+// ---- assets (ADR-0003) -------------------------------------------------------
+
+#include "hep/control/asset_store.hpp"
+#include "hep/control/encoding.hpp"
+#include "hep/offline/wav_io.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+namespace {
+
+std::string irBase64() {
+    offline::AudioFile a;
+    a.sampleRate = 48000;
+    a.channels = {std::vector<float>(480, 0.0f)};
+    a.channels[0][0] = 1.0f;
+    const auto path = std::filesystem::path(HEP_TEST_TMP_DIR) / "protocol-ir.wav";
+    offline::writeWav(path.string(), a, offline::SampleFormat::Float32);
+    std::ifstream f(path, std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+    return base64Encode(bytes);
+}
+
+struct AssetFixture : ::testing::Test {
+    std::filesystem::path dir = [] {
+        const auto d = std::filesystem::path(HEP_TEST_TMP_DIR) / "protocol-assets";
+        std::filesystem::remove_all(d);
+        return d;
+    }();
+    AssetStore store{dir};
+    NodeRegistry registry = NodeRegistry::withBuiltins();
+    std::unique_ptr<Engine> engine = std::make_unique<Engine>();
+    ControlPlane plane{*engine, registry, {48000.0, 32}, &store};
+    TelemetryAggregator telemetry;
+    ProtocolHandler handler{plane, registry, telemetry, {"sim", "", 48000.0, 32}, "null"};
+
+    json only(const ProtocolHandler::Outgoing& o) {
+        EXPECT_EQ(o.reply.size(), 1u);
+        return json::parse(o.reply.at(0));
+    }
+    json import(const std::string& name, const std::string& data) {
+        return only(handler.handle(json{{"type", "asset.import"}, {"id", 7}, {"name", name}, {"data", data}}.dump()));
+    }
+};
+
+} // namespace
+
+TEST(Encoding, Base64RoundTrips) {
+    const std::vector<std::uint8_t> bytes = {0, 1, 2, 250, 251, 252, 253, 254, 255, 'x'};
+    for (std::size_t n = 0; n <= bytes.size(); ++n) {
+        const std::vector<std::uint8_t> part(bytes.begin(), bytes.begin() + static_cast<long>(n));
+        EXPECT_EQ(base64Decode(base64Encode(part)), part) << n;
+    }
+}
+
+TEST_F(AssetFixture, WelcomeListsAssets) {
+    const auto w = handler.welcome();
+    ASSERT_EQ(w.size(), 5u);
+    const json assets = json::parse(w[4]);
+    EXPECT_EQ(assets["type"], "assets");
+    EXPECT_TRUE(assets["assets"].empty());
+    EXPECT_EQ(only(handler.handle(R"({"type":"get","what":"assets"})"))["type"], "assets");
+    EXPECT_EQ(only(handler.handle(R"({"type":"asset.list","id":1})"))["type"], "assets");
+}
+
+TEST_F(AssetFixture, ImportStoresAcksAndBroadcastsTheList) {
+    const auto out = handler.handle(json{{"type", "asset.import"}, {"id", 7}, {"name", "cab.wav"}, {"data", irBase64()}}.dump());
+    const json ack = only(out);
+    EXPECT_EQ(ack["type"], "ack");
+    EXPECT_EQ(ack["asset"]["kind"], "ir");
+    EXPECT_EQ(ack["asset"]["name"], "cab.wav");
+    EXPECT_TRUE(isValidAssetId(ack["asset"]["id"].get<std::string>()));
+    EXPECT_FALSE(ack["existed"].get<bool>());
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    EXPECT_EQ(json::parse(out.broadcast[0])["assets"].size(), 1u);
+    EXPECT_TRUE(import("again.wav", irBase64())["existed"].get<bool>());
+}
+
+TEST_F(AssetFixture, ImportErrorsHaveCodes) {
+    EXPECT_EQ(import("cab.wav", "%%%")["code"], "bad_request");
+    EXPECT_EQ(import("cab.wav", base64Encode(std::vector<std::uint8_t>{1, 2, 3}))["code"], "invalid_asset");
+    EXPECT_EQ(only(handler.handle(R"({"type":"asset.import","id":1,"data":"AAAA"})"))["code"], "bad_request"); // no name
+}
+
+TEST_F(AssetFixture, GraphsCiteAssetsThroughTheStore) {
+    const std::string id = import("cab.wav", irBase64())["asset"]["id"];
+    const json load = {{"type", "graph.load"}, {"id", 3},
+                       {"graph", {{"version", 1}, {"io", {{"inputs", 1}, {"outputs", 1}}},
+                                  {"nodes", {{{"id", "g"}, {"type", "hep.gain"}, {"assets", {{"ir", id}}}}}},
+                                  {"connections", {{{"from", "in:0"}, {"to", "g:0"}}, {{"from", "g:0"}, {"to", "out:0"}}}}}}};
+    const json err = only(handler.handle(load.dump()));
+    EXPECT_EQ(err["code"], "invalid_graph");
+    EXPECT_EQ(err["diagnostics"][0]["path"], "/nodes/0/assets/ir"); // the gain has no IR slot
+}
+
+TEST_F(Fixture, ImportWithoutAStoreIsUnsupported) {
+    EXPECT_EQ(only(handler.handle(R"({"type":"asset.import","id":1,"name":"a.wav","data":"AAAA"})"))["code"], "unsupported");
+    EXPECT_TRUE(json::parse(handler.welcome().at(4))["assets"].empty());
 }

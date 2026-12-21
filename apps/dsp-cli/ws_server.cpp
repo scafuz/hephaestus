@@ -7,9 +7,12 @@
 namespace hep::cli {
 namespace {
 
-constexpr std::size_t kMaxMessageBytes = 256 * 1024;  // a graph document fits easily
+// An asset.import carries a whole file in base64: the store accepts 32 MB, i.e.
+// about 43 MB of text. Loopback only and token-protected, so the cap is about
+// mistakes, not hostile peers.
+constexpr std::size_t kMaxMessageBytes = 48 * 1024 * 1024;
 constexpr std::size_t kMaxConnections = 8;
-constexpr std::size_t kMaxQueuedBytes = 4 * 1024 * 1024; // all clients, between two control-thread polls
+constexpr std::size_t kMaxQueuedBytes = 64 * 1024 * 1024; // all clients, between two control-thread polls
 constexpr std::size_t kMaxSendBuffer = 1024 * 1024;    // per client: beyond this it is not reading
 constexpr std::uint16_t kPolicyViolation = 1008;
 

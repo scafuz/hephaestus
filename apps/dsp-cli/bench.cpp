@@ -69,7 +69,7 @@ int cmdBench(const Args& args) {
         throw std::invalid_argument("--sr must be > 0 and --seconds in (0, 86400]");
     }
 
-    LoadedGraph loaded = loadGraph(args.positional()[0], PrepareSpec{sr, block});
+    LoadedGraph loaded = loadGraph(args.positional()[0], PrepareSpec{sr, block}, args);
     const std::uint32_t nodes = loaded.graph->nodeCount();
     Engine engine;
     engine.publish(std::move(loaded.graph));

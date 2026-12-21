@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hep/control/asset_store.hpp"
 #include "hep/engine/compiled_graph.hpp"
 #include "hep/engine/engine.hpp"
 
@@ -50,9 +51,13 @@ struct LoadedGraph {
     std::unique_ptr<CompiledGraph> graph;
 };
 
-// Reads, parses and compiles a graph file. Prints diagnostics to stderr and
-// throws std::runtime_error on failure.
-LoadedGraph loadGraph(const std::string& path, const PrepareSpec& spec);
+// The asset store: --assets DIR, else the default directory. Opened only when
+// `always` or when the graph cites files, so plain renders touch no user folder.
+std::unique_ptr<control::AssetStore> openAssets(const Args& args, const GraphDesc* graph, bool always = false);
+
+// Reads, parses and compiles a graph file (assets from openAssets). Prints
+// diagnostics to stderr and throws std::runtime_error on failure.
+LoadedGraph loadGraph(const std::string& path, const PrepareSpec& spec, const Args& args);
 
 std::string readTextFile(const std::string& path);
 
@@ -65,5 +70,6 @@ int cmdDevices(const Args& args);
 int cmdRun(const Args& args);
 int cmdProfile(const Args& args);
 int cmdServe(const Args& args);
+int cmdAsset(const Args& args);
 
 } // namespace hep::cli

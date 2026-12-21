@@ -6,6 +6,7 @@
 //
 // Everything here runs on the control thread. The transport only moves text.
 
+#include "hep/control/asset_store.hpp"
 #include "hep/control/telemetry_json.hpp"
 #include "hep/engine/compiled_graph.hpp"
 #include "hep/engine/engine.hpp"
@@ -24,7 +25,9 @@ inline constexpr int kProtocolVersion = 1;
 // current document (with live parameter values) is what a preset save stores.
 class ControlPlane {
 public:
-    ControlPlane(Engine& engine, const NodeRegistry& registry, PrepareSpec spec);
+    // `assets` (optional) resolves and imports the files graphs cite; without it
+    // a graph citing an asset does not compile and imports are refused.
+    ControlPlane(Engine& engine, const NodeRegistry& registry, PrepareSpec spec, AssetStore* assets = nullptr);
 
     struct LoadResult {
         bool ok = false;
@@ -48,6 +51,7 @@ public:
     const GraphDesc& graph() const noexcept { return graph_; }
     std::uint64_t generation() const noexcept { return generation_; }
     const PrepareSpec& spec() const noexcept { return spec_; }
+    AssetStore* assets() const noexcept { return assets_; }
 
 private:
     struct NodeInfo {
@@ -59,6 +63,7 @@ private:
     Engine& engine_;
     const NodeRegistry& registry_;
     PrepareSpec spec_;
+    AssetStore* assets_ = nullptr;
     GraphDesc graph_;
     std::uint64_t generation_ = 0;
     std::vector<NodeInfo> nodes_;
@@ -83,11 +88,12 @@ public:
         std::vector<std::string> broadcast; // to every client, sender included
     };
 
-    // Messages for a client that just connected: hello, catalog, setup, graph.
+    // Messages for a client that just connected: hello, catalog, setup, graph, assets.
     std::vector<std::string> welcome() const;
     Outgoing handle(std::string_view message);
 
     std::string graphMessage() const;
+    std::string assetsMessage() const;
 
 private:
     Outgoing dispatch(std::string_view message);
@@ -95,6 +101,7 @@ private:
     Outgoing handleParam(const std::string& text, const std::string& idJson);
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
     Outgoing handleTempo(const std::string& text, const std::string& idJson);
+    Outgoing handleAssetImport(const std::string& text, const std::string& idJson);
 
     ControlPlane& plane_;
     const NodeRegistry& registry_;

@@ -219,8 +219,9 @@ int cmdRun(const Args& args) {
     Engine engine;
     LiveHost host(engine);
     coreaudio::HalStream stream(cfg, host);
+    const auto assets = openAssets(args, &*parsed.graph);
     auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(),
-                                 PrepareSpec{cfg.sampleRate, stream.bufferFrames()});
+                                 PrepareSpec{cfg.sampleRate, stream.bufferFrames()}, assets.get());
     printDiagnostics("graph", compiled.warnings);
     if (!compiled.ok()) {
         printDiagnostics("graph", compiled.errors);

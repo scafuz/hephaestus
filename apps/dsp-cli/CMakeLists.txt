@@ -7,6 +7,7 @@ add_executable(dsp-cli
     cli_support.cpp
     sim_driver.cpp
     ws_server.cpp
+    asset_cmd.cpp
 )
 target_link_libraries(dsp-cli PRIVATE
     hep::engine hep::audio hep::control hep::offline

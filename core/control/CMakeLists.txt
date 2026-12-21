@@ -4,9 +4,12 @@ add_library(hep_control STATIC
     src/device_json.cpp
     src/telemetry_json.cpp
     src/protocol.cpp
+    src/encoding.cpp
+    src/asset_decode.cpp
+    src/asset_store.cpp
 )
 add_library(hep::control ALIAS hep_control)
 target_include_directories(hep_control PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(hep_control
     PUBLIC hep::engine hep::audio hep::dsp
-    PRIVATE nlohmann_json::nlohmann_json hep::compile_options)
+    PRIVATE nlohmann_json::nlohmann_json hep::offline hep::compile_options)

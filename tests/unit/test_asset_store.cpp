@@ -1,0 +1,194 @@
+// AssetStore (ADR-0003): content-addressed IR and NAM files, validated before
+// they are written, resolved for the graph compiler.
+#include "hep/control/asset_store.hpp"
+#include "hep/control/encoding.hpp"
+#include "hep/offline/wav_io.hpp"
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+using namespace hep;
+using namespace hep::control;
+namespace fs = std::filesystem;
+
+namespace {
+
+using Bytes = std::vector<std::uint8_t>;
+
+fs::path freshDir(const std::string& name) {
+    const fs::path dir = fs::path(HEP_TEST_TMP_DIR) / ("assets-" + name);
+    fs::remove_all(dir);
+    return dir;
+}
+
+Bytes readBytes(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+}
+
+Bytes wavBytes(std::uint32_t channels, std::uint32_t frames, std::uint32_t rate = 44100, float value = 0.5f) {
+    offline::AudioFile a;
+    a.sampleRate = rate;
+    a.channels.assign(channels, std::vector<float>(frames, 0.0f));
+    for (auto& c : a.channels) {
+        for (std::uint32_t i = 0; i < frames; ++i) c[i] = value * std::exp(-static_cast<float>(i) / 200.0f);
+    }
+    const fs::path tmp = fs::path(HEP_TEST_TMP_DIR) / "asset-src.wav";
+    offline::writeWav(tmp.string(), a, offline::SampleFormat::Float32);
+    return readBytes(tmp);
+}
+
+Bytes textBytes(const std::string& s) { return {s.begin(), s.end()}; }
+
+const char* kNam = R"({"version":"0.5.4","architecture":"WaveNet","config":{"layers":[]},"weights":[0.1,-0.2,0.3],
+  "sample_rate":48000,"metadata":{"name":"Plexi crunch","modeled_by":"someone","gear_make":"Maker","gear_model":"Model",
+  "gear_type":"amp","tone_type":"crunch","loudness":-18.5,"input_level_dbu":12.2,"extra":{"nested":true}}})";
+
+} // namespace
+
+TEST(Encoding, Sha256MatchesStandardVectors) {
+    EXPECT_EQ(sha256Hex(textBytes("")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    EXPECT_EQ(sha256Hex(textBytes("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    EXPECT_EQ(sha256Hex(textBytes("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+              "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    EXPECT_EQ(sha256Hex(Bytes(1000000, 'a')), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
+TEST(Encoding, Base64DecodesStrictly) {
+    EXPECT_EQ(base64Decode("TWFu"), textBytes("Man"));
+    EXPECT_EQ(base64Decode("TWE="), textBytes("Ma"));
+    EXPECT_EQ(base64Decode("TQ=="), textBytes("M"));
+    EXPECT_EQ(base64Decode(""), Bytes{});
+    EXPECT_FALSE(base64Decode("TW!u").has_value());
+    EXPECT_FALSE(base64Decode("TWF").has_value());   // not a multiple of 4
+    EXPECT_FALSE(base64Decode("T===").has_value());
+    EXPECT_FALSE(base64Decode("TQ==TWFu").has_value()); // padding only at the end
+}
+
+TEST(AssetStore, ImportsAnIrOnceAndFindsIt) {
+    AssetStore store(freshDir("ir"));
+    const Bytes wav = wavBytes(1, 4410);
+    const auto r = store.import("my cab.wav", wav);
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_FALSE(r.existed);
+    EXPECT_EQ(r.info.id, "sha256:" + sha256Hex(wav));
+    EXPECT_EQ(r.info.kind, AssetKind::ImpulseResponse);
+    EXPECT_EQ(r.info.name, "my cab.wav");
+    EXPECT_EQ(r.info.channels, 1u);
+    EXPECT_DOUBLE_EQ(r.info.sampleRate, 44100.0);
+    EXPECT_NEAR(r.info.seconds, 0.1, 1e-9);
+
+    const auto again = store.import("copy.wav", wav);
+    ASSERT_TRUE(again.ok);
+    EXPECT_TRUE(again.existed);
+    EXPECT_EQ(again.info.name, "my cab.wav"); // first name kept
+    EXPECT_EQ(store.list().size(), 1u);
+
+    const AssetRef a = store.find(r.info.id);
+    ASSERT_TRUE(a);
+    EXPECT_EQ(a->kind, AssetKind::ImpulseResponse);
+    ASSERT_EQ(a->impulse.channels.size(), 1u);
+    EXPECT_EQ(a->impulse.channels[0].size(), 4410u);
+    EXPECT_FLOAT_EQ(a->impulse.channels[0][0], 0.5f);
+    EXPECT_EQ(store.find(r.info.id), a); // cached while in use
+}
+
+TEST(AssetStore, IndexSurvivesARestart) {
+    const fs::path dir = freshDir("restart");
+    std::string id;
+    {
+        AssetStore store(dir);
+        id = store.import("cab.wav", wavBytes(2, 1000)).info.id;
+    }
+    AssetStore reopened(dir);
+    ASSERT_EQ(reopened.list().size(), 1u);
+    EXPECT_EQ(reopened.list()[0].id, id);
+    EXPECT_EQ(reopened.list()[0].channels, 2u);
+    EXPECT_TRUE(reopened.find(id));
+}
+
+TEST(AssetStore, ImportsANamModelWithItsMetadata) {
+    AssetStore store(freshDir("nam"));
+    const auto r = store.import("crunch.nam", textBytes(kNam));
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_EQ(r.info.kind, AssetKind::NamModel);
+    EXPECT_DOUBLE_EQ(r.info.sampleRate, 48000.0);
+    const auto meta = nlohmann::json::parse(r.info.metadataJson);
+    EXPECT_EQ(meta["architecture"], "WaveNet");
+    EXPECT_EQ(meta["gear_make"], "Maker");
+    EXPECT_DOUBLE_EQ(meta["loudness"].get<double>(), -18.5);
+    EXPECT_FALSE(meta.contains("extra")); // only known scalar fields
+    const AssetRef a = store.find(r.info.id);
+    ASSERT_TRUE(a);
+    EXPECT_EQ(a->nam.json, kNam);
+}
+
+TEST(AssetStore, RejectsWhatItCannotUse) {
+    AssetStore store(freshDir("reject"));
+    auto code = [&](const std::string& name, const Bytes& b) { return store.import(name, b).code; };
+    EXPECT_EQ(code("x.wav", {}), "invalid_asset");
+    EXPECT_EQ(code("x.wav", textBytes("RIFF not really")), "invalid_asset");
+    EXPECT_EQ(code("x.wav", wavBytes(3, 1000)), "invalid_asset");                 // 1 or 2 channels
+    EXPECT_EQ(code("x.wav", wavBytes(1, 1000, 44100, 0.0f)), "invalid_asset");    // silent
+    EXPECT_EQ(code("x.wav", wavBytes(1, 44100 * 11)), "invalid_asset");           // longer than 10 s
+    EXPECT_EQ(code("x.nam", textBytes("{not json")), "invalid_asset");
+    EXPECT_EQ(code("x.nam", textBytes(R"({"architecture":"WaveNet","config":{}})")), "invalid_asset"); // no weights
+    EXPECT_EQ(code("x.txt", textBytes("hello")), "invalid_asset");                // unknown kind
+    EXPECT_EQ(code("x.nam", wavBytes(1, 100)), "invalid_asset");                  // extension says nam, bytes are a wav
+    EXPECT_TRUE(store.list().empty());
+}
+
+TEST(AssetStore, RefusesFilesOverTheLimit) {
+    AssetStore::Limits limits;
+    limits.maxBytes = 1000;
+    AssetStore store(freshDir("limit"), limits);
+    EXPECT_EQ(store.import("big.wav", wavBytes(1, 4000)).code, "too_large");
+}
+
+TEST(AssetStore, NamesAreDisplayOnly) {
+    const fs::path dir = freshDir("names");
+    AssetStore store(dir);
+    const Bytes wav = wavBytes(1, 500);
+    const auto r = store.import("../../etc/\x01" "cab.wav", wav);
+    ASSERT_TRUE(r.ok);
+    EXPECT_EQ(r.info.name, "cab.wav");
+    for (const auto& e : fs::directory_iterator(dir)) { // files are named by hash only
+        const std::string f = e.path().filename().string();
+        EXPECT_TRUE(f == "index.json" || f == sha256Hex(wav) + ".wav") << f;
+    }
+}
+
+TEST(AssetStore, TamperedOrUnknownFilesAreNotServed) {
+    const fs::path dir = freshDir("tamper");
+    AssetStore store(dir);
+    const Bytes wav = wavBytes(1, 800);
+    const std::string id = store.import("cab.wav", wav).info.id;
+    EXPECT_FALSE(store.find("sha256:" + std::string(64, '0')));
+    EXPECT_FALSE(store.find("../index.json"));
+    AssetStore other(dir);
+    std::ofstream(dir / (sha256Hex(wav) + ".wav"), std::ios::binary | std::ios::app) << "x";
+    EXPECT_FALSE(other.find(id));
+}
+
+TEST(AssetStore, AWavHeaderCannotAskForAHugeBuffer) {
+    // 44-byte PCM header claiming 1 GB of data, followed by almost nothing.
+    Bytes wav = wavBytes(1, 100);
+    const std::uint32_t claimed = 0x40000000;
+    for (std::size_t i = 12; i + 8 < wav.size(); ++i) {
+        if (wav[i] == 'd' && wav[i + 1] == 'a' && wav[i + 2] == 't' && wav[i + 3] == 'a') {
+            for (int b = 0; b < 4; ++b) wav[i + 4 + static_cast<std::size_t>(b)] = static_cast<std::uint8_t>(claimed >> (8 * b));
+            break;
+        }
+    }
+    AssetStore store(freshDir("huge"));
+    const auto r = store.import("x.wav", wav);
+    // Either refused or read for what the bytes really hold: never a 1 GB buffer.
+    EXPECT_TRUE(!r.ok || r.info.seconds < 0.01) << r.code << " " << r.info.seconds;
+}

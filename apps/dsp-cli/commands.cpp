@@ -41,7 +41,8 @@ int cmdValidate(const Args& args) {
         std::cout << R"({"ok":false,"errors":)" << control::diagnosticsToJson(parsed.errors, -1) << "}\n";
         return kExitInvalid;
     }
-    const auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(), spec);
+    const auto assets = openAssets(args, &*parsed.graph);
+    const auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(), spec, assets.get());
     std::cout << R"({"ok":)" << (compiled.ok() ? "true" : "false");
     if (compiled.ok()) {
         std::cout << R"(,"nodes":)" << compiled.graph->nodeCount() << R"(,"latencySamples":)"
@@ -61,7 +62,7 @@ int cmdRender(const Args& args) {
 
     std::uint32_t maxBlock = 0;
     for (std::uint32_t b : pattern) maxBlock = std::max(maxBlock, b);
-    LoadedGraph loaded = loadGraph(pos[0], PrepareSpec{static_cast<double>(input.sampleRate), maxBlock});
+    LoadedGraph loaded = loadGraph(pos[0], PrepareSpec{static_cast<double>(input.sampleRate), maxBlock}, args);
     if (input.numChannels() != loaded.desc.numInputs) {
         std::cerr << "warning: file has " << input.numChannels() << " channels, graph expects "
                   << loaded.desc.numInputs << " (missing inputs are silent)\n";

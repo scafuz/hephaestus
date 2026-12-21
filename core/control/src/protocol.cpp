@@ -1,5 +1,6 @@
 #include "hep/control/protocol.hpp"
 
+#include "hep/control/encoding.hpp"
 #include "hep/control/graph_json.hpp"
 
 #include <nlohmann/json.hpp>
@@ -56,11 +57,11 @@ bool isLocalHost(std::string_view host) { return host == "localhost" || host == 
 
 // ------------------------------------------------------------ ControlPlane --
 
-ControlPlane::ControlPlane(Engine& engine, const NodeRegistry& registry, PrepareSpec spec)
-    : engine_(engine), registry_(registry), spec_(spec) {}
+ControlPlane::ControlPlane(Engine& engine, const NodeRegistry& registry, PrepareSpec spec, AssetStore* assets)
+    : engine_(engine), registry_(registry), spec_(spec), assets_(assets) {}
 
 ControlPlane::LoadResult ControlPlane::load(const GraphDesc& graph) {
-    CompileResult result = compileGraph(graph, registry_, spec_);
+    CompileResult result = compileGraph(graph, registry_, spec_, assets_);
     if (!result.ok()) return {false, std::move(result.errors), std::move(result.warnings)};
     std::vector<NodeInfo> nodes;
     for (std::uint32_t i = 0; i < result.graph->nodeCount(); ++i) {
@@ -123,16 +124,46 @@ std::vector<std::string> ProtocolHandler::welcome() const {
     json catalog = json::parse(catalogToJson(registry_, -1));
     catalog["type"] = "catalog";
     const json setup = {{"type", "setup"}, {"setup", json::parse(setupJson_)}};
-    return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage()};
+    return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage(), assetsMessage()};
+}
+
+std::string ProtocolHandler::assetsMessage() const {
+    json list = json::array();
+    if (plane_.assets()) {
+        for (const AssetInfo& a : plane_.assets()->list()) list.push_back(json::parse(assetInfoJson(a)));
+    }
+    return dumpSafe(json{{"type", "assets"}, {"assets", std::move(list)}});
+}
+
+// { type: "asset.import", name: "cab.wav", data: <base64> }: validated, stored,
+// acknowledged with the asset; every client gets the new list.
+ProtocolHandler::Outgoing ProtocolHandler::handleAssetImport(const std::string& messageText, const std::string& idJson) {
+    const json msg = json::parse(messageText);
+    AssetStore* store = plane_.assets();
+    if (!store) return {{errorMessage(idJson, "unsupported", "this server has no asset store")}, {}};
+    const auto name = msg.find("name");
+    const auto data = msg.find("data");
+    if (name == msg.end() || !name->is_string() || data == msg.end() || !data->is_string()) {
+        return {{errorMessage(idJson, "bad_request", "asset.import needs string 'name' and base64 'data'")}, {}};
+    }
+    const std::string& text = data->get_ref<const std::string&>();
+    if (text.size() / 4 * 3 > store->limits().maxBytes + 3) {
+        return {{errorMessage(idJson, "too_large", "the file is too large")}, {}};
+    }
+    const auto bytes = base64Decode(text);
+    if (!bytes) return {{errorMessage(idJson, "bad_request", "'data' is not valid base64")}, {}};
+    const auto r = store->import(name->get<std::string>(), *bytes);
+    if (!r.ok) return {{errorMessage(idJson, r.code, r.message)}, {}};
+    return {{ack(idJson, {{"asset", json::parse(assetInfoJson(r.info))}, {"existed", r.existed}})}, {assetsMessage()}};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleGet(const std::string& what, const std::string& idJson) const {
     const auto all = welcome();
-    const char* names[] = {"hello", "catalog", "setup", "graph"};
-    for (std::size_t i = 0; i < 4; ++i) {
+    const char* names[] = {"hello", "catalog", "setup", "graph", "assets"};
+    for (std::size_t i = 0; i < all.size(); ++i) {
         if (what == names[i]) return {{all[i]}, {}};
     }
-    return {{errorMessage(idJson, "bad_request", "get: 'what' must be hello, catalog, setup or graph")}, {}};
+    return {{errorMessage(idJson, "bad_request", "get: 'what' must be hello, catalog, setup, graph or assets")}, {}};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleParam(const std::string& text, const std::string& idJson) {
@@ -206,6 +237,8 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "param.set") return handleParam(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
     if (t == "tempo.set") return handleTempo(text, idJson);
+    if (t == "asset.list") return {{assetsMessage()}, {}};
+    if (t == "asset.import") return handleAssetImport(text, idJson);
     if (t == "telemetry.reset") {
         telemetry_.resetHolds();
         return {{ack(idJson)}, {}};

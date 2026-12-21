@@ -4,9 +4,11 @@
 #define DR_WAV_IMPLEMENTATION
 #include <dr_wav.h>
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace hep::offline {
 namespace {
@@ -60,19 +62,21 @@ std::vector<std::uint8_t> interleave(const AudioFile& audio, SampleFormat format
 
 } // namespace
 
-AudioFile readWav(const std::string& path) {
-    auto wav = std::make_unique<drwav>();
-    if (!drwav_init_file(wav.get(), path.c_str(), nullptr)) {
-        throw std::runtime_error("cannot open WAV file '" + path + "'");
-    }
+namespace {
+
+// Reads an opened WAV into planar float channels. `what` names it in errors.
+// `wav` owns the struct; the handle uninitialises it first (declared after).
+// `maxSamples` bounds the buffer a header may ask for.
+AudioFile readOpened(std::unique_ptr<drwav> wav, const std::string& what, std::uint64_t maxSamples = kMaxSamples) {
     const WavHandle handle(wav.get());
+    const std::string path = what;
     const std::uint32_t chans = handle->channels;
     const auto frames = static_cast<std::size_t>(handle->totalPCMFrameCount);
     if (chans == 0 || handle->sampleRate == 0) {
         throw std::runtime_error("WAV file '" + path + "' has no channels or sample rate");
     }
 
-    if (static_cast<std::uint64_t>(handle->totalPCMFrameCount) * chans > kMaxSamples) {
+    if (static_cast<std::uint64_t>(handle->totalPCMFrameCount) * chans > maxSamples) {
         throw std::runtime_error("WAV file '" + path + "' is too large");
     }
     std::vector<float> interleaved(frames * chans);
@@ -90,6 +94,26 @@ AudioFile readWav(const std::string& path) {
         }
     }
     return audio;
+}
+
+} // namespace
+
+AudioFile readWav(const std::string& path) {
+    auto wav = std::make_unique<drwav>();
+    if (!drwav_init_file(wav.get(), path.c_str(), nullptr)) {
+        throw std::runtime_error("cannot open WAV file '" + path + "'");
+    }
+    return readOpened(std::move(wav), path);
+}
+
+AudioFile decodeWav(const void* data, std::size_t size) {
+    auto wav = std::make_unique<drwav>();
+    if (size == 0 || !drwav_init_memory(wav.get(), data, size, nullptr)) {
+        throw std::runtime_error("not a WAV file");
+    }
+    // A header cannot claim more samples than the bytes can hold (4-bit ADPCM packs two per byte).
+    const std::uint64_t bound = std::min<std::uint64_t>(kMaxSamples, std::uint64_t{size} * 2);
+    return readOpened(std::move(wav), "in memory", bound);
 }
 
 void writeWav(const std::string& path, const AudioFile& audio, SampleFormat format) {

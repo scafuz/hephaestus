@@ -283,7 +283,9 @@ int cmdServe(const Args& args) {
     auto backend = makeBackend(args, *engine, *parsed.graph);
     if (!backend) return kExitInvalid;
 
-    control::ControlPlane plane(*engine, registry, backend->spec());
+    const auto assets = openAssets(args, &*parsed.graph, true); // the UI may import files
+    std::cerr << "serve: assets in " << assets->directory().string() << "\n";
+    control::ControlPlane plane(*engine, registry, backend->spec(), assets.get());
     const auto loaded = plane.load(*parsed.graph);
     printDiagnostics("graph", loaded.warnings);
     if (!loaded.ok) {

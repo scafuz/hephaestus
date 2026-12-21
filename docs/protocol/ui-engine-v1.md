@@ -32,7 +32,7 @@ Ogni richiesta può avere un `id` (intero o stringa). La risposta lo riporta in 
 { "type": "error", "id": 7, "code": "unknown_param", "message": "…", "diagnostics": [ … ] }
 ```
 
-Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `invalid_value`, `invalid_graph`, `busy`.
+Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `invalid_value`, `invalid_graph`, `busy`, e per gli asset `invalid_asset`, `too_large`, `io_error`, `unsupported` (server senza archivio).
 
 ### Client → server
 
@@ -40,7 +40,9 @@ Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`,
 |---|---|---|
 | `param.set` | `node`, `param`, `value` (numero, unità reali) | Il valore viene limitato al range e quantizzato (`step`, bool, enum); `ack.value` riporta quello applicato. Tutti i client ricevono `param`. |
 | `graph.load` | `graph` (documento grafo v1) | Validazione e compilazione fuori dal thread audio, poi sostituzione atomica. Se fallisce non cambia nulla e si riceve `error` con `diagnostics`. Se riesce, tutti i client ricevono `graph`. |
-| `get` | `what`: `hello`, `catalog`, `setup` o `graph` | Rinvia il documento. |
+| `get` | `what`: `hello`, `catalog`, `setup`, `graph` o `assets` | Rinvia il documento. |
+| `asset.import` | `name` (nome del file, decide il tipo: `.wav` = IR, `.nam` = modello NAM), `data` (il file in base64) | Il file viene validato prima di essere scritto: IR mono o stereo fino a 10 s, NAM con architettura e pesi; al massimo 32 MB. L'`ack` porta `asset` ed `existed` (lo stesso file c'era già: stesso id). Tutti i client ricevono `assets`. |
+| `asset.list` | | Rinvia `assets`. |
 | `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
 | `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). |
 | `ping` | | `pong` |
@@ -50,6 +52,8 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 ### Server → client
 
 **`hello`**: `protocol`, `server`, `mode` (`live` o `sim`), `device`, `sampleRate`, `bufferFrames`.
+
+**`assets`**: `assets[]`, i file dell'archivio: `id` (`sha256:…`), `kind` (`ir` o `nam`), `name`, `bytes`, `sampleRate`, per le IR `channels` e `seconds`, per i NAM `metadata` (`architecture`, `version`, `name`, `modeled_by`, `gear_make`, `gear_model`, `gear_type`, `tone_type`, `loudness`, `gain`, `input_level_dbu`, `output_level_dbu`, quando presenti). Arriva nel benvenuto e dopo ogni import.
 
 **`catalog`**: `nodeTypes[]`, i descrittori di tutti i tipi disponibili.
 
@@ -73,6 +77,7 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 - `maxChannels`: quanti canali può prendere il nodo (1 = disposizione fissa). Un nodo a un ingresso con `maxChannels` ≥ 2 diventa stereo da solo quando una connessione arriva alla sua porta 1 (il lato destro): sono i cavi a dire mono o stereo. `config.channels` resta accettato e, se c'è, vince sui cavi (es. `channels: 8` per un gain multicanale, `channels: 1` per vietare la porta 1). `inputs`/`outputs` del catalogo restano quelli della configurazione di base.
 - `group`: sezione del pannello (`""` = principale, poi per esempio "Tone" o "Advanced"), nell'ordine di dichiarazione.
 - `meters`: valori propri del modulo (riduzione di guadagno, cent del tuner…), letti in `telemetry.nodes[id].meters`. `kind` è `level`, `gainReduction` o `value`.
+- `assets`: i file che il modulo può usare, `[{ id, name, kind, description }]` con `kind` `ir` o `nam`. Nel grafo un nodo li cita con `"assets": { "<id dello slot>": "sha256:…" }`; un id sconosciuto, di un altro tipo o senza archivio dà un errore su `/nodes/<i>/assets/<slot>` ([ADR-0003](../adr/0003-ampli-ir-nam-asset.md)). Senza il suo file il modulo funziona lo stesso (di solito lascia passare il segnale).
 - Testi (`name`, `description`, etichette `enumLabels`, `group`, `category`): sempre in inglese, la lingua sorgente. Non vanno mostrati così come sono in un'interfaccia localizzata: la UI li traduce per chiave (tipo, id del parametro, etichetta inglese) con `ui/locales/<lingua>/nodes.js`, vedi [docs/i18n.md](../i18n.md). Gli `id` e le etichette inglesi sono quindi parte dell'API: rinominarli richiede di aggiornare le traduzioni (il test del catalogo lo segnala).
 
 **`setup`**: device negoziato e porte, con `channel: null` se la porta non è collegata su quel device (ADR-0002). In simulazione è un device virtuale con le porte del grafo.

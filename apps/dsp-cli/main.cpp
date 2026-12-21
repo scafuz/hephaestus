@@ -4,6 +4,7 @@
 
 #include "hep/control/graph_json.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <fstream>
@@ -95,13 +96,21 @@ std::string readTextFile(const std::string& path) {
     return ss.str();
 }
 
-LoadedGraph loadGraph(const std::string& path, const PrepareSpec& spec) {
+std::unique_ptr<control::AssetStore> openAssets(const Args& args, const GraphDesc* graph, bool always) {
+    const bool cites = graph && std::any_of(graph->nodes.begin(), graph->nodes.end(), [](const NodeSpec& n) { return !n.assets.empty(); });
+    if (!always && !cites && !args.has("assets")) return nullptr;
+    const std::string dir = args.text("assets", control::AssetStore::defaultDirectory().string());
+    return std::make_unique<control::AssetStore>(dir);
+}
+
+LoadedGraph loadGraph(const std::string& path, const PrepareSpec& spec, const Args& args) {
     auto parsed = control::parseGraphJson(readTextFile(path));
     if (!parsed.graph) {
         std::cerr << control::diagnosticsToJson(parsed.errors) << "\n";
         throw std::runtime_error("invalid graph document '" + path + "'");
     }
-    auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(), spec);
+    const auto assets = openAssets(args, &*parsed.graph);
+    auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(), spec, assets.get());
     if (!compiled.warnings.empty()) {
         std::cerr << control::diagnosticsToJson(compiled.warnings) << "\n";
     }
@@ -137,6 +146,8 @@ commands:
                                       --sim yes: simulated audio, no interface needed
                                       --play file.wav: the file loops into the inputs, output to
                                       any device (speakers, headphones): no interface needed
+  asset import <file.wav|file.nam>... | asset list
+                                      the IR / NAM store graphs cite by hash ("assets")
   profile [save] [--device <uid|name>] [--map ...] [--id <name>]
                                       show the port mapping for a device; 'save' stores it as
                                       your personal profile for that exact device
@@ -147,6 +158,8 @@ port mapping (any interface works without configuration):
   --map in1=3,in3=none,out3=4   move or disconnect ports (1-based, as on the interface)
   --profiles dir1:dir2          profile search path (default: user profiles, configs/devices)
 
+assets: --assets DIR selects the store (default: the user's Hephaestus assets folder);
+  serve always opens it, the other commands only when the graph cites a file
 exit codes: 0 ok, 1 invalid graph / failed check, 2 usage or I/O error
 )";
 }
@@ -164,6 +177,7 @@ int main(int argc, char** argv) {
         const Args args(argc, argv, 2);
         if (command == "nodes") return cmdNodes(args);
         if (command == "validate") return cmdValidate(args);
+        if (command == "asset") return cmdAsset(args);
         if (command == "render") return cmdRender(args);
         if (command == "bench") return cmdBench(args);
         if (command == "tones") return cmdTones(args);

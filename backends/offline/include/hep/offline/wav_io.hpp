@@ -22,6 +22,9 @@ enum class SampleFormat { Float32, Pcm16, Pcm24 };
 // Reads PCM 8/16/24/32-bit or float WAV, any channel count. Throws std::runtime_error.
 AudioFile readWav(const std::string& path);
 
+// Same, from bytes in memory (an uploaded file). Throws std::runtime_error.
+AudioFile decodeWav(const void* data, std::size_t size);
+
 // Throws std::runtime_error (I/O failure, empty or ragged channels).
 void writeWav(const std::string& path, const AudioFile& audio, SampleFormat format);
 
