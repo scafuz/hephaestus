@@ -53,6 +53,13 @@ void NodeRegistry::add(std::string typeId, NodeFactory factory) {
     if (!factory) {
         throw std::invalid_argument("NodeRegistry::add: empty factory for '" + typeId + "'");
     }
+    add(std::move(typeId), AssetNodeFactory([f = std::move(factory)](const NodeConfig& c, const NodeAssets&) { return f(c); }));
+}
+
+void NodeRegistry::add(std::string typeId, AssetNodeFactory factory) {
+    if (!factory) {
+        throw std::invalid_argument("NodeRegistry::add: empty factory for '" + typeId + "'");
+    }
     const std::string id = typeId;
     if (!factories_.emplace(std::move(typeId), std::move(factory)).second) {
         throw std::invalid_argument("NodeRegistry::add: duplicate type '" + id + "'");
@@ -61,12 +68,13 @@ void NodeRegistry::add(std::string typeId, NodeFactory factory) {
 
 bool NodeRegistry::contains(std::string_view typeId) const { return factories_.find(typeId) != factories_.end(); }
 
-std::unique_ptr<Node> NodeRegistry::create(std::string_view typeId, const NodeConfig& config) const {
+std::unique_ptr<Node> NodeRegistry::create(std::string_view typeId, const NodeConfig& config,
+                                           const NodeAssets& assets) const {
     const auto it = factories_.find(typeId);
     if (it == factories_.end()) {
         throw std::invalid_argument("unknown node type '" + std::string(typeId) + "'");
     }
-    auto node = it->second(config);
+    auto node = it->second(config, assets);
     if (!node) {
         throw std::invalid_argument("factory for '" + std::string(typeId) + "' returned null");
     }

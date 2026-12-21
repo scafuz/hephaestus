@@ -8,12 +8,17 @@
 namespace hep::nodes {
 
 NodeFactory DualMonoNode::wrap(NodeFactory mono) {
-    return [mono = std::move(mono)](const NodeConfig& config) -> std::unique_ptr<Node> {
+    AssetNodeFactory withAssets = wrap(AssetNodeFactory([m = std::move(mono)](const NodeConfig& c, const NodeAssets&) { return m(c); }));
+    return [w = std::move(withAssets)](const NodeConfig& config) { return w(config, {}); };
+}
+
+AssetNodeFactory DualMonoNode::wrap(AssetNodeFactory mono) {
+    return [mono = std::move(mono)](const NodeConfig& config, const NodeAssets& assets) -> std::unique_ptr<Node> {
         const std::uint32_t channels = configUint(config, "channels", 1, 1, kMaxChannels);
         NodeConfig rest = config;
         rest.erase("channels");
         std::array<std::unique_ptr<Node>, kMaxChannels> instances;
-        for (std::uint32_t c = 0; c < channels; ++c) instances[c] = mono(rest);
+        for (std::uint32_t c = 0; c < channels; ++c) instances[c] = mono(rest, assets);
         const NodeDescriptor& d = instances[0]->descriptor();
         if (d.numInputs != 1 || d.numOutputs != 1) {
             throw std::invalid_argument("'" + d.typeId + "' is not a mono node: it cannot run as dual mono");

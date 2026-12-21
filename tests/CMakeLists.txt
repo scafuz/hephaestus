@@ -6,6 +6,7 @@ add_executable(hep_tests
     unit/test_spsc_queue.cpp
     unit/test_nodes.cpp
     unit/test_graph_compiler.cpp
+    unit/test_assets.cpp
     unit/test_engine.cpp
     unit/test_graph_json.cpp
     unit/test_offline.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hep/engine/asset.hpp"
 #include "hep/engine/node.hpp"
 
 #include <functional>
@@ -17,6 +18,9 @@ using NodeConfig = std::map<std::string, double, std::less<>>;
 
 // Factories throw std::invalid_argument on invalid configuration.
 using NodeFactory = std::function<std::unique_ptr<Node>(const NodeConfig&)>;
+// For types with asset slots: also gets the resolved files (empty when none is set);
+// throws std::invalid_argument when a file cannot be used (e.g. unsupported model).
+using AssetNodeFactory = std::function<std::unique_ptr<Node>(const NodeConfig&, const NodeAssets&)>;
 
 class NodeRegistry {
 public:
@@ -25,16 +29,17 @@ public:
 
     // Throws std::invalid_argument if typeId is already registered.
     void add(std::string typeId, NodeFactory factory);
+    void add(std::string typeId, AssetNodeFactory factory);
 
     bool contains(std::string_view typeId) const;
 
     // Throws std::invalid_argument for unknown types or invalid configuration.
-    std::unique_ptr<Node> create(std::string_view typeId, const NodeConfig& config) const;
+    std::unique_ptr<Node> create(std::string_view typeId, const NodeConfig& config, const NodeAssets& assets = {}) const;
 
     std::vector<std::string> typeIds() const;
 
 private:
-    std::map<std::string, NodeFactory, std::less<>> factories_;
+    std::map<std::string, AssetNodeFactory, std::less<>> factories_;
 };
 
 // Reads an integer config value in [minValue, maxValue], or returns fallback

@@ -6,6 +6,8 @@
 // or changed effect needs no protocol change: the UI builds the module panel
 // from the descriptor (or a hand-made panel keyed by typeId uses the same data).
 
+#include "hep/engine/asset.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -80,6 +82,15 @@ struct MeterDescriptor {
     double maxValue = 1.0;
 };
 
+// A file the node can use (graph "assets": {"<id>": "sha256:…"}). Optional:
+// a node without its asset must still run (usually it passes audio through).
+struct AssetSlotDescriptor {
+    std::string id;   // stable, like a parameter id
+    std::string name; // display name
+    AssetKind kind = AssetKind::ImpulseResponse;
+    std::string description;
+};
+
 struct NodeDescriptor {
     std::string typeId;   // stable, e.g. "hep.gain"
     std::string name;     // display name
@@ -95,6 +106,14 @@ struct NodeDescriptor {
     std::vector<std::string> outputNames;
     std::vector<ParamDescriptor> params;
     std::vector<MeterDescriptor> meters; // at most kMaxNodeMeters
+    std::vector<AssetSlotDescriptor> assets;
+
+    bool hasAssetSlot(std::string_view slotId) const noexcept {
+        for (const auto& a : assets) {
+            if (a.id == slotId) return true;
+        }
+        return false;
+    }
 
     std::optional<std::uint32_t> findParam(std::string_view paramId) const noexcept {
         for (std::uint32_t i = 0; i < params.size(); ++i) {

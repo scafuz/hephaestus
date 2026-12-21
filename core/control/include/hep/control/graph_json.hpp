@@ -36,6 +36,9 @@ std::string graphToJson(const GraphDesc& graph, int indent = 2);
 // parameter descriptors. The UI builds its effect library and inspector from it.
 std::string catalogToJson(const NodeRegistry& registry, int indent = 2);
 
+// One node type as it appears in the catalog.
+std::string descriptorJson(const NodeDescriptor& descriptor, int indent = 2);
+
 // Diagnostics as a JSON array of { severity, path, message }.
 std::string diagnosticsToJson(const std::vector<Diagnostic>& diagnostics, int indent = 2);
 

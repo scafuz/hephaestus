@@ -115,6 +115,9 @@ struct CompileResult {
 };
 
 // Validates and compiles. Control thread only: allocates and calls Node::prepare.
-CompileResult compileGraph(const GraphDesc& desc, const NodeRegistry& registry, const PrepareSpec& spec);
+// `assets` resolves the files nodes cite ("assets" in the graph); a graph that
+// cites none compiles without it.
+CompileResult compileGraph(const GraphDesc& desc, const NodeRegistry& registry, const PrepareSpec& spec,
+                           const AssetResolver* assets = nullptr);
 
 } // namespace hep

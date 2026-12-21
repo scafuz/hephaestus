@@ -131,3 +131,33 @@ TEST(GraphJson, TempoIsOptionalAndRoundTrips) {
     EXPECT_FALSE(bad.graph);
     EXPECT_TRUE(hasPath(bad.errors, "/tempo"));
 }
+
+TEST(GraphJson, AssetsAreOptionalStringsAndRoundTrip) {
+    const std::string ir = "sha256:" + std::string(64, 'a');
+    auto doc = nlohmann::json::parse(kValid);
+    EXPECT_EQ(graphToJson(*parseGraphJson(kValid).graph).find("assets"), std::string::npos); // none: not written
+
+    doc["nodes"][0]["assets"] = {{"ir", ir}};
+    const auto r = parseGraphJson(doc.dump());
+    ASSERT_TRUE(r.graph);
+    ASSERT_EQ(r.graph->nodes[0].assets.size(), 1u);
+    EXPECT_EQ(r.graph->nodes[0].assets.at("ir"), ir);
+    EXPECT_EQ(parseGraphJson(graphToJson(*r.graph)).graph->nodes[0].assets.at("ir"), ir);
+
+    doc["nodes"][0]["assets"] = {{"ir", 5}};
+    EXPECT_TRUE(hasPath(parseGraphJson(doc.dump()).errors, "/nodes/0/assets/ir"));
+    doc["nodes"][0]["assets"] = "cab.wav";
+    EXPECT_TRUE(hasPath(parseGraphJson(doc.dump()).errors, "/nodes/0/assets"));
+}
+
+TEST(GraphJson, CatalogDescribesAssetSlots) {
+    NodeDescriptor d;
+    d.typeId = "test.ir";
+    d.assets = {{"ir", "IR", AssetKind::ImpulseResponse, "Cabinet impulse response"}};
+    const auto j = nlohmann::json::parse(descriptorJson(d));
+    ASSERT_EQ(j["assets"].size(), 1u);
+    EXPECT_EQ(j["assets"][0]["id"], "ir");
+    EXPECT_EQ(j["assets"][0]["kind"], "ir");
+    EXPECT_EQ(j["assets"][0]["name"], "IR");
+    EXPECT_EQ(j["assets"][0]["description"], "Cabinet impulse response");
+}

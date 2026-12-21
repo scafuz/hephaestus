@@ -50,7 +50,8 @@ struct Validated {
 
 class Validator {
 public:
-    Validator(const GraphDesc& desc, const NodeRegistry& registry) : desc_(desc), registry_(registry) {}
+    Validator(const GraphDesc& desc, const NodeRegistry& registry, const AssetResolver* assets)
+        : desc_(desc), registry_(registry), assets_(assets) {}
 
     std::vector<Diagnostic> run(Validated& out) {
         checkIo();
@@ -96,27 +97,71 @@ private:
                 error(path + "/type", "unknown node type '" + spec.type + "'");
                 continue;
             }
-            try {
-                out.nodes[i] = createWithInferredChannels(spec);
-            } catch (const std::invalid_argument& e) {
-                error(path + "/config", e.what());
-                continue;
-            }
-            checkParams(spec, out.nodes[i]->descriptor(), path);
+            out.nodes[i] = createNode(spec, path);
+            if (out.nodes[i]) checkParams(spec, out.nodes[i]->descriptor(), path);
+        }
+    }
+
+    // A bare instance (config only) gives the descriptor: the channels to run
+    // on and the asset slots. The node is then built once more only when the
+    // channels or the assets differ, so a heavy asset (a NAM model) loads once.
+    std::unique_ptr<Node> createNode(const NodeSpec& spec, const std::string& path) {
+        std::unique_ptr<Node> bare;
+        try {
+            bare = registry_.create(spec.type, spec.config);
+        } catch (const std::invalid_argument& e) {
+            error(path + "/config", e.what());
+            return nullptr;
+        }
+        const NodeConfig config = inferChannels(spec, bare->descriptor());
+        NodeAssets assets;
+        if (!resolveAssets(spec, bare->descriptor(), path, assets)) return nullptr;
+        if (assets.empty() && config == spec.config) return bare;
+        try {
+            return registry_.create(spec.type, config, assets);
+        } catch (const std::invalid_argument& e) {
+            error(path + (assets.empty() ? "/config" : "/assets"), e.what());
+            return nullptr;
         }
     }
 
     // A mono-input node that can run on two channels takes them when a
     // connection feeds its right input (port 1): the wiring says mono or
     // stereo, no config needed. An explicit "channels" config still wins.
-    std::unique_ptr<Node> createWithInferredChannels(const NodeSpec& spec) const {
-        auto node = registry_.create(spec.type, spec.config);
-        if (spec.config.contains(kChannelsKey) || !feedsRightInput(spec.id)) return node;
-        const NodeDescriptor& d = node->descriptor();
-        if (d.numInputs != 1 || d.maxChannels < 2) return node;
+    NodeConfig inferChannels(const NodeSpec& spec, const NodeDescriptor& d) const {
+        if (spec.config.contains(kChannelsKey) || !feedsRightInput(spec.id)) return spec.config;
+        if (d.numInputs != 1 || d.maxChannels < 2) return spec.config;
         NodeConfig stereo = spec.config;
         stereo[std::string(kChannelsKey)] = 2.0;
-        return registry_.create(spec.type, stereo);
+        return stereo;
+    }
+
+    // Every asset of the spec must name a slot of the type, be a valid id, be
+    // known to the resolver and be of the slot's kind.
+    bool resolveAssets(const NodeSpec& spec, const NodeDescriptor& d, const std::string& path, NodeAssets& out) {
+        bool ok = true;
+        for (const auto& [slotId, assetId] : spec.assets) {
+            const std::string apath = path + "/assets/" + slotId;
+            const auto slot = std::find_if(d.assets.begin(), d.assets.end(), [&](const auto& s) { return s.id == slotId; });
+            AssetRef asset;
+            if (slot == d.assets.end()) {
+                error(apath, "node type '" + d.typeId + "' has no asset slot '" + slotId + "'");
+            } else if (!isValidAssetId(assetId)) {
+                error(apath, "invalid asset id '" + assetId + "' (expected sha256:<64 lower-case hex>)");
+            } else if (assets_ == nullptr) {
+                error(apath, "no asset store: cannot load '" + assetId + "'");
+            } else if (!(asset = assets_->find(assetId))) {
+                error(apath, "asset '" + assetId + "' not found");
+            } else if (asset->kind != slot->kind) {
+                error(apath, "asset '" + assetId + "' is " + std::string(assetKindName(asset->kind)) + ", slot needs " +
+                                 std::string(assetKindName(slot->kind)));
+            } else {
+                out.emplace(slotId, std::move(asset));
+                continue;
+            }
+            ok = false;
+        }
+        return ok;
     }
 
     bool feedsRightInput(const std::string& nodeId) const {
@@ -242,6 +287,7 @@ private:
 
     const GraphDesc& desc_;
     const NodeRegistry& registry_;
+    const AssetResolver* assets_;
     std::map<std::string, int, std::less<>> indexById_;
     std::vector<Diagnostic> errors_;
 };
@@ -364,14 +410,15 @@ struct GraphBuilder {
     }
 };
 
-CompileResult compileGraph(const GraphDesc& desc, const NodeRegistry& registry, const PrepareSpec& spec) {
+CompileResult compileGraph(const GraphDesc& desc, const NodeRegistry& registry, const PrepareSpec& spec,
+                           const AssetResolver* assets) {
     CompileResult result;
     if (spec.sampleRate <= 0.0 || !std::isfinite(spec.sampleRate) || spec.maxBlockFrames == 0) {
         result.errors.push_back({Severity::Error, "/", "invalid PrepareSpec (sample rate and block size must be > 0)"});
         return result;
     }
     Validated validated;
-    result.errors = Validator(desc, registry).run(validated);
+    result.errors = Validator(desc, registry, assets).run(validated);
     if (!result.errors.empty()) {
         return result;
     }

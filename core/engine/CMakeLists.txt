@@ -4,6 +4,7 @@ add_library(hep_engine STATIC
     src/graph_compiler.cpp
     src/engine.cpp
     src/node_registry.cpp
+    src/asset.cpp
     src/node_descriptor.cpp
     src/telemetry.cpp
     src/nodes/gain_node.cpp

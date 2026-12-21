@@ -33,6 +33,7 @@ struct NodeSpec {
     std::string type; // registry type id
     NodeConfig config;
     std::map<std::string, double, std::less<>> params; // plain values; missing → default
+    std::map<std::string, std::string, std::less<>> assets = {}; // slot id → asset id ("sha256:…")
 };
 
 struct Connection {

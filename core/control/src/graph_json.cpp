@@ -95,6 +95,23 @@ private:
         g.tempoBpm = it->get<double>();
     }
 
+    // "assets": { "<slot>": "sha256:…" }. Ids are checked by the compiler, against the type's slots.
+    void readAssets(const json& obj, const std::string& path, NodeSpec& spec) {
+        const auto it = obj.find("assets");
+        if (it == obj.end()) return;
+        if (!it->is_object()) {
+            error(path + "/assets", "'assets' must be an object of slot → asset id");
+            return;
+        }
+        for (const auto& [slot, value] : it->items()) {
+            if (value.is_string()) {
+                spec.assets[slot] = value.get<std::string>();
+            } else {
+                error(path + "/assets/" + slot, "asset id must be a string");
+            }
+        }
+    }
+
     template <typename Map>
     void readNumberMap(const json& obj, const char* key, const std::string& path, Map& out) {
         const auto it = obj.find(key);
@@ -137,6 +154,7 @@ private:
             spec.type = readString(n, "type", path);
             readNumberMap(n, "config", path, spec.config);
             readNumberMap(n, "params", path, spec.params);
+            readAssets(n, path, spec);
             g.nodes.push_back(std::move(spec));
         }
     }
@@ -273,6 +291,10 @@ json descriptorToJson(const NodeDescriptor& d) {
         meters.push_back({{"id", m.id}, {"name", m.name}, {"unit", m.unit}, {"kind", meterKindName(m.kind)},
                           {"min", m.minValue}, {"max", m.maxValue}});
     }
+    json assets = json::array();
+    for (const AssetSlotDescriptor& a : d.assets) {
+        assets.push_back({{"id", a.id}, {"name", a.name}, {"kind", assetKindName(a.kind)}, {"description", a.description}});
+    }
     return {{"type", d.typeId},
             {"name", d.name},
             {"category", d.category},
@@ -284,10 +306,13 @@ json descriptorToJson(const NodeDescriptor& d) {
             {"inputNames", portNames(d.inputNames, d.numInputs, "In")},
             {"outputNames", portNames(d.outputNames, d.numOutputs, "Out")},
             {"params", std::move(params)},
-            {"meters", std::move(meters)}};
+            {"meters", std::move(meters)},
+            {"assets", std::move(assets)}};
 }
 
 } // namespace
+
+std::string descriptorJson(const NodeDescriptor& descriptor, int indent) { return descriptorToJson(descriptor).dump(indent); }
 
 GraphParseResult parseGraphJson(std::string_view text) { return GraphReader().read(text); }
 
@@ -300,6 +325,9 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
         }
         if (!n.params.empty()) {
             jn["params"] = json(n.params);
+        }
+        if (!n.assets.empty()) {
+            jn["assets"] = json(n.assets);
         }
         nodes.push_back(std::move(jn));
     }

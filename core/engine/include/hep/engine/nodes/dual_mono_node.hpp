@@ -19,6 +19,8 @@ public:
 
     // Wraps a mono factory: the result reads and strips "channels".
     static NodeFactory wrap(NodeFactory mono);
+    // Same for a type with asset slots: every channel gets the same assets.
+    static AssetNodeFactory wrap(AssetNodeFactory mono);
 
     DualMonoNode(std::array<std::unique_ptr<Node>, kMaxChannels> instances, std::uint32_t channels);
 
