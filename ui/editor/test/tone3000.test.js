@@ -1,0 +1,126 @@
+'use strict';
+// Run: node --test ui/editor/test/*.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const T = require('../js/tone3000.js');
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+/** fetch double: routes by "METHOD path", records calls. */
+function fakeFetch(routes) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    const u = new URL(url);
+    const key = (init.method || 'GET') + ' ' + u.pathname;
+    calls.push({ key, url: u, init });
+    const r = routes[key];
+    if (!r) return { ok: false, status: 404, json: async () => ({ error: 'nope' }) };
+    const out = typeof r === 'function' ? r(u, init, calls) : r;
+    const status = out.status || 200;
+    return { ok: status < 400, status, json: async () => out.body, arrayBuffer: async () => out.bytes };
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+const tokenBody = (n) => ({ access_token: 'acc' + n, refresh_token: 'ref' + n, token_type: 'bearer', expires_in: 3600 });
+
+test('device login: code, pending, then linked and remembered', async () => {
+  let polls = 0;
+  const fetch = fakeFetch({
+    'POST /api/v1/oauth/device_authorization': { body: { device_code: 'dev', user_code: 'ABCD-1234', verification_uri: 'https://www.tone3000.com/activate', expires_in: 600, interval: 5 } },
+    'POST /api/v1/oauth/token': () => (++polls === 1 ? { status: 400, body: { error: 'authorization_pending' } } : { body: tokenBody(1) }),
+  });
+  const storage = memoryStorage();
+  const api = T.create({ fetch, storage, now: () => 1000, clientId: 'pub_1' });
+  assert.equal(api.isLinked(), false);
+  const device = await api.startLogin();
+  assert.equal(device.userCode, 'ABCD-1234');
+  assert.equal(fetch.calls[0].init.body.get('client_id'), 'pub_1');
+  assert.equal(await api.pollLogin(device), 'pending');
+  assert.equal(await api.pollLogin(device), 'linked');
+  assert.equal(fetch.calls[2].init.body.get('grant_type'), 'urn:ietf:params:oauth:grant-type:device_code');
+  assert.equal(T.create({ fetch, storage, now: () => 1000, clientId: 'pub_1' }).isLinked(), true, 'kept across reloads');
+});
+
+test('device login: denied or expired codes fail with a code', async () => {
+  const fetch = fakeFetch({ 'POST /api/v1/oauth/token': { status: 400, body: { error: 'expired_token' } } });
+  const api = T.create({ fetch, storage: memoryStorage(), now: () => 0, clientId: 'pub_1' });
+  await assert.rejects(api.pollLogin({ deviceCode: 'd' }), (e) => e.code === 'expired_token');
+  await assert.rejects(T.create({ fetch, storage: memoryStorage(), now: () => 0, clientId: '' }).startLogin(), (e) => e.code === 'no_client_id');
+});
+
+test('search sends the bearer token and refreshes it when it expires', async () => {
+  let t = 0;
+  const fetch = fakeFetch({
+    'POST /api/v1/oauth/token': { body: tokenBody(2) },
+    'GET /api/v1/tones/search': { body: { data: [{ id: 7, title: 'JCM' }], page: 1, page_size: 25, total: 1, total_pages: 1 } },
+  });
+  const storage = memoryStorage();
+  storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'acc1', refresh: 'ref1', expiresAt: 3600 * 1000 }));
+  const api = T.create({ fetch, storage, now: () => t, clientId: 'pub_1' });
+  const page = await api.search({ query: 'jcm 800', format: 'nam', gears: ['amp', 'pedal'] });
+  assert.equal(page.data[0].title, 'JCM');
+  const s = fetch.calls[0];
+  assert.equal(s.init.headers.Authorization, 'Bearer acc1');
+  assert.equal(s.url.searchParams.get('query'), 'jcm 800');
+  assert.equal(s.url.searchParams.get('format'), 'nam');
+  assert.equal(s.url.searchParams.get('gears'), 'amp_pedal');
+  assert.equal(s.url.searchParams.get('page_size'), '25');
+  t = 3600 * 1000; // expired
+  await api.search({ query: 'x', format: 'nam' });
+  assert.equal(fetch.calls[1].key, 'POST /api/v1/oauth/token');
+  assert.equal(fetch.calls[1].init.body.get('grant_type'), 'refresh_token');
+  assert.equal(fetch.calls[2].init.headers.Authorization, 'Bearer acc2');
+});
+
+test('a refused refresh unlinks the account', async () => {
+  const fetch = fakeFetch({ 'POST /api/v1/oauth/token': { status: 400, body: { error: 'invalid_grant' } } });
+  const storage = memoryStorage();
+  storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'a', refresh: 'r', expiresAt: 0 }));
+  const api = T.create({ fetch, storage, now: () => 10, clientId: 'pub_1' });
+  await assert.rejects(api.search({ query: 'x' }), (e) => e.code === 'not_linked');
+  assert.equal(api.isLinked(), false);
+});
+
+test('downloads only from TONE3000 over https, with the token', async () => {
+  const fetch = fakeFetch({ 'GET /files/m.nam': { bytes: new Uint8Array([1, 2]).buffer } });
+  const storage = memoryStorage();
+  storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'acc', refresh: 'r', expiresAt: 1e12 }));
+  const api = T.create({ fetch, storage, now: () => 0, clientId: 'pub_1' });
+  const bytes = await api.download({ model_url: 'https://www.tone3000.com/files/m.nam' });
+  assert.equal(new Uint8Array(bytes)[1], 2);
+  assert.equal(fetch.calls[0].init.headers.Authorization, 'Bearer acc');
+  await assert.rejects(api.download({ model_url: 'https://evil.example/m.nam' }), (e) => e.code === 'untrusted_url');
+  await assert.rejects(api.download({ model_url: 'http://www.tone3000.com/m.nam' }), (e) => e.code === 'untrusted_url');
+  assert.equal(fetch.calls.length, 1, 'the token never leaves for another host');
+});
+
+test('mapping a tone to the library: kind, category, collection, origin, file name', () => {
+  const tone = { id: 9, title: 'Marshall JCM800 2203', gear: 'amp', format: 'nam', license: 'cc-by',
+    user: { username: 'tonesmith', display_name: 'Tone Smith' }, url: 'https://www.tone3000.com/tones/jcm800-9', tags: [] };
+  assert.equal(T.kindOf(tone), 'nam');
+  assert.equal(T.categoryOf(tone), 'amps');
+  assert.equal(T.categoryOf(Object.assign({}, tone, { tags: [{ name: 'Bass' }] })), 'amps/bass');
+  assert.equal(T.categoryOf(Object.assign({}, tone, { gear: 'amp-cab' })), 'full-rigs');
+  assert.equal(T.categoryOf(Object.assign({}, tone, { gear: 'pedal' })), 'pedals');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Mesa 4x12 V30' }), 'cabinets/guitar/4x12');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Ampeg SVT 8x10' }), 'cabinets/bass/8x10');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Some cab' }), 'cabinets');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'space', title: 'Hall' }), 'reverbs');
+  assert.equal(T.collectionOf(tone), 'Marshall JCM800 2203 · Tone Smith');
+  assert.deepEqual(T.originOf(tone), { source: 'TONE3000', url: 'https://www.tone3000.com/tones/jcm800-9', creator: 'Tone Smith', license: 'cc-by', title: 'Marshall JCM800 2203' });
+  assert.equal(T.fileNameOf({ name: 'Gain 5' }, tone), 'Gain 5.nam');
+  assert.equal(T.fileNameOf({ name: 'Cab.wav' }, { format: 'ir', title: 'x' }), 'Cab.wav');
+  assert.equal(T.fileNameOf({ name: '' }, tone), 'Marshall JCM800 2203.nam');
+  assert.equal(T.licenseText('cc-by-nc'), 'CC BY-NC');
+  assert.equal(T.licenseText('t3k'), 'TONE3000');
+});
+
+test('origin links point to TONE3000 only', () => {
+  assert.equal(T.originOf({ title: 'x', url: 'javascript:alert(1)' }).url, T.SITE);
+  assert.equal(T.originOf({ title: 'x', url: 'https://evil.example/t' }).url, T.SITE);
+});

@@ -44,10 +44,28 @@ const std::vector<std::string>& irCategories() {
     return kTree;
 }
 
+const std::vector<std::string>& namCategories() {
+    static const std::vector<std::string> kTree = {
+        "amps",
+        "amps/clean",
+        "amps/crunch",
+        "amps/high-gain",
+        "amps/bass",
+        "full-rigs",
+        "pedals",
+        "pedals/boost",
+        "pedals/overdrive",
+        "pedals/distortion",
+        "pedals/fuzz",
+        "outboard",
+        "experimental",
+    };
+    return kTree;
+}
+
 bool isValidCategory(AssetKind kind, std::string_view category) {
     if (category.empty()) return true;
-    if (kind != AssetKind::ImpulseResponse) return false;
-    const auto& tree = irCategories();
+    const auto& tree = kind == AssetKind::ImpulseResponse ? irCategories() : namCategories();
     return std::find(tree.begin(), tree.end(), category) != tree.end();
 }
 

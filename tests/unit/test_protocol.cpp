@@ -316,3 +316,14 @@ TEST_F(AssetFixture, RemoveRefusesAFileTheGraphUses) {
     ASSERT_EQ(out.broadcast.size(), 1u);
     EXPECT_TRUE(json::parse(out.broadcast[0])["assets"].empty());
 }
+
+TEST_F(AssetFixture, ImportKeepsTheOriginAndListsTheNamTree) {
+    const json origin = {{"source", "tone3000"}, {"creator", "Someone"}, {"license", "cc-by"}, {"url", "https://www.tone3000.com/tones/x-1"}};
+    const auto ack = only(handler.handle(json{{"type", "asset.import"}, {"id", 1}, {"name", "cab.wav"}, {"data", irBase64()},
+                                              {"origin", origin}}.dump()));
+    ASSERT_EQ(ack["type"], "ack") << ack.dump();
+    EXPECT_EQ(ack["asset"]["origin"]["creator"], "Someone");
+    EXPECT_EQ(json::parse(handler.welcome().at(4))["categories"]["nam"][0], "amps");
+    EXPECT_EQ(only(handler.handle(json{{"type", "asset.import"}, {"id", 2}, {"name", "cab.wav"}, {"data", irBase64()},
+                                       {"origin", {{"creator", 5}}}}.dump()))["code"], "bad_request");
+}

@@ -198,6 +198,19 @@ std::string cleanText(std::string_view raw) {
     return out.substr(first, out.find_last_not_of(' ') - first + 1);
 }
 
+std::map<std::string, std::string> cleanOrigin(const std::map<std::string, std::string>& raw) {
+    static constexpr std::array<std::string_view, 5> kKeys = {"source", "url", "creator", "license", "title"};
+    std::map<std::string, std::string> out;
+    for (const std::string_view key : kKeys) {
+        const auto it = raw.find(std::string(key));
+        if (it == raw.end()) continue;
+        std::string value = cleanText(it->second);
+        if (key == "url" && (value.rfind("https://", 0) != 0 || value.find(' ') != std::string::npos)) continue;
+        if (!value.empty()) out.emplace(key, std::move(value));
+    }
+    return out;
+}
+
 std::string displayName(std::string_view raw) {
     const auto slash = raw.find_last_of("/\\");
     if (slash != std::string_view::npos) raw.remove_prefix(slash + 1);

@@ -31,6 +31,9 @@ struct AssetInfo {
     std::string metadataJson = "{}"; // NAM: architecture, version and known metadata fields
     std::string category;   // a path of the library tree (asset_categories.hpp), "" = not filed
     std::string collection; // the pack it came from, e.g. "Celestion Vox" (display only)
+    // Where a downloaded file came from, kept for attribution: source, url
+    // (https only), creator, license, title. Other keys are dropped.
+    std::map<std::string, std::string> origin;
 };
 
 class AssetStore final : public AssetResolver {
@@ -56,6 +59,7 @@ public:
     struct Placement {
         std::string category;
         std::string collection;
+        std::map<std::string, std::string> origin; // see AssetInfo::origin
     };
 
     // Kind from the extension (.wav → IR, .nam → NAM), then checked against the

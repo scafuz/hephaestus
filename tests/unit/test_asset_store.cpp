@@ -305,11 +305,11 @@ TEST(AssetCategories, TheStandardTreeIsKnown) {
 TEST(AssetStore, ImportsIntoACategoryAndCollection) {
     const auto dir = freshDir("cat");
     AssetStore store(dir);
-    const auto r = store.import("v30.wav", wavBytes(1, 300), {"cabinets/guitar/4x12", "Test pack"});
+    const auto r = store.import("v30.wav", wavBytes(1, 300), {"cabinets/guitar/4x12", "Test pack", {}});
     ASSERT_TRUE(r.ok) << r.message;
     EXPECT_EQ(r.info.category, "cabinets/guitar/4x12");
     EXPECT_EQ(r.info.collection, "Test pack");
-    EXPECT_EQ(store.import("x.wav", wavBytes(1, 301), {"nowhere", ""}).code, "invalid_category");
+    EXPECT_EQ(store.import("x.wav", wavBytes(1, 301), {"nowhere", "", {}}).code, "invalid_category");
     AssetStore reopened(dir);
     EXPECT_EQ(reopened.info(r.info.id)->category, "cabinets/guitar/4x12");
     EXPECT_NE(assetInfoJson(r.info).find("\"collection\":\"Test pack\""), std::string::npos);
@@ -351,4 +351,33 @@ TEST(AssetStore, RemovesAFileAndItsEntry) {
     for (const auto& e : fs::directory_iterator(dir)) wavs += e.path().extension() == ".wav";
     EXPECT_EQ(wavs, 0u);
     EXPECT_TRUE(AssetStore(dir).list().empty());
+}
+
+TEST(AssetCategories, NamModelsHaveTheirOwnTree) {
+    EXPECT_TRUE(isValidCategory(AssetKind::NamModel, "amps/high-gain"));
+    EXPECT_TRUE(isValidCategory(AssetKind::NamModel, "pedals/fuzz"));
+    EXPECT_TRUE(isValidCategory(AssetKind::NamModel, "full-rigs"));
+    EXPECT_FALSE(isValidCategory(AssetKind::NamModel, "cabinets/guitar/4x12"));
+    EXPECT_FALSE(isValidCategory(AssetKind::ImpulseResponse, "amps/clean"));
+    EXPECT_EQ(namCategories().front(), "amps");
+}
+
+TEST(AssetStore, KeepsTheOriginOfADownloadedFile) {
+    const auto dir = freshDir("origin");
+    AssetStore store(dir);
+    AssetStore::Placement place{"cabinets/guitar/4x12", "Some tone", {}};
+    place.origin = {{"source", "tone3000"}, {"url", "https://www.tone3000.com/tones/x-1"}, {"creator", "Some\u202E One"},
+                    {"license", "cc-by"}, {"title", "Some tone"}, {"evil", "dropped"}};
+    const auto r = store.import("a.wav", wavBytes(1, 304), place);
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_EQ(r.info.origin.at("creator"), "Some One");
+    EXPECT_EQ(r.info.origin.count("evil"), 0u);
+    EXPECT_NE(assetInfoJson(r.info).find("\"license\":\"cc-by\""), std::string::npos);
+    EXPECT_EQ(AssetStore(dir).info(r.info.id)->origin.at("source"), "tone3000");
+
+    AssetStore::Placement bad;
+    bad.origin = {{"url", "javascript:alert(1)"}};
+    const auto r2 = store.import("b.wav", wavBytes(1, 305), bad);
+    ASSERT_TRUE(r2.ok);
+    EXPECT_EQ(r2.info.origin.count("url"), 0u) << "only https links are kept";
 }

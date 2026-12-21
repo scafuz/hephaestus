@@ -49,29 +49,40 @@
   function create(api) {
     const dlg = el('dialog', { class: 'asset-manager plate', 'aria-label': t('files.title') });
     document.body.append(dlg);
-    const state = { kind: 'ir', category: A.ALL, query: '', pick: null, busy: false };
+    const state = { kind: 'ir', category: A.ALL, query: '', pick: null, busy: false, source: 'library' };
 
     const search = el('input', { class: 'lcd am-search', type: 'search', placeholder: t('files.search'), autocomplete: 'off',
       oninput: () => { state.query = search.value; renderList(); } });
     const kindButtons = KINDS.map((k) => el('button', { class: 'mbtn', type: 'button', text: t('files.kind.' + k),
-      onclick: () => { state.kind = k; state.category = A.ALL; render(); } }));
+      onclick: () => { state.kind = k; state.category = A.ALL; render(); if (state.source === 't3k') t3k.kindChanged(); } }));
     const fileInput = el('input', { type: 'file', multiple: true, hidden: true, onchange: () => {
       const files = [...fileInput.files];
       fileInput.value = '';
       importFiles(files);
     } });
     const importBtn = el('button', { class: 'mbtn primary', type: 'button', text: t('files.import'), onclick: () => fileInput.click() });
+    const t3k = global.HepTone3000Panel.create({ client: api.client, toast: api.toast, describeError: api.describeError,
+      kind: () => state.kind, onImported: (a) => { if (state.pick && a.kind === state.pick.kind) pick(a); } });
+    const sourceBtn = el('button', { class: 'mbtn t3k-tab', type: 'button', text: 'TONE3000', title: t('t3k.tabTitle'),
+      onclick: () => setSource(state.source === 't3k' ? 'library' : 't3k') });
     const title = el('strong', { class: 'etch' });
     const tree = el('nav', { class: 'am-tree', 'aria-label': t('files.categories') });
     const list = el('div', { class: 'am-list', role: 'list' });
     const status = el('span', { class: 'am-status mono' });
     dlg.append(
       el('div', { class: 'am-head' }, el('div', { class: 'screw' }), title, el('div', { class: 'models', role: 'group' }, ...kindButtons),
-        search, importBtn, fileInput,
+        search, sourceBtn, importBtn, fileInput,
         el('button', { class: 'mbtn', type: 'button', text: t('files.close'), onclick: () => dlg.close() })),
-      el('div', { class: 'am-body' }, tree, list),
+      el('div', { class: 'am-body' }, tree, list), t3k.root,
       el('div', { class: 'am-foot' }, status));
-    dlg.addEventListener('close', () => { state.pick = null; });
+    dlg.addEventListener('close', () => { state.pick = null; t3k.hide(); });
+
+    function setSource(source) {
+      state.source = source;
+      render();
+      if (source === 't3k') t3k.show();
+      else t3k.hide();
+    }
     dlg.ondragover = (e) => { e.preventDefault(); dlg.classList.add('drop'); };
     dlg.ondragleave = () => dlg.classList.remove('drop');
     dlg.ondrop = (e) => { e.preventDefault(); dlg.classList.remove('drop'); importFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]); };
@@ -115,6 +126,15 @@
       return out;
     }
 
+    function originBits(a) {
+      const o = a.origin || {};
+      if (!o.creator && !o.source) return [];
+      const text = [o.creator ? t('t3k.by', { creator: o.creator }) : '', o.license ? global.HepTone3000.licenseText(o.license) : '', o.source || '']
+        .filter(Boolean).join(' · ');
+      const safe = typeof o.url === 'string' && o.url.startsWith('https://');
+      return [safe ? el('a', { class: 'am-origin', href: o.url, target: '_blank', rel: 'noopener noreferrer', text }) : el('span', { class: 'am-origin', text })];
+    }
+
     function rowOf(a) {
       const info = global.HepAssetPicker.infoText(a);
       const current = state.pick && state.pick.current === a.id;
@@ -122,7 +142,8 @@
         ondblclick: () => { if (state.pick) pick(a); } },
         a.kind === 'ir' ? sparkSvg(a) : el('span', { class: 'am-spark nam', text: 'NAM' }),
         el('div', { class: 'am-name' }, el('span', { class: 'nm', text: A.shortName(a.name), title: a.name }),
-          el('span', { class: 'mono sub', text: state.category === A.ALL || !placeable() ? categoryTrail(a.category) + ' · ' + info : info })),
+          el('span', { class: 'mono sub', text: state.category === A.ALL || !placeable() ? categoryTrail(a.category) + ' · ' + info : info }),
+          ...originBits(a)),
         el('div', { class: 'am-actions' }, ...actionsFor(a)));
     }
 
@@ -147,6 +168,10 @@
         b.disabled = !!state.pick && !on;
       });
       fileInput.accept = state.kind === 'nam' ? '.nam' : '.wav';
+      const online = state.source === 't3k';
+      dlg.classList.toggle('online', online);
+      sourceBtn.classList.toggle('on', online);
+      sourceBtn.setAttribute('aria-pressed', String(online));
       renderTree();
       renderList();
     }
@@ -236,6 +261,7 @@
           state.category = cur && cur.category ? cur.category : A.ALL;
         }
         render();
+        if (state.source === 't3k') t3k.show();
         if (!dlg.open) dlg.showModal();
         const current = list.querySelector('.am-row.current');
         if (current) current.scrollIntoView({ block: 'center' });
@@ -247,5 +273,5 @@
     };
   }
 
-  global.HepAssetManager = { create, categoryLabel };
+  global.HepAssetManager = { create, categoryLabel, categoryTrail };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,7 +57,7 @@ json toJson(const AssetInfo& a) {
     return {{"id", a.id}, {"kind", assetKindName(a.kind)}, {"name", a.name}, {"bytes", a.bytes},
             {"sampleRate", a.sampleRate}, {"channels", a.channels}, {"seconds", a.seconds},
             {"metadata", json::parse(a.metadataJson, nullptr, false)}, {"category", a.category},
-            {"collection", a.collection}};
+            {"collection", a.collection}, {"origin", a.origin}};
 }
 
 std::optional<AssetInfo> fromJson(const json& j) {
@@ -77,6 +77,13 @@ std::optional<AssetInfo> fromJson(const json& j) {
     a.category = textOf(j, "category");
     if (!isValidCategory(a.kind, a.category)) a.category.clear(); // a tree that changed: back to "not filed"
     a.collection = detail::cleanText(textOf(j, "collection"));
+    if (const auto o = j.find("origin"); o != j.end() && o->is_object()) {
+        std::map<std::string, std::string> raw;
+        for (const auto& [key, value] : o->items()) {
+            if (value.is_string()) raw.emplace(key, value.get<std::string>());
+        }
+        a.origin = detail::cleanOrigin(raw);
+    }
     const auto meta = j.find("metadata");
     a.metadataJson = meta != j.end() && meta->is_object() ? meta->dump() : "{}";
     return a;
@@ -180,6 +187,7 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
     AssetInfo info = std::move(decoded.info);
     info.category = placement.category;
     info.collection = detail::cleanText(placement.collection);
+    info.origin = detail::cleanOrigin(placement.origin);
     if (info.kind == AssetKind::ImpulseResponse) info.metadataJson = detail::irMetadataJson(decoded.asset->impulse);
     info.id = std::string(kIdPrefix) + sha256Hex(bytes);
     info.name = detail::displayName(fileName);
@@ -192,10 +200,12 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
             return fail("io_error", "cannot write the file to the asset store");
         }
         AssetInfo& known = it->second;
-        if ((known.category.empty() && !info.category.empty()) || (known.collection.empty() && !info.collection.empty())) {
+        if ((known.category.empty() && !info.category.empty()) || (known.collection.empty() && !info.collection.empty()) ||
+            (known.origin.empty() && !info.origin.empty())) {
             const AssetInfo before = known;
             if (known.category.empty()) known.category = info.category;
             if (known.collection.empty()) known.collection = info.collection;
+            if (known.origin.empty()) known.origin = info.origin;
             if (std::string error; !saveIndex(error)) {
                 known = before;
                 return fail("io_error", error);

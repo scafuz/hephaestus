@@ -6,6 +6,7 @@
 #include "protocol_util.hpp"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 
 namespace hep::control {
@@ -27,6 +28,18 @@ std::optional<std::string> optionalText(const json& msg, const char* key, bool& 
     return it->get<std::string>();
 }
 
+// Optional object of strings: false when present but malformed. Size is bounded by the message limit.
+bool originOf(const json& msg, std::map<std::string, std::string>& out) {
+    const auto it = msg.find("origin");
+    if (it == msg.end()) return true;
+    if (!it->is_object()) return false;
+    for (const auto& [key, value] : it->items()) {
+        if (!value.is_string()) return false;
+        out.emplace(key, value.get<std::string>());
+    }
+    return true;
+}
+
 bool graphCites(const GraphDesc& graph, std::string_view id) {
     return std::any_of(graph.nodes.begin(), graph.nodes.end(), [&](const NodeSpec& n) {
         return std::any_of(n.assets.begin(), n.assets.end(), [&](const auto& slot) { return slot.second == id; });
@@ -40,7 +53,7 @@ std::string ProtocolHandler::assetsMessage() const {
     if (plane_.assets()) {
         for (const AssetInfo& a : plane_.assets()->list()) list.push_back(json::parse(assetInfoJson(a)));
     }
-    return dumpSafe(json{{"type", "assets"}, {"categories", {{"ir", irCategories()}, {"nam", json::array()}}}, {"assets", std::move(list)}});
+    return dumpSafe(json{{"type", "assets"}, {"categories", {{"ir", irCategories()}, {"nam", namCategories()}}}, {"assets", std::move(list)}});
 }
 
 // { type: "asset.import", name: "cab.wav", data: <base64>, category?, collection? }:
@@ -54,8 +67,10 @@ ProtocolHandler::Outgoing ProtocolHandler::handleAssetImport(const std::string& 
     bool ok = true;
     const auto category = optionalText(msg, "category", ok);
     const auto collection = optionalText(msg, "collection", ok);
+    AssetStore::Placement place{category.value_or(""), collection.value_or(""), {}};
+    ok = originOf(msg, place.origin) && ok;
     if (name == msg.end() || !name->is_string() || data == msg.end() || !data->is_string() || !ok) {
-        return {{errorMessage(idJson, "bad_request", "asset.import needs string 'name' and base64 'data' (category, collection: strings)")}, {}};
+        return {{errorMessage(idJson, "bad_request", "asset.import needs string 'name' and base64 'data' (category, collection: strings; origin: object of strings)")}, {}};
     }
     const std::string& text = data->get_ref<const std::string&>();
     if (text.size() / 4 * 3 > store->limits().maxBytes + 3) {
@@ -63,7 +78,7 @@ ProtocolHandler::Outgoing ProtocolHandler::handleAssetImport(const std::string& 
     }
     const auto bytes = base64Decode(text);
     if (!bytes) return {{errorMessage(idJson, "bad_request", "'data' is not valid base64")}, {}};
-    const auto r = store->import(name->get<std::string>(), *bytes, {category.value_or(""), collection.value_or("")});
+    const auto r = store->import(name->get<std::string>(), *bytes, place);
     if (!r.ok) return {{errorMessage(idJson, r.code, r.message)}, {}};
     return {{ack(idJson, {{"asset", json::parse(assetInfoJson(r.info))}, {"existed", r.existed}})}, {assetsMessage()}};
 }

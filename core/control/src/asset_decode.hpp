@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,9 @@ std::optional<AssetKind> kindFromName(std::string_view fileName);
 // Text for display (names, collections): valid UTF-8 without controls or
 // direction marks, no surrounding spaces, at most 120 bytes. May be empty.
 std::string cleanText(std::string_view raw);
+
+// AssetInfo::origin as stored: known keys only, cleaned text, url only if https.
+std::map<std::string, std::string> cleanOrigin(const std::map<std::string, std::string>& raw);
 
 // File name for display: cleanText of the part after any directory; "untitled" if empty.
 std::string displayName(std::string_view raw);

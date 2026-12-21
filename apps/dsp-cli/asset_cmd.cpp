@@ -82,7 +82,7 @@ std::vector<std::uint8_t> renderCab(const FactoryCab& cab) {
 int importFactory(control::AssetStore& store) {
     int status = kExitOk;
     for (const FactoryCab& cab : kFactoryCabs) {
-        const auto r = store.import(cab.file, renderCab(cab), {cab.category, "Hephaestus"});
+        const auto r = store.import(cab.file, renderCab(cab), {cab.category, "Hephaestus", {}});
         if (r.ok) {
             std::cout << control::assetInfoJson(r.info) << "\n";
         } else {
@@ -104,7 +104,7 @@ int cmdAsset(const Args& args) {
     }
     const auto store = openAssets(args, nullptr, true);
     if (pos[0] == "import") {
-        return importFiles(*store, {pos.begin() + 1, pos.end()}, {args.text("category", ""), args.text("collection", "")});
+        return importFiles(*store, {pos.begin() + 1, pos.end()}, {args.text("category", ""), args.text("collection", ""), {}});
     }
     if (pos[0] == "factory") return importFactory(*store);
     for (const auto& info : store->list()) std::cout << control::assetInfoJson(info) << "\n";
