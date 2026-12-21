@@ -62,9 +62,9 @@ double renderPeak(const std::string& typeId, double sampleRate, std::uint32_t bl
     double peak = 0.0;
     for (std::uint32_t pos = 0; pos < kFrames; pos += block) {
         const std::uint32_t n = std::min(block, kFrames - pos);
-        const float* ins[1] = {in.data() + pos};
+        const float* ins[2] = {in.data() + pos, in.data() + pos}; // stereo inputs get the same signal
         float* outs[2] = {outL.data() + pos, outR.data() + pos};
-        node->process({n}, {ins, 1}, {outs, d.numOutputs});
+        node->process({n}, {ins, d.numInputs}, {outs, d.numOutputs});
         for (std::uint32_t c = 0; c < d.numOutputs; ++c) {
             for (std::uint32_t i = 0; i < n; ++i) {
                 const float v = outs[c][i];

@@ -47,6 +47,23 @@ inline BiquadCoeffs peak(double sampleRate, double hz, double q, double gainDb) 
     return normalise(1 + a * A, -2 * c, 1 - a * A, 1 + a / A, -2 * c, 1 - a / A);
 }
 
+// Shelves with slope S = 1 (RBJ): gain applies below (low) or above (high) hz.
+inline BiquadCoeffs lowShelf(double sampleRate, double hz, double gainDb) {
+    const auto [c, a] = prototype(sampleRate, hz, kButterworthQ);
+    const double A = std::pow(10.0, gainDb / 40.0);
+    const double r = 2.0 * std::sqrt(A) * a;
+    return normalise(A * ((A + 1) - (A - 1) * c + r), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - r),
+                     (A + 1) + (A - 1) * c + r, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - r);
+}
+
+inline BiquadCoeffs highShelf(double sampleRate, double hz, double gainDb) {
+    const auto [c, a] = prototype(sampleRate, hz, kButterworthQ);
+    const double A = std::pow(10.0, gainDb / 40.0);
+    const double r = 2.0 * std::sqrt(A) * a;
+    return normalise(A * ((A + 1) + (A - 1) * c + r), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - r),
+                     (A + 1) - (A - 1) * c + r, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - r);
+}
+
 } // namespace rbj
 
 class Biquad {
