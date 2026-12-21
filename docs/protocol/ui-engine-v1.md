@@ -2,7 +2,7 @@
 
 Un solo protocollo per tutte le superfici: app Mac, plugin (WebView), device (display e telefono via `dspd`), console di sviluppo. Messaggi JSON di testo. Il trasporto oggi è WebSocket locale (`dsp-cli serve`); nel plugin sarà il bridge della WebView, con gli stessi messaggi.
 
-Codice: `core/control/include/hep/control/protocol.hpp` (handler, senza rete), `ui/lib/hep-client.js` (client JS), `ui/dev/index.html` (console di riferimento).
+Codice: `core/control/include/hep/control/protocol.hpp` (handler, senza rete), `ui/lib/hep-client.js` (client JS), `ui/dev/index.html` (console di riferimento, pannelli generati), `ui/editor/` (editor dal design: modifica il grafo con `graph.load`).
 
 ## Principio: i moduli si descrivono da soli
 

@@ -12,10 +12,11 @@ Multieffetto DSP per chitarra e basso: un unico engine C++20 per plugin (CLAP/VS
 |---|---|
 | `hep_dsp` — kernel header-only (smoother, gain, FTZ) | ✅ |
 | `hep_engine` — `Node`, grafo compilato, `Engine` RT (snapshot atomici, code SPSC, meter, guardia NaN) | ✅ |
-| Nodi: `hep.gain` (N canali, mute, invert), `hep.pan` (potenza costante) | ✅ |
+| Nodi: 19 effetti e utilità (tabella sotto), ognuno con test propri | ✅ |
 | `hep_control` — grafo JSON v1, catalogo nodi, diagnostica strutturata | ✅ |
 | Descrittori dei moduli (gruppi, curve, unità, meter propri) e telemetria RT per porta e per nodo (peak, RMS, hold, clip, CPU) | ✅ |
 | Protocollo UI ↔ engine v1 su WebSocket locale (`dsp-cli serve`, live o `--sim yes`), client JS e console con pannelli generati | ✅ |
+| Editor (`ui/editor/`, dal design Main): grafo con cavi, libreria, inserimento/rimozione blocchi, inspector a manopole, meter | ✅ |
 | Backend offline — WAV f32/s24/s16, render deterministico | ✅ |
 | `dsp-cli` — `nodes`, `validate`, `render`, `bench`, `tones`, `devices`, `profile`, `run`, `serve` | ✅ |
 | `hep_audio` — scoperta e negoziazione device, profili I/O (porte logiche ↔ canali reali), routing RT, safety ramp | ✅ |
@@ -96,11 +97,11 @@ python3 tools/make_di_riff.py demo/di-riff.wav
 dsp-cli render configs/graphs/guitar-rig.json demo/di-riff.wav demo/guitar-rig.wav
 afplay demo/guitar-rig.wav
 
-# Senza interfaccia, dal vivo: riff in loop su cuffie/altoparlanti, manopole nella console
+# Senza interfaccia, dal vivo: riff in loop su cuffie/altoparlanti, si apre l'editor
 ./start.sh guitar-rig --play                # oppure: ./start.sh guitar-rig --play mio-di.wav
 
 # Con l'interfaccia: chitarra nell'ingresso 1 (Hi-Z/Inst), cuffie o monitor su Main 1/2
-dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "console": manopole dal vivo
+dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "editor" stampato da serve
 dsp-cli run configs/graphs/guitar-rig.json          # solo audio, senza UI
 ```
 
@@ -110,9 +111,16 @@ Preset: `guitar-rig.json` (gate + compressore + crunch + cassa + delay + riverbe
 
 ```sh
 $CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket su 127.0.0.1:8787, audio simulato
-# poi apri nel browser l'indirizzo "console" che serve stampa (contiene il token di sessione):
-# ui/dev/index.html?ws=127.0.0.1:8787&token=…   meter, CPU, pannelli dei moduli dai descrittori
+# poi apri nel browser uno degli indirizzi che serve stampa (contengono il token di sessione):
+# ui/editor/index.html?ws=127.0.0.1:8787&token=…   editor: grafo, libreria, inspector, meter
+# ui/dev/index.html?ws=127.0.0.1:8787&token=…      console di sviluppo: tutti i pannelli generati
 ```
+
+`./start.sh` apre l'editor; con `HEP_UI=dev ./start.sh …` apre la console.
+
+Nell'editor: trascina un blocco dalla libreria su un cavo per inserirlo, oppure cliccalo per aggiungerlo dopo il blocco selezionato; Canc rimuove il blocco selezionato. Le manopole si muovono trascinando in verticale (Maiusc = fine), con la rotella o con le frecce; doppio clic = valore di default. Ogni modifica al grafo passa da `graph.load`: se il motore la rifiuta non cambia nulla e l'editor mostra il motivo. "Esporta" salva il grafo corrente (con i valori dei parametri) come JSON, "Apri…" lo ricarica.
+
+Test della logica di modifica del grafo: `node --test ui/editor/test/*.test.js`.
 
 Senza `--sim` usa il device reale, con le stesse opzioni di `run`. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
 
@@ -149,6 +157,7 @@ backends/coreaudio/           macOS CoreAudio HAL (enumerazione + IOProc full du
 configs/devices/              profili I/O condivisi (facoltativi)
 apps/dsp-cli/                 CLI (serve: WebSocket, simulatore audio)
 ui/lib/hep-client.js          client JS del protocollo (nessun build)
+ui/editor/                    editor (design Main): grafo, libreria, inspector
 ui/dev/                       console di sviluppo
 docs/design/                  export Claude Design e requisiti derivati
 configs/graphs/               grafi di esempio

@@ -29,6 +29,9 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
+      - name: UI unit tests (graph editing)
+        if: matrix.preset == 'macos-arm64-release'
+        run: node --test ui/editor/test/*.test.js
       - name: Offline smoke (bit-exact 8x8 passthrough)
         shell: bash
         run: |

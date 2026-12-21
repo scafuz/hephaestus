@@ -305,6 +305,7 @@ int cmdServe(const Args& args) {
     const std::string address = host + ":" + std::to_string(server.port());
     std::cerr << "serve: " << info.mode << " " << (info.device.empty() ? "" : info.device + " ") << info.sampleRate
               << " Hz / " << info.bufferFrames << " frames on ws://" << address << " (Ctrl-C to stop)\n"
+              << "serve: editor   ui/editor/index.html?ws=" << address << "&token=" << token << "\n"
               << "serve: console  ui/dev/index.html?ws=" << address << "&token=" << token << "\n";
 
     Session session(server, handler, *engine, telemetry, *backend);

@@ -29,7 +29,8 @@
       if (d.type === 'trigger') return '';
       if (d.unit === 'dB' && value <= -119.95) return '−∞ dB';
       const text = value.toFixed(d.decimals).replace('-', '−');
-      return d.unit ? text + ' ' + d.unit : text;
+      if (!d.unit) return text;
+      return d.unit.startsWith(':') || d.unit === '%' || d.unit === '°' ? text + d.unit : text + ' ' + d.unit; // 4.0:1, 45%, 90°
     },
     // Descriptor params grouped by panel section, in declaration order ('' = main).
     groups(descriptor) {

@@ -31,3 +31,20 @@ Questo file elenca cosa il design chiede all'engine e cosa manca oggi. È la bas
 - template di routing (scenari A–E della matrice).
 
 **Più avanti:** sorgenti/destinazioni USB UAC2 (solo hardware), libreria NAM/IR con import nel worker e crossfade, macro DAW e PDC nel plugin.
+
+## Stato dell'editor (`ui/editor/`, artboard Main)
+
+| Parte del design | Stato |
+|---|---|
+| Barra superiore: sample rate, buffer, latenza, XRUN, NaN, modo, device, carico callback | ✅ dati reali |
+| Libreria blocchi (ricerca, categorie, trascina su un cavo) | ✅ dal catalogo |
+| Grafo con cavi, meter IN/OUT/GR per blocco, CPU | ✅ (righe che vanno a capo al posto delle corsie) |
+| Inspector: manopole, scelte, gruppi, meter propri, CPU e % budget | ✅ dai descrittori |
+| Meter delle porte con clip e peak-hold, nomi dal setup | ✅ |
+| Preset (nome, banco, salva/A-B), scene A–D, tap tempo | ⏳ serve `preset.*`, scene e tempo globale nel motore; per ora Esporta/Apri JSON |
+| Bypass per blocco | ⏳ serve bypass con crossfade nel motore |
+| Mapping e learn MIDI | ⏳ serve l'I/O MIDI |
+| Latenza per blocco, temperatura SoC, carico per core, lock clock, USB | ⏳ non ancora in telemetria (o solo hardware) |
+| Dialog "Editor completo" (artboard Editors), Matrice I/O, Metering, Assets | ⏳ prossime schermate |
+
+Gli effetti del design hanno tutti un nodo (`hep.gate`, `hep.comp`, `hep.limiter`, `hep.eq`, `hep.wah`, `hep.drive`, `hep.chorus`, `hep.flanger`, `hep.phaser`, `hep.tremolo`, `hep.rotary`, `hep.delay`, `hep.reverb`, `hep.pitch`, più `hep.tuner`), con i parametri principali. I "modelli" alternativi delle finestre Editors (es. Opto/FET, Tape/BBD, Shimmer) e NAM/IR non ci sono ancora.

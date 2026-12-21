@@ -1,0 +1,163 @@
+/*
+ * DOM widgets of the editor: level meters, gain-reduction bars, knobs and
+ * choice buttons. Built once, then updated in place at telemetry rate.
+ * Plain script: window.HepWidgets.
+ */
+(function (global) {
+  'use strict';
+
+  const FLOOR_DB = -60;
+  const KNOB_SWEEP_DEG = 270;
+  const DRAG_PX_FULL_RANGE = 200;
+
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) e[k] = v;
+      else if (k === 'text') e.textContent = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids) if (k !== null && k !== undefined) e.append(k);
+    return e;
+  }
+
+  const pct = (db) => Math.max(0, Math.min(100, ((db - FLOOR_DB) / -FLOOR_DB) * 100));
+  const fmtDb = (db) => (db <= FLOOR_DB + 0.5 ? '−∞' : (db > 0 ? '+' : '') + db.toFixed(1).replace('-', '−'));
+
+  /** Segmented level bar: peak cover, optional peak-hold line. */
+  function levelBar(width, height, withHold) {
+    const cover = el('div', { class: 'cover' });
+    const hold = withHold ? el('div', { class: 'hold' }) : null;
+    const root = el('div', { class: 'vbar', style: `width:${width}px;height:${height}px` }, cover, el('div', { class: 'seg' }), hold);
+    return {
+      root,
+      set(level) {
+        cover.style.height = 100 - pct(level.peak) + '%';
+        if (hold) hold.style.bottom = pct(level.hold) + '%';
+      },
+    };
+  }
+
+  /** Gain reduction drawn from the top: 0 dB empty, `min` dB full. */
+  function grBar(width, height, minDb) {
+    const fill = el('div', { class: 'grfill' });
+    const root = el('div', { class: 'vbar gr', style: `width:${width}px;height:${height}px` }, fill, el('div', { class: 'seg' }));
+    return { root, set(db) { fill.style.height = Math.max(0, Math.min(100, (db / minDb) * 100)) + '%'; } };
+  }
+
+  /** Port meter with clip LED (click to reset), dB readout and name. */
+  function portMeter(name, onResetClip) {
+    const bar = levelBar(14, 150, true);
+    const clip = el('button', { class: 'clip', title: 'Clip: clic per azzerare', 'aria-label': 'Azzera clip ' + name, onclick: onResetClip });
+    const db = el('span', { class: 'lcd db', text: '−∞' });
+    const root = el('div', { class: 'port' }, clip, bar.root, db, el('span', { class: 'pname etch', text: name }));
+    return {
+      root,
+      set(level) {
+        bar.set(level);
+        db.textContent = fmtDb(level.peak);
+        clip.classList.toggle('on', level.clips > 0);
+      },
+    };
+  }
+
+  /**
+   * Knob for a continuous parameter. Vertical drag (Shift = fine), wheel,
+   * arrow keys, Page Up/Down, Home/End; double click or Enter restores the default.
+   * `onChange(value)` gets plain units; `refresh(value)` redraws from outside.
+   */
+  const NUDGE_MAX_TRIES = 200;
+
+  function knob(p, onChange) {
+    const Hep = global.Hep;
+    const cap = el('div', { class: 'cap' });
+    const wrap = el('div', {
+      class: 'knob-wrap', role: 'slider', tabindex: '0', 'aria-label': p.name,
+      'aria-valuemin': '0', 'aria-valuemax': '100', title: p.description || p.name,
+    }, el('div', { class: 'knob' }, cap));
+    const val = el('span', { class: 'lcd cval' });
+    const root = el('div', { class: 'ctl' }, wrap, el('span', { class: 'cname etch', text: p.name }), val);
+    let norm = 0;
+
+    function draw(value) {
+      norm = Hep.param.toNormalized(p, value);
+      const deg = -KNOB_SWEEP_DEG / 2 + norm * KNOB_SWEEP_DEG;
+      cap.style.transform = `rotate(${deg}deg)`;
+      wrap.style.background = `conic-gradient(from ${-KNOB_SWEEP_DEG / 2}deg, rgba(255,176,32,.55) 0 ${norm * KNOB_SWEEP_DEG}deg, rgba(0,0,0,.5) 0 ${KNOB_SWEEP_DEG}deg, transparent 0)`;
+      const text = Hep.param.format(p, value);
+      val.textContent = text;
+      wrap.setAttribute('aria-valuenow', String(Math.round(norm * 100)));
+      wrap.setAttribute('aria-valuetext', text);
+    }
+    function setNorm(n) {
+      const v = Hep.param.fromNormalized(p, Math.min(1, Math.max(0, n)));
+      draw(v);
+      onChange(v);
+    }
+    /** Moves by `delta` of normalized travel, at least one quantization step. */
+    function nudge(delta) {
+      const current = Hep.param.fromNormalized(p, norm);
+      for (let n = norm + delta, i = 0; i < NUDGE_MAX_TRIES && n >= 0 && n <= 1; n += delta, i++) {
+        if (Hep.param.fromNormalized(p, n) !== current) return setNorm(n);
+      }
+      setNorm(delta > 0 ? 1 : 0);
+    }
+
+    let drag = null;
+    wrap.onpointerdown = (e) => {
+      wrap.setPointerCapture(e.pointerId);
+      drag = { y: e.clientY, start: norm };
+    };
+    wrap.onpointermove = (e) => {
+      if (!drag) return;
+      const scale = e.shiftKey ? 0.2 : 1;
+      setNorm(drag.start + ((drag.y - e.clientY) / DRAG_PX_FULL_RANGE) * scale);
+    };
+    wrap.onpointerup = wrap.onpointercancel = () => { drag = null; };
+    wrap.ondblclick = () => { draw(p.default); onChange(p.default); };
+    wrap.onwheel = (e) => { e.preventDefault(); if (e.deltaY) nudge(-Math.sign(e.deltaY) * (e.shiftKey ? 0.005 : 0.02)); };
+    wrap.onkeydown = (e) => {
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); return setNorm(e.key === 'Home' ? 0 : 1); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); draw(p.default); return onChange(p.default); } // like double click
+      const step = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      if (step === undefined) return;
+      e.preventDefault();
+      nudge(step * (e.shiftKey ? 0.2 : 1));
+    };
+
+    return { root, refresh: draw, isActive: () => drag !== null };
+  }
+
+  /** Segmented buttons for enum and bool parameters. */
+  function choice(p, onChange) {
+    const labels = p.type === 'bool' ? ['Off', 'On'] : p.enumLabels;
+    const buttons = labels.map((label, i) =>
+      el('button', { class: 'mbtn', type: 'button', text: label, 'aria-pressed': 'false', onclick: () => onChange(i) }));
+    const root = el('div', { class: 'choice', title: p.description || '' },
+      el('span', { class: 'cname etch', text: p.name }),
+      el('div', { class: 'opts', role: 'group', 'aria-label': p.name }, ...buttons));
+    return {
+      root,
+      refresh(value) {
+        const idx = Math.round(value);
+        buttons.forEach((b, i) => { b.classList.toggle('on', i === idx); b.setAttribute('aria-pressed', String(i === idx)); });
+      },
+      isActive: () => false,
+    };
+  }
+
+  function trigger(p, onChange) {
+    const root = el('div', { class: 'choice' }, el('button', { class: 'mbtn', type: 'button', text: p.name, onclick: () => onChange(1) }));
+    return { root, refresh() {}, isActive: () => false };
+  }
+
+  /** Control for any descriptor parameter. */
+  function control(p, onChange) {
+    if (p.type === 'continuous') return knob(p, onChange);
+    if (p.type === 'trigger') return trigger(p, onChange);
+    return choice(p, onChange);
+  }
+
+  global.HepWidgets = { el, pct, fmtDb, levelBar, grBar, portMeter, knob, control, FLOOR_DB };
+})(typeof window !== 'undefined' ? window : globalThis);

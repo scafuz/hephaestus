@@ -68,11 +68,14 @@ if ! kill -0 "$PID" 2>/dev/null; then
 fi
 
 # `open` drops the ?query of file:// URLs, so open a small page that carries
-# the token and redirects to the console (kept in build/, readable only by you).
-CONSOLE_URL="file://${ROOT// /%20}/ui/dev/index.html?ws=127.0.0.1:$PORT&token=$TOKEN"
+# the token and redirects to the editor (kept in build/, readable only by you).
+# HEP_UI=dev opens the bare developer console instead.
+UI_PAGE="ui/editor/index.html"
+[[ "${HEP_UI:-}" == "dev" ]] && UI_PAGE="ui/dev/index.html"
+CONSOLE_URL="file://${ROOT// /%20}/$UI_PAGE?ws=127.0.0.1:$PORT&token=$TOKEN"
 LAUNCHER="$ROOT/build/console.html"
 (umask 077 && printf '<!DOCTYPE html><meta charset="utf-8"><title>Hephaestus</title><script>location.replace(%s)</script>\n' \
     "\"$CONSOLE_URL\"" > "$LAUNCHER")
 open "$LAUNCHER"
-echo "Console aperta nel browser. Lascia aperta questa finestra del Terminale: Ctrl-C per fermare."
+echo "Editor aperto nel browser. Lascia aperta questa finestra del Terminale: Ctrl-C per fermare."
 wait "$PID"
