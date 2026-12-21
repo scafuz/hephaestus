@@ -53,7 +53,13 @@ $CLI validate configs/graphs/b0-gain-8x8.json       # diagnostica JSON, exit 1 s
 $CLI tones /tmp/tones8.wav                          # fixture 8 canali: tono + impulso per canale
 $CLI render configs/graphs/passthrough-8x8.json /tmp/tones8.wav /tmp/out.wav --block 7,64,13 --format s24
 $CLI bench configs/graphs/b0-gain-8x8.json --block 32 --seconds 10
+$CLI asset import cab-4x12.wav lead.nam             # aggiunge IR e modelli NAM alla libreria
+$CLI asset list                                     # contenuto della libreria (JSON, una riga per file)
 ```
+
+### IR e modelli NAM: la libreria dei file
+
+I blocchi che usano file (`hep.ir`, i modelli NAM) non li citano per percorso ma per contenuto: il grafo dice `"assets": { "ir": "sha256:…" }` e il file sta nella libreria dell'utente (`~/Library/Application Support/Hephaestus/assets` su macOS, `$XDG_DATA_HOME/hephaestus/assets` altrove; `--assets DIR` per sceglierne un'altra). Così un preset non si rompe se sposti i file, e due file uguali sono lo stesso file ([ADR-0003](docs/adr/0003-ampli-ir-nam-asset.md)). Dall'editor: seleziona il blocco, poi *Importa…* nell'inspector (o trascina il file sul riquadro); il file viene controllato prima di essere salvato (WAV leggibile, mono o stereo, non muto, al massimo 10 s; JSON NAM con architettura e pesi; al massimo 32 MB). Un grafo che cita un file mancante non si carica e l'errore indica il blocco. Non distribuiamo IR o catture di terzi: usa le tue o quelle che hai diritto a usare.
 
 `bench` misura solo il costo DSP sulla macchina di build, senza device: è un benchmark di sviluppo, non una qualifica real-time (spec §6.2).
 
@@ -85,7 +91,7 @@ Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la consol
 |---|---|
 | Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (modelli Studio VCA, Opto, FET, Bus, Sustainer; mix parallelo, HPF sul sidechain, rilascio auto), `hep.limiter` (stereo, brickwall) |
 | Filtri | `hep.eq` (5 bande + HPF/LPF), `hep.wah` (pedale, auto, LFO) |
-| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD con guadagni da pedale: Overdrive 12–44 dB, Distortion 22–66 dB, Fuzz 30–65 dB; level 0 dB = volume del bypass, fino a +12 per spingere il blocco dopo; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri, in attesa delle IR) |
+| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD con guadagni da pedale: Overdrive 12–44 dB, Distortion 22–66 dB, Fuzz 30–65 dB; level 0 dB = volume del bypass, fino a +12 per spingere il blocco dopo; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri), `hep.ir` (IR loader: risposta all'impulso di cassa o ambiente da un file WAV mono/stereo fino a 10 s, convoluzione a latenza zero; ricampionata e normalizzata in volume al caricamento; mix, level, taglio bassi/alti; IR stereo su linea stereo tiene i lati, su linea mono si somma) |
 | Ampli | `hep.amp` (2× oversampled; modelli generici Clean, Chime, Crunch, Lead, High Gain, Bass: preamp a 2–4 stadi a triodo, tone stack passivo bass/mid/treble a tre poli, finale push-pull con presence, depth, master e sag; bright; level 0 dB = volume del bypass) |
 | Modulazioni | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF sul wet), `hep.phaser` (Classic 4–12 stadi, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; anche auto-pan), `hep.rotary` (cabinet aperto/chiuso, distanza microfoni) |
 | Delay, riverbero | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter, ducking, width), `hep.reverb` (FDN a 16 linee: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in secondi) |
