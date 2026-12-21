@@ -12,6 +12,7 @@ add_library(hep_engine STATIC
     src/nodes/drive_node.cpp
     src/nodes/dual_mono_node.cpp
     src/nodes/cabsim_node.cpp
+    src/nodes/ir_node.cpp
     src/nodes/delay_node.cpp
     src/nodes/reverb_node.cpp
     src/nodes/comp_node.cpp
