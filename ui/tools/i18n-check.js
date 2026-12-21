@@ -4,7 +4,7 @@
  *  - every interface key of English (the reference) exists in each language,
  *    with the same {placeholders}; keys English does not have are reported;
  *  - with a node catalog (`dsp-cli nodes > catalog.json`), every block string
- *    (name, description, params, enum labels, meters, categories, groups) is
+ *    (name, description, params, enum labels, meters, asset slots, categories, groups) is
  *    translated and every model has its description in every language.
  * Usage: node ui/tools/i18n-check.js [--catalog catalog.json]   (exit 1 on gaps)
  */
@@ -73,6 +73,11 @@ function checkNodes(catalog, messages, lang) {
       need(n.name, `nodes.${d.type}.name`);
       need(n.description, `nodes.${d.type}.description`);
       for (const m of d.meters || []) need(n.meters && n.meters[m.id] && n.meters[m.id].name, `nodes.${d.type}.meters.${m.id}.name`);
+      for (const a of d.assets || []) {
+        const ta = (n.assets || {})[a.id] || {};
+        need(ta.name, `nodes.${d.type}.assets.${a.id}.name`);
+        if (a.description) need(ta.description, `nodes.${d.type}.assets.${a.id}.description`);
+      }
       need((messages.categories || {})[d.category], `categories.${d.category}`);
     }
     for (const p of d.params) {

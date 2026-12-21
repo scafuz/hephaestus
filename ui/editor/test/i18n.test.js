@@ -57,6 +57,17 @@ test('localizeDescriptor translates a copy and keeps the engine labels in enumKe
   assert.equal(I18n.localizeDescriptor(d).name, 'Compressor', 'English falls back to the engine');
 });
 
+test('asset slots are translated like parameters', () => {
+  const d = { type: 'hep.ir', name: 'IR Loader', category: 'cab', description: 'x', params: [],
+    assets: [{ id: 'ir', name: 'Impulse response', kind: 'ir', description: 'WAV' }] };
+  I18n.setLang('it');
+  const it = I18n.localizeDescriptor(d);
+  assert.equal(it.assets[0].kind, 'ir');
+  assert.notEqual(it.assets[0].name, 'Impulse response');
+  I18n.setLang('en');
+  assert.equal(I18n.localizeDescriptor(d).assets[0].name, 'Impulse response');
+});
+
 test('every language has every interface key of English, with the same placeholders', () => {
   const problems = Object.entries(locales).filter(([l]) => l !== 'en').flatMap(([l, m]) => check.checkUi(locales.en, m, l));
   assert.deepEqual(problems, []);

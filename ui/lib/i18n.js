@@ -161,6 +161,10 @@
       categoryName: category(d.category),
       params: d.params.map((p) => localizeParam(d.type, p)),
       meters: (d.meters || []).map((m) => Object.assign({}, m, { name: nodeText(d.type, 'meters', m.id, 'name') || m.name })),
+      assets: (d.assets || []).map((a) => Object.assign({}, a, {
+        name: nodeText(d.type, 'assets', a.id, 'name') || a.name,
+        description: nodeText(d.type, 'assets', a.id, 'description') || a.description,
+      })),
     });
     localized.set(d, out);
     return out;

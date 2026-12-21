@@ -86,6 +86,19 @@
           level: { name: 'Livello' },
         },
       },
+      'hep.ir': {
+        name: 'IR Loader',
+        description: 'Risposta all\'impulso di cassa o ambiente, latenza zero',
+        assets: {
+          ir: { name: 'Risposta all\'impulso', description: 'File WAV mono o stereo, fino a 10 s; ricampionato alla frequenza del motore' },
+        },
+        params: {
+          mix: { name: 'Mix' },
+          level: { name: 'Livello' },
+          low_cut: { name: 'Taglio bassi', description: '12 dB/ott sul segnale dell\'IR; spento al minimo' },
+          high_cut: { name: 'Taglio alti', description: '12 dB/ott sul segnale dell\'IR; spento al massimo' },
+        },
+      },
       'hep.chorus': {
         name: 'Chorus',
         description: 'Chorus stereo: classico, a tre voci, dimension e vibrato',
