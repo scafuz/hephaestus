@@ -8,6 +8,7 @@
 
   const SEND_INTERVAL_MS = 16;      // coalesce knob drags to ~60 messages/s per parameter
   const RECONNECT_MAX_MS = 5000;
+  const DEFAULT_TEMPO_BPM = 120;    // engine default when a graph carries no "tempo"
 
   // --- parameter helpers: every module panel uses these, generated or hand-made ---
   const param = {
@@ -82,6 +83,8 @@
         state.setup = msg.setup;
       } else if (msg.type === 'param') {
         applyParam(msg);
+      } else if (msg.type === 'tempo' && state.graph) {
+        state.graph = Object.assign({}, state.graph, { graph: Object.assign({}, state.graph.graph, { tempo: msg.bpm }) });
       }
       if ((msg.type === 'ack' || msg.type === 'error' || msg.type === 'pong') && pending.has(msg.id)) {
         const { resolve, reject } = pending.get(msg.id);
@@ -149,6 +152,9 @@
         if (!flushTimer) flushTimer = setTimeout(flush, SEND_INTERVAL_MS);
       },
       loadGraph(graph) { return request({ type: 'graph.load', graph }); },
+      // Global tempo in BPM (saved with the graph; 120 when the graph has none).
+      tempo() { return (state.graph && state.graph.graph.tempo) || DEFAULT_TEMPO_BPM; },
+      setTempo(bpm) { return request({ type: 'tempo.set', bpm }); },
       resetPeaks() { return request({ type: 'telemetry.reset' }); },
       close() { closed = true; if (ws) ws.close(); },
     };

@@ -1,0 +1,273 @@
+/*
+ * Block-editor visualisation (the LCD of the "Editors" artboard): one SVG
+ * 600×220 (grid, reference, fill, two traces, a dot) plus DOM layers for the
+ * delay timeline, the rotary rotors and the tuner. Each block type maps to a
+ * scene computed from its parameters (HepVizModel) and live telemetry.
+ * Plain script: window.HepViz.
+ */
+(function (global) {
+  'use strict';
+
+  const { el } = global.HepWidgets;
+  const M = global.HepVizModel;
+  const SVG = 'http://www.w3.org/2000/svg';
+  const W = 600;
+  const H = 220;
+  const CURVE_W = 340;          // left part: static curve; right part: history
+  const HISTORY_X = 360;
+  const RESPONSE_POINTS = 150;
+  const RESPONSE_DB_PER_PX = 1 / 6;
+  const DELAY_WINDOW_S = 3;
+  const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+  const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const xOfF = (f) => Math.log(f / 20) / Math.log(1000) * W;
+  const yOfDb = (dbv) => H / 2 - dbv / RESPONSE_DB_PER_PX;
+  const fmt = (v, d) => v.toFixed(d === undefined ? 1 : d).replace('.', ',').replace('-', '−');
+  const fmtHz = (f) => (f >= 1000 ? fmt(f / 1000, 1) + ' kHz' : Math.round(f) + ' Hz');
+
+  const kindOf = (type) => ({
+    'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
+    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.reverb': 'reverb',
+    'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch',
+  })[type] || 'none';
+
+  function responseGrid() {
+    let g = '';
+    for (const f of [100, 1000, 10000]) g += `M${xOfF(f).toFixed(0)} 0 L${xOfF(f).toFixed(0)} ${H} `;
+    return g + `M0 ${yOfDb(12)} L${W} ${yOfDb(12)} M0 ${yOfDb(-12)} L${W} ${yOfDb(-12)}`;
+  }
+  function boxGrid(x0) {
+    let g = x0 ? `M${x0} 0 L${x0} ${H} ` : '';
+    for (let i = 1; i < 6; i++) g += `M${i * 100} 0 L${i * 100} ${H} `;
+    for (let j = 1; j < 4; j++) g += `M0 ${j * 55} L${W} ${j * 55} `;
+    return g;
+  }
+  const responseScene = (pts) => {
+    const line = path(pts.map((r, i) => [i / (pts.length - 1) * W, Math.max(0, Math.min(H, yOfDb(r.db)))]));
+    return { grid: responseGrid(), ref: `M0 ${H / 2} L${W} ${H / 2}`, line, fill: `${line} L${W} ${H / 2} L0 ${H / 2} Z` };
+  };
+
+  /** Phase of the block's LFO, advanced locally at the rate the engine uses. */
+  function lfoPhase(c) {
+    const hz = M.lfoHz(c.p('sync', 0) >= 0.5, c.label('division', '1/4'), c.bpm, c.p('rate', 0.5));
+    return { hz, phase: c.t * hz };
+  }
+
+  // --- scenes -------------------------------------------------------------------
+
+  function dynScene(c) {
+    const type = c.type;
+    const fn = type === 'hep.gate' ? (x) => M.gateOut(x, c.p('threshold', -58), c.p('range', -40))
+      : type === 'hep.limiter' ? (x) => M.limiterOut(x, c.p('input', 0), c.p('ceiling', -1))
+        : (x) => M.compOut(x, c.p('threshold', -24), c.p('ratio', 4), c.p('knee', 6));
+    const X = (dbv) => (dbv - M.DB_FLOOR) / -M.DB_FLOOR * CURVE_W;
+    const Y = (dbv) => H - (Math.max(M.DB_FLOOR, dbv) - M.DB_FLOOR) / -M.DB_FLOOR * H;
+    const curve = M.staticCurve(fn);
+    const inDb = c.tele ? Math.max(M.DB_FLOOR, c.tele.in.peak) : M.DB_FLOOR;
+    const gr = c.history.gr;
+    const hy = (g) => 10 + Math.min(1, -g / 24) * (H - 20);
+    const line2 = gr.length ? path(gr.map((g, i) => [HISTORY_X + i * 2, hy(g)])) : '';
+    const last = gr.length ? gr[gr.length - 1] : 0;
+    return {
+      grid: boxGrid(350), ref: `M0 ${H} L${CURVE_W} 0`, line: path(curve.map((q) => [X(q.x), Y(q.y)])), line2,
+      fill: line2 ? `M${HISTORY_X} 10 ${line2.replace(/^M/, 'L')} L${HISTORY_X + (gr.length - 1) * 2} 10 Z` : '',
+      dot: [X(inDb), Y(fn(inDb))],
+      title: type === 'hep.gate' ? 'Curva statica IN→OUT · storia attenuazione (azzurro)' : 'Curva statica IN→OUT · storia riduzione di guadagno (azzurro, ultimi 8 s)',
+      foot: `GR ${fmt(last)} dB · soglia ${fmt(c.p('threshold', c.p('ceiling', 0)))} dB` + (type === 'hep.comp' ? ` · ${fmt(c.p('ratio', 4))}:1` : ''),
+    };
+  }
+
+  function eqScene(c) {
+    const s = responseScene(M.eqResponse(c.p, RESPONSE_POINTS));
+    return Object.assign(s, { title: 'Risposta 20 Hz–20 kHz · ±12 dB', foot: 'fase minima · nessuna latenza' });
+  }
+
+  function wahScene(c) {
+    const pos = c.tele && c.tele.meters.position !== undefined ? c.tele.meters.position / 100 : c.p('position', 50) / 100;
+    const lo = c.p('freq_min', 350), hi = c.p('freq_max', 2200);
+    const centre = lo * Math.pow(hi / lo, pos);
+    const q = c.p('q', 4);
+    const s = responseScene(M.bandpassResponse(centre, q, RESPONSE_POINTS).map((r) => ({ f: r.f, db: r.db + 6 })));
+    return Object.assign(s, { dot: [xOfF(centre), yOfDb(6)], title: `Filtro passa-banda · ${c.label('mode', 'Pedal')}`, foot: `centro ${fmtHz(centre)} · Q ${fmt(q)}` });
+  }
+
+  function phaserScene(c) {
+    const { hz, phase } = lfoPhase(c);
+    const stages = Number(c.label('stages', '6')) || 6;
+    const fc = c.p('centre', 700) * Math.pow(2, 2 * c.p('depth', 80) / 100 * M.lfo(c.label('shape', 'Sine'), phase));
+    const s = responseScene(M.phaserResponse(fc, stages, c.p('mix', 50) / 100, RESPONSE_POINTS));
+    return Object.assign(s, { title: `Notch in movimento · ${stages} stadi · ${stages / 2} notch`, foot: `LFO ${fmt(hz, 2)} Hz · centro ${fmtHz(fc)}`, lfo: M.lfo(c.label('shape', 'Sine'), phase) });
+  }
+
+  function combScene(c) {
+    const { hz, phase } = lfoPhase(c);
+    const ms = c.p('manual', 1.8) * Math.pow(1 + 3 * c.p('depth', 70) / 100, M.lfo('Triangle', phase));
+    const s = responseScene(M.combResponse(ms, c.p('feedback', 50) / 100, c.p('mix', 50) / 100, RESPONSE_POINTS));
+    return Object.assign(s, { title: 'Comb filter del flanger · ritardo modulato', foot: `ritardo ${fmt(ms, 2)} ms · LFO ${fmt(hz, 2)} Hz`, lfo: M.lfo('Triangle', phase) });
+  }
+
+  function lfoScene(c) {
+    const { hz, phase } = lfoPhase(c);
+    const shape = c.label('shape', 'Sine');
+    const offset = c.type === 'hep.chorus' ? c.p('spread', 80) / 100 * 0.5 : c.p('stereo', 0) / 360;
+    const trace = (off) => path(Array.from({ length: 301 }, (_, i) => [i * 2, H / 2 - M.lfo(shape, i / 150 + off) * 80]));
+    const x = (phase % 2) / 2 * W;
+    const synced = c.p('sync', 0) >= 0.5;
+    return {
+      grid: boxGrid(0), ref: `M0 ${H / 2} L${W} ${H / 2}`, line: trace(0), line2: offset ? trace(offset) : '',
+      dot: [x, H / 2 - M.lfo(shape, phase % 2) * 80], lfo: M.lfo(shape, phase),
+      title: `LFO · forma ${shape} · L (ambra) / R (azzurro) sfasati ${Math.round(offset * 360)}°`,
+      foot: (synced ? `sync ${c.label('division', '1/4')} a ${fmt(c.bpm)} BPM → ` : 'libero → ') + fmt(hz, 2) + ' Hz',
+    };
+  }
+
+  function driveScene(c) {
+    const model = c.label('model', c.label('shape', 'Overdrive'));
+    const curve = M.driveCurve(model, c.p('drive', 5), c.p('bias', 0));
+    const pts = Array.from({ length: 121 }, (_, i) => { const xv = i / 60 - 1; return [i / 120 * CURVE_W, H / 2 - curve(xv) * 90]; });
+    const hs = M.harmonics(curve, 8);
+    let bars = '';
+    hs.forEach((h, i) => { const x = 380 + i * 26; bars += `M${x} ${H - 10} L${x} ${(H - 10 - Math.min(1, h) * 170).toFixed(1)} `; });
+    return {
+      grid: `M360 0 L360 ${H}`, ref: `M0 ${H / 2 + 90} L${CURVE_W} ${H / 2 - 90}`, line: path(pts), line2: bars,
+      title: 'Curva di trasferimento · spettro armoniche H1–H8', foot: `${model} · H3 ${fmt(20 * Math.log10(Math.max(hs[2], 1e-4)), 0)} dB rispetto alla fondamentale`,
+    };
+  }
+
+  function reverbScene(c) {
+    const decayParam = c.d.params.find((q) => q.id === 'decay');
+    const rt60 = decayParam && decayParam.unit === 's' ? c.p('decay', 2) : 0.3 + c.p('decay', 60) / 100 * 5;
+    const preS = c.p('predelay_ms', 20) / 1000;
+    const span = Math.max(3, rt60 * 1.3);
+    const damp = c.p('damping', 45) / 100;
+    const env = (rt) => path(Array.from({ length: 301 }, (_, i) => [i * 2, H - 10 - M.reverbEnvelope(i / 300 * span, rt, preS) * 180]));
+    const line = env(rt60);
+    let er = '';
+    for (const r of M.earlyReflections(c.label('model', 'Hall'), preS, c.p('size', 70))) {
+      const x = (r.t / span * W).toFixed(1);
+      er += `M${x} ${H - 10} L${x} ${(H - 10 - 170 * r.amp).toFixed(1)} `;
+    }
+    return {
+      grid: boxGrid(0), ref: er, line, line2: env(rt60 * (1 - 0.6 * damp)), fill: `${line} L${W} ${H - 10} L0 ${H - 10} Z`,
+      title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',
+      foot: `RT60 ${fmt(rt60)} s · predelay ${Math.round(preS * 1000)} ms`,
+    };
+  }
+
+  function delayScene(c) {
+    const synced = c.p('sync', 0) >= 0.5;
+    const timeS = synced ? M.divisionSeconds(c.label('division', '1/4'), c.bpm) : c.p('time_ms', 380) / 1000;
+    const model = c.label('model', 'Digital');
+    const taps = M.delayTaps({ model, timeS, feedback: c.p('feedback', 35) / 100, pingPong: c.p('ping_pong', 0) >= 0.5, ratio: c.p('ratio', 75), maxS: DELAY_WINDOW_S });
+    return {
+      taps, beatS: 60 / c.bpm,
+      title: `Timeline ripetizioni · 0–3 s · griglia a ${fmt(c.bpm)} BPM`,
+      foot: `${model} · ${synced ? c.label('division', '1/4') + ' = ' : 'libero '}${Math.round(timeS * 1000)} ms · feedback ${Math.round(c.p('feedback', 35))} %`,
+    };
+  }
+
+  function rotaryScene(c) {
+    const horn = c.tele ? c.tele.meters.horn || 0 : 0;
+    const drum = c.tele ? c.tele.meters.drum || 0 : 0;
+    return {
+      rotors: [{ name: 'Horn', hz: horn }, { name: 'Drum', hz: drum }],
+      title: `Rotori · velocità ${c.label('speed', 'Slow').toLowerCase()} · velocità misurata dal motore`,
+      foot: `horn ${fmt(horn, 2)} Hz · drum ${fmt(drum, 2)} Hz`,
+    };
+  }
+
+  function tunerScene(c) {
+    const midi = c.tele ? c.tele.meters.midi : -1;
+    const cents = c.tele ? c.tele.meters.cents || 0 : 0;
+    const ok = midi >= 0;
+    return {
+      big: ok ? NOTES[((Math.round(midi) % 12) + 12) % 12] + (Math.floor(Math.round(midi) / 12) - 1) : '—', cents: ok ? cents : null,
+      title: 'Accordatore · nota e scostamento in cent', foot: ok ? `${fmt(c.tele.meters.freq || 0)} Hz · ${cents > 0 ? '+' : ''}${fmt(cents)} cent` : 'nessun segnale stabile',
+    };
+  }
+
+  function pitchScene(c) {
+    const st = c.p('interval', -12);
+    return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: 'Intervallo · trasposizione', foot: `detune ${fmt(c.p('detune', 0))} cent · mix ${Math.round(c.p('mix', 50))} %` };
+  }
+
+  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+
+  // --- rendering --------------------------------------------------------------------
+
+  function create(host) {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'viz-svg');
+    svg.setAttribute('role', 'img');
+    const mk = (tag, cls) => { const e = document.createElementNS(SVG, tag); e.setAttribute('class', cls); svg.append(e); return e; };
+    const parts = { grid: mk('path', 'v-grid'), ref: mk('path', 'v-ref'), fill: mk('path', 'v-fill'), line2: mk('path', 'v-line2'), line: mk('path', 'v-line') };
+    const dot = mk('circle', 'v-dot');
+    dot.setAttribute('r', '6');
+    const title = el('span', { class: 'viz-title' });
+    const foot = el('span', { class: 'viz-foot' });
+    const layer = el('div', { class: 'viz-layer' });
+    host.replaceChildren(title, svg, layer, foot);
+    let layerKind = '';
+
+    function drawTaps(s) {
+      if (layerKind !== 'delay') { layer.replaceChildren(el('div', { class: 'v-axis' }), el('span', { class: 'v-lr l', text: 'L' }), el('span', { class: 'v-lr r', text: 'R' }), el('div', { class: 'v-taps' })); layerKind = 'delay'; }
+      const box = layer.querySelector('.v-taps');
+      const bars = [];
+      for (const t of s.taps) {
+        const x = (t.t / DELAY_WINDOW_S * 100).toFixed(2) + '%';
+        const h = Math.max(6, t.amp * 46) + '%';
+        for (const side of t.side === 'LR' ? ['L', 'R'] : [t.side]) {
+          bars.push(el('div', { class: 'v-tap' + (t.wide ? ' wide' : ''), style: `left:${x};height:${h};${side === 'L' ? 'bottom:52%' : 'top:52%'}` }));
+        }
+      }
+      for (let b = 0; b * s.beatS <= DELAY_WINDOW_S; b++) bars.push(el('span', { class: 'v-beat', style: `left:${(b * s.beatS / DELAY_WINDOW_S * 100).toFixed(2)}%`, text: String(b) }));
+      box.replaceChildren(...bars);
+    }
+
+    function drawRotors(s, dt) {
+      if (layerKind !== 'rotary') {
+        layer.replaceChildren(...s.rotors.map((r) => el('div', { class: 'v-rotor' }, el('div', { class: 'disc' }, el('div', { class: 'arm' }), el('div', { class: 'hub' })), el('span', { class: 'cap' }))));
+        layerKind = 'rotary';
+        layer.angles = s.rotors.map(() => 0);
+      }
+      [...layer.children].forEach((node, i) => {
+        layer.angles[i] = (layer.angles[i] + s.rotors[i].hz * 360 * dt) % 360;
+        node.querySelector('.arm').style.transform = `rotate(${layer.angles[i].toFixed(1)}deg)`;
+        node.querySelector('.cap').textContent = `${s.rotors[i].name} · ${fmt(s.rotors[i].hz, 2)} Hz`;
+      });
+    }
+
+    function drawBig(s) {
+      if (layerKind !== 'big') { layer.replaceChildren(el('span', { class: 'v-big' }), el('div', { class: 'v-cents' }, el('div', { class: 'needle' }))); layerKind = 'big'; }
+      layer.querySelector('.v-big').textContent = s.big;
+      const needle = layer.querySelector('.needle');
+      needle.style.display = s.cents === null || s.cents === undefined ? 'none' : '';
+      if (s.cents !== null && s.cents !== undefined) needle.style.left = (50 + Math.max(-50, Math.min(50, s.cents))) + '%';
+    }
+
+    /** ctx: {type, d, p(id, fallback), label(id, fallback), tele, history:{gr}, bpm, t}. Returns the scene (for meters). */
+    function render(ctx, dt) {
+      const kind = kindOf(ctx.type);
+      const s = SCENES[kind] ? SCENES[kind](ctx) : { title: ctx.d.description || '', foot: '' };
+      title.textContent = s.title || '';
+      foot.textContent = s.foot || '';
+      svg.setAttribute('aria-label', s.title || '');
+      for (const k of Object.keys(parts)) parts[k].setAttribute('d', s[k] || '');
+      svg.style.display = s.taps || s.rotors || s.big !== undefined ? 'none' : '';
+      dot.style.display = s.dot ? '' : 'none';
+      if (s.dot) { dot.setAttribute('cx', s.dot[0].toFixed(1)); dot.setAttribute('cy', s.dot[1].toFixed(1)); }
+      if (s.taps) drawTaps(s);
+      else if (s.rotors) drawRotors(s, dt);
+      else if (s.big !== undefined) drawBig(s);
+      else if (layerKind) { layer.replaceChildren(); layerKind = ''; }
+      return s;
+    }
+
+    return { render };
+  }
+
+  global.HepViz = { create, kindOf };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -36,7 +36,8 @@
 
   /**
    * @param {HTMLElement} host
-   * @param {{onSelect(id: string|null): void, onInsert(cableKey: string, type: string): void, onRemove(id: string): void}} actions
+   * @param {{onSelect(id: string|null): void, onInsert(cableKey: string, type: string): void, onRemove(id: string): void,
+   *          onOpen(id: string): void}} actions
    */
   function create(host, actions) {
     let blocks = new Map(); // node id → { root, inM, outM, gr, cpu, read }
@@ -65,8 +66,12 @@
       const root = el('button', {
         class: 'block' + (selected ? ' sel' : ''), type: 'button', 'data-node': node.id,
         'aria-pressed': selected ? 'true' : 'false', 'aria-keyshortcuts': 'Delete',
-        onclick: () => actions.onSelect(node.id),
-        onkeydown: (e) => { if (e.key === 'Delete') { e.preventDefault(); actions.onRemove(node.id); } },
+        // A click re-renders the graph (new elements), so the browser's dblclick never fires: e.detail counts clicks.
+        onclick: (e) => (e.detail >= 2 ? actions.onOpen(node.id) : actions.onSelect(node.id)),
+        onkeydown: (e) => {
+          if (e.key === 'Delete') { e.preventDefault(); actions.onRemove(node.id); }
+          if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
+        },
       },
       el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { text: node.id })),
       el('span', { class: 'kind', text: d ? `${d.name} · ${d.category}` : node.type + ' (sconosciuto)' }),

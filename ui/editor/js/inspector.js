@@ -32,7 +32,7 @@
   /**
    * @param {HTMLElement} host
    * @param {{valueOf(node: string, param: string): number, setParam(node: string, param: string, v: number): void,
-   *          onRemove(id: string): void, budgetUs(): number}} api
+   *          onRemove(id: string): void, onOpen(id: string): void, budgetUs(): number}} api
    */
   function create(host, api) {
     let view = null; // { nodeId, controls: Map(paramId → control), meters }
@@ -89,6 +89,7 @@
         el('div', { class: 'insp-head' },
           el('div', { class: 'screw' }),
           el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono', text: `${node.id} · ${d.category}` })),
+          el('button', { class: 'mbtn primary', type: 'button', text: 'Editor', title: 'Apri l\'editor del blocco (doppio clic sul blocco)', onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: 'Rimuovi', onclick: () => api.onRemove(node.id) })),
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
         ...sections,

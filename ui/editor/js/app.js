@@ -104,17 +104,40 @@
     onSelect(id) { selected = id; renderGraph(); },
     onInsert: insert,
     onRemove: remove,
+    onOpen: (id) => openEditor(id),
   });
 
-  const inspector = window.HepInspector.create($('inspector'), {
-    valueOf: (n, p) => client.valueOf(n, p),
-    setParam(n, p, v) {
+  function setParam(n, p, v) {
       client.setParam(n, p, v);
       const node = graphDoc().nodes.find((x) => x.id === n);
       if (node) graphView.setReadout(n, readoutOf(Object.assign({}, node, { params: Object.assign({}, node.params, { [p]: v }) }), catalog().get(node.type)));
-    },
+  }
+
+  const inspector = window.HepInspector.create($('inspector'), {
+    valueOf: (n, p) => client.valueOf(n, p),
+    setParam,
     onRemove: remove,
-    budgetUs: () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0),
+    onOpen: openEditor,
+    budgetUs: () => budgetUs(),
+  });
+
+  const budgetUs = () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0);
+  const blockEditor = window.HepBlockEditor.create({
+    client, budgetUs, toast,
+    bpm: () => client.tempo(),
+    setParam(n, p, v) { setParam(n, p, v); inspector.refreshParams(); },
+  });
+  function openEditor(id) {
+    const node = graphDoc() && graphDoc().nodes.find((n) => n.id === id);
+    if (!node) return;
+    selected = id;
+    renderGraph();
+    blockEditor.open(node, catalog().get(node.type));
+  }
+
+  const tempoBar = window.HepTempoBar.create($('tempo'), {
+    bpm: () => client.tempo(),
+    setBpm: (bpm) => client.setTempo(bpm).catch((e) => toast('Tempo rifiutato\n' + describeError(e))),
   });
 
   function renderGraph() {
@@ -126,7 +149,7 @@
     graphView.render(g, cat, client.state.setup, selected, readoutOf);
     if (focused) graphView.focus(focused);
     $('graph-nodes').textContent = `Nodi ${g.nodes.length} / 64`;
-    $('graph-title').textContent = `Grafo segnale · ${g.io.inputs} IN · ${g.io.outputs} OUT`;
+    $('graph-title').textContent = `Grafo · ${g.io.inputs} IN · ${g.io.outputs} OUT`;
     $('preset-name').textContent = (g.name || 'senza nome').toUpperCase();
     $('preset-sub').textContent = `GRAFO · GENERAZIONE ${client.state.graph.generation}`;
     const node = selected && g.nodes.find((n) => n.id === selected);
@@ -201,9 +224,11 @@
     })
     .on('catalog', () => { renderLibrary(); renderGraph(); })
     .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); })
-    .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); })
+    .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
+    .on('tempo', () => tempoBar.refresh())
     .on('param', (m) => {
       inspector.refreshParams();
+      blockEditor.onParam(m);
       const node = graphDoc() && graphDoc().nodes.find((n) => n.id === m.node);
       if (node) graphView.setReadout(m.node, readoutOf(node, catalog().get(node.type)));
     })
@@ -215,6 +240,7 @@
       t.outputs.forEach((m, i) => portViews.out[i] && portViews.out[i].set(m));
       graphView.update(t);
       inspector.update(t);
+      blockEditor.onTelemetry(t);
       updateHeader(t);
     });
 

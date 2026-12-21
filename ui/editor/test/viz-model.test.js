@@ -1,0 +1,89 @@
+'use strict';
+// Run: node --test ui/editor/test/*.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const V = require('../js/viz-model.js');
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''} ${a} vs ${b}`);
+
+test('compressor curve: unity below the knee, 1/ratio above, engine knee value', () => {
+  near(V.compOut(-40, -24, 4, 6), -40, 1e-9, 'below');
+  near(V.compOut(-12, -24, 4, 6), -21, 1e-9, 'above');
+  near(V.compOut(-24, -24, 4, 6), -24 + (0.25 - 1) * 9 / 12, 1e-9, 'at threshold');
+});
+
+test('gate drops by its range below threshold; limiter never passes the ceiling', () => {
+  assert.equal(V.gateOut(-70, -58, -40), -110);
+  assert.equal(V.gateOut(-30, -58, -40), -30);
+  assert.equal(V.limiterOut(-0.5, 3, -1), -1);
+});
+
+test('RBJ biquads: peak gives its gain at centre, shelves their gain far on their side, pass filters −3 dB', () => {
+  const mag = (k, f) => 20 * Math.log10(V.biquadMag(k, f));
+  near(mag(V.rbj('peak', 1000, 1.4, 6), 1000), 6, 0.01, 'peak');
+  near(mag(V.rbj('lowShelf', 100, 0, -5), 20), -5, 0.3, 'low shelf');
+  near(mag(V.rbj('highShelf', 6000, 0, 4), 20000), 4, 0.4, 'high shelf');
+  near(mag(V.rbj('lowpass', 1000), 1000), -3.01, 0.05, 'lowpass');
+  near(mag(V.rbj('highpass', 1000), 1000), -3.01, 0.05, 'highpass');
+});
+
+test('flat EQ is flat; a mid boost shows where it is', () => {
+  const flat = V.eqResponse((id, d) => ({ hpf: 10, lpf: 23900 }[id] ?? (id.endsWith('gain') || id === 'output' ? 0 : d)), 60);
+  assert.ok(flat.filter((r) => r.f > 40 && r.f < 15000).every((r) => Math.abs(r.db) < 0.5));
+  const boosted = V.eqResponse((id, d) => (id === 'mid2_gain' ? 9 : id === 'hpf' ? 10 : id === 'lpf' ? 23900 : d), 120);
+  const peak = boosted.reduce((a, b) => (b.db > a.db ? b : a));
+  assert.ok(peak.f > 900 && peak.f < 1600, `peak at ${peak.f}`);
+});
+
+test('phaser all-pass notches: two stages make one notch near the corner frequency', () => {
+  const r = V.phaserResponse(700, 2, 0.5, 300);
+  const notch = r.reduce((a, b) => (b.db < a.db ? b : a));
+  near(notch.f, 700, 80, 'notch');
+  assert.ok(notch.db < -30);
+});
+
+test('flanger comb: first notch at 1/(2·delay) without feedback', () => {
+  const r = V.combResponse(1, 0, 0.5, 400);
+  const low = r.filter((x) => x.f < 800).reduce((a, b) => (b.db < a.db ? b : a));
+  near(low.f, 500, 25);
+});
+
+test('tempo: divisions and synced LFO rate', () => {
+  near(V.divisionSeconds('1/4', 120), 0.5, 1e-12);
+  near(V.divisionSeconds('1/8.', 120), 0.375, 1e-12);
+  near(V.lfoHz(true, '1/8', 120, 0.3), 4, 1e-12);
+  near(V.lfoHz(false, '1/8', 120, 0.3), 0.3, 1e-12);
+});
+
+test('LFO shapes stay within ±1', () => {
+  for (const s of ['Sine', 'Triangle', 'Square', 'S&H', 'Log']) {
+    for (let i = 0; i < 100; i++) assert.ok(Math.abs(V.lfo(s, i / 37)) <= 1 + 1e-12, s);
+  }
+});
+
+test('drive harmonics: hard clipping has stronger odd harmonics than a boost; fuzz bias adds even ones', () => {
+  const dist = V.harmonics(V.driveCurve('Distortion', 8, 0), 8);
+  const boost = V.harmonics(V.driveCurve('Boost', 1, 0), 8);
+  assert.ok(dist[2] > boost[2] + 0.05);
+  const fuzz = V.harmonics(V.driveCurve('Fuzz', 8, 60), 8);
+  assert.ok(fuzz[1] > 0.02, `H2 ${fuzz[1]}`);
+});
+
+test('delay taps: digital repeats every time, ping-pong alternates, multitap fractions, dual ratio', () => {
+  const d = V.delayTaps({ model: 'Digital', timeS: 0.5, feedback: 0.5, pingPong: false, maxS: 3 });
+  assert.deepEqual(d.slice(0, 3).map((t) => t.t), [0.5, 1, 1.5]);
+  near(d[1].amp, 0.5, 1e-12);
+  const pp = V.delayTaps({ model: 'Digital', timeS: 0.5, feedback: 0.5, pingPong: true, maxS: 3 });
+  assert.deepEqual(pp.slice(0, 2).map((t) => t.side), ['L', 'R']);
+  const mt = V.delayTaps({ model: 'Multitap', timeS: 0.4, feedback: 0.3, maxS: 3 });
+  assert.deepEqual(mt.slice(0, 4).map((t) => +t.t.toFixed(3)), [0.1, 0.3, 0.4, 0.6]);
+  const dual = V.delayTaps({ model: 'Dual', timeS: 0.4, feedback: 0.3, ratio: 75, maxS: 3 });
+  assert.ok(dual.some((t) => t.side === 'R' && Math.abs(t.t - 0.3) < 1e-9));
+});
+
+test('reverb envelope reaches −60 dB at RT60 after the pre-delay', () => {
+  assert.equal(V.reverbEnvelope(0.01, 2, 0.02), 0);
+  near(20 * Math.log10(V.reverbEnvelope(2.02, 2, 0.02)), -60, 0.01);
+  assert.equal(V.earlyReflections('Plate', 0.02, 50).length, 0);
+  assert.ok(V.earlyReflections('Room', 0.02, 50).length > 0);
+});
