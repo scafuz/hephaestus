@@ -19,9 +19,12 @@
 #include "hep/engine/nodes/wah_node.hpp"
 #include "hep/engine/nodes/eq_node.hpp"
 #include "hep/engine/nodes/limiter_node.hpp"
+#include "hep/engine/nodes/mix_node.hpp"
 #include "hep/engine/nodes/pan_node.hpp"
 #include "hep/engine/nodes/reverb_node.hpp"
+#include "hep/engine/nodes/split_node.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -33,6 +36,8 @@ NodeRegistry NodeRegistry::withBuiltins() {
     // Mono effects are wrapped so that config "channels": 2 runs them as dual mono.
     r.add(nodes::GainNode::kTypeId, &nodes::GainNode::create);
     r.add(nodes::PanNode::kTypeId, &nodes::PanNode::create);
+    r.add(nodes::SplitNode::kTypeId, &nodes::SplitNode::create);
+    r.add(nodes::MixNode::kTypeId, &nodes::MixNode::create);
     r.add(nodes::GateNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::GateNode::create));
     r.add(nodes::CompNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CompNode::create));
     r.add(nodes::DriveNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::DriveNode::create));
@@ -98,11 +103,20 @@ std::vector<std::string> NodeRegistry::typeIds() const {
 
 std::uint32_t configUint(const NodeConfig& config, std::string_view key, std::uint32_t fallback,
                          std::uint32_t minValue, std::uint32_t maxValue) {
+    checkConfigKeys(config, {key});
+    return configUintValue(config, key, fallback, minValue, maxValue);
+}
+
+void checkConfigKeys(const NodeConfig& config, std::initializer_list<std::string_view> known) {
     for (const auto& [k, v] : config) {
-        if (k != key) {
+        if (std::find(known.begin(), known.end(), k) == known.end()) {
             throw std::invalid_argument("unknown config key '" + k + "'");
         }
     }
+}
+
+std::uint32_t configUintValue(const NodeConfig& config, std::string_view key, std::uint32_t fallback,
+                              std::uint32_t minValue, std::uint32_t maxValue) {
     const auto it = config.find(key);
     if (it == config.end()) {
         return fallback;

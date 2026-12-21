@@ -9,6 +9,8 @@ add_library(hep_engine STATIC
     src/telemetry.cpp
     src/nodes/gain_node.cpp
     src/nodes/pan_node.cpp
+    src/nodes/split_node.cpp
+    src/nodes/mix_node.cpp
     src/nodes/drive_node.cpp
     src/nodes/amp_node.cpp
     src/nodes/dual_mono_node.cpp

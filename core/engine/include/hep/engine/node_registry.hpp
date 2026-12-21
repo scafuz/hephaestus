@@ -4,6 +4,7 @@
 #include "hep/engine/node.hpp"
 
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <string>
@@ -46,5 +47,13 @@ private:
 // when absent. Throws std::invalid_argument when present but invalid.
 std::uint32_t configUint(const NodeConfig& config, std::string_view key, std::uint32_t fallback,
                          std::uint32_t minValue, std::uint32_t maxValue);
+
+// For types with several config keys: every key of config must be one of
+// `known` (std::invalid_argument otherwise) ...
+void checkConfigKeys(const NodeConfig& config, std::initializer_list<std::string_view> known);
+
+// ... then each is read like configUint, without the key check.
+std::uint32_t configUintValue(const NodeConfig& config, std::string_view key, std::uint32_t fallback,
+                              std::uint32_t minValue, std::uint32_t maxValue);
 
 } // namespace hep

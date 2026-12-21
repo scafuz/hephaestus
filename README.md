@@ -98,6 +98,7 @@ Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la consol
 | Modulazioni | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF sul wet), `hep.phaser` (Classic 4–12 stadi, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; anche auto-pan), `hep.rotary` (cabinet aperto/chiuso, distanza microfoni) |
 | Delay, riverbero | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter, ducking, width), `hep.reverb` (FDN a 16 linee: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in secondi) |
 | Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.tuner`, `hep.gain`, `hep.pan` |
+| Routing | `hep.split` (manda il segnale a 2–8 rami paralleli, mono o stereo), `hep.mix` (somma i rami, ognuno col suo livello da −60 dB = muto a +12 dB, più il livello d'uscita); config `branches` e `channels`, la porta del ramo b, canale c è `b × channels + c` |
 
 Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi.
 
