@@ -1,4 +1,5 @@
 #include "hep/engine/node_registry.hpp"
+#include "hep/engine/nodes/amp_node.hpp"
 #include "hep/engine/nodes/cabsim_node.hpp"
 #include "hep/engine/nodes/comp_node.hpp"
 #include "hep/engine/nodes/delay_node.hpp"
@@ -34,6 +35,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::GateNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::GateNode::create));
     r.add(nodes::CompNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CompNode::create));
     r.add(nodes::DriveNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::DriveNode::create));
+    r.add(nodes::AmpNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::AmpNode::create));
     r.add(nodes::CabSimNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CabSimNode::create));
     r.add(nodes::IrNode::kTypeId, AssetNodeFactory(&nodes::IrNode::create));
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);

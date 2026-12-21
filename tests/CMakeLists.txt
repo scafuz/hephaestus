@@ -37,6 +37,7 @@ add_executable(hep_tests
     unit/test_reverb.cpp
     unit/test_convolver.cpp
     unit/test_impulse.cpp
+    unit/test_amp.cpp
 )
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::control hep::offline nlohmann_json::nlohmann_json

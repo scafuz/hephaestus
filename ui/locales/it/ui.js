@@ -134,6 +134,7 @@
           footFree: 'libero → {hz} Hz',
         },
         drive: { title: 'Curva di trasferimento · spettro armoniche H1–H8', foot: '{model} · H3 {h3} dB rispetto alla fondamentale' },
+        amp: { title: 'Tone stack · presence e depth · 0 dB sulla banda più forte', foot: '{model} · {stages} stadi a triodo · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',
           foot: '{model} · RT60 {rt60} s · predelay {ms} ms',

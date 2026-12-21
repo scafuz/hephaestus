@@ -30,7 +30,7 @@
 
   const kindOf = (type) => ({
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
-    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.reverb': 'reverb',
+    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch',
   })[type] || 'none';
 
@@ -139,6 +139,16 @@
     };
   }
 
+  function ampScene(c) {
+    const model = c.label('model', 'Crunch');
+    const s = responseScene(M.ampResponse(model, c.p, RESPONSE_POINTS));
+    const sag = c.tele && c.tele.meters.sag !== undefined ? c.tele.meters.sag : 0;
+    return Object.assign(s, {
+      title: T('amp.title'),
+      foot: T('amp.foot', { model: c.text('model', model), stages: M.ampStages(model), gain: fmt(c.p('gain', 5)), master: fmt(c.p('master', 5)), sag: fmt(sag) }),
+    });
+  }
+
   function reverbScene(c) {
     const decayParam = c.d.params.find((q) => q.id === 'decay');
     const rt60 = decayParam && decayParam.unit === 's' ? c.p('decay', 2) : 0.3 + c.p('decay', 60) / 100 * 5;
@@ -197,7 +207,7 @@
     return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: T('pitch.title'), foot: T('pitch.foot', { detune: fmt(c.p('detune', 0)), mix: Math.round(c.p('mix', 50)) }) };
   }
 
-  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

@@ -101,3 +101,25 @@ test('reverb envelope reaches −60 dB at RT60 after the pre-delay', () => {
   assert.equal(V.earlyReflections('Plate', 0.02, 50).length, 0);
   assert.ok(V.earlyReflections('Room', 0.02, 50).length > 0);
 });
+
+test('amp tone stack: same analytic response as the engine, scooped family, knobs act on their bands', () => {
+  near(V.toneStackDb('american', 0.5, 0.5, 0.5, 500), -20.155, 0.01, 'american noon 500 Hz (engine value)');
+  near(V.toneStackDb('british', 0.5, 0.5, 0.5, 1000), -8.038, 0.01, 'british noon 1 kHz (engine value)');
+  const dip = (fam) => V.toneStackDb(fam, 0.5, 0.5, 0.5, 500) - Math.max(V.toneStackDb(fam, 0.5, 0.5, 0.5, 80), V.toneStackDb(fam, 0.5, 0.5, 0.5, 5000));
+  assert.ok(dip('american') < dip('british') - 3, `dips ${dip('american')} ${dip('british')}`);
+  assert.ok(V.toneStackDb('modern', 1, 0.5, 0.5, 80) > V.toneStackDb('modern', 0, 0.5, 0.5, 80) + 6);
+  assert.ok(V.toneStackDb('bass', 0.5, 0.5, 1, 4000) > V.toneStackDb('bass', 0.5, 0.5, 0, 4000) + 6);
+});
+
+test('amp response: normalised to 0 dB at its peak; presence lifts the highs, depth the lows', () => {
+  const knobs = (over) => (id, d) => (id in over ? over[id] : d);
+  const at = (r, f) => r.reduce((a, b) => (Math.abs(b.f - f) < Math.abs(a.f - f) ? b : a)).db;
+  const noon = V.ampResponse('Crunch', knobs({}), 120);
+  near(Math.max(...noon.map((r) => r.db)), 0, 1e-9);
+  const bright = V.ampResponse('Crunch', knobs({ presence: 10 }), 120);
+  assert.ok(at(bright, 6000) - at(bright, 300) > at(noon, 6000) - at(noon, 300) + 6);
+  const deep = V.ampResponse('Crunch', knobs({ depth: 10 }), 120);
+  assert.ok(at(deep, 100) - at(deep, 1000) > at(noon, 100) - at(noon, 1000) + 6);
+  assert.equal(V.ampStages('High Gain'), 4);
+  assert.equal(V.ampStages('unknown'), 3, 'unknown models fall back to Crunch');
+});

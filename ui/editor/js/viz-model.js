@@ -185,6 +185,83 @@
     return mags.map((m) => m / (mags[0] || 1));
   }
 
+  // --- amp -------------------------------------------------------------------
+
+  // Tone-stack component values of core/dsp/include/hep/dsp/tone_stack.hpp (keep in step):
+  // [R1 treble, R2 bass, R3 mid, R4, C1, C2, C3] in ohms and farads.
+  const TONE_STACKS = {
+    american: [250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9],
+    british: [220e3, 1e6, 22e3, 33e3, 470e-12, 22e-9, 22e-9],
+    topBoost: [1e6, 1e6, 10e3, 100e3, 50e-12, 22e-9, 22e-9],
+    modern: [250e3, 1e6, 25e3, 100e3, 250e-12, 47e-9, 22e-9],
+    bass: [250e3, 1e6, 25e3, 47e3, 470e-12, 47e-9, 22e-9],
+  };
+  // Per model of core/engine/src/nodes/amp_models.hpp: stack family, preamp stages, presence and depth corners.
+  const AMP_MODELS = {
+    clean: { stack: 'american', stages: 2, presenceHz: 4000, depthHz: 100 },
+    chime: { stack: 'topBoost', stages: 3, presenceHz: 3500, depthHz: 110 },
+    crunch: { stack: 'british', stages: 3, presenceHz: 3500, depthHz: 110 },
+    lead: { stack: 'british', stages: 4, presenceHz: 3500, depthHz: 100 },
+    'high gain': { stack: 'modern', stages: 4, presenceHz: 3500, depthHz: 90 },
+    bass: { stack: 'bass', stages: 2, presenceHz: 3000, depthHz: 70 },
+  };
+  const AMP_FEEDBACK_DB_PER_STEP = 1.6; // presence/depth: ±8 dB around noon
+  const AMP_DEPTH_Q = 0.8;
+
+  const ampModel = (label) => AMP_MODELS[String(label || 'Crunch').toLowerCase()] || AMP_MODELS.crunch;
+  const audioTaper = (x) => (Math.pow(10, 2 * clamp(x, 0, 1)) - 1) / 99;
+
+  /** s-domain polynomials {b, a} (lowest power first) of the passive tone stack, knobs 0..1 (bass on an audio taper). */
+  function toneStackPoly(parts, bass, mid, treble) {
+    const [R1, R2, R3, R4, C1, C2, C3] = parts;
+    const l = audioTaper(bass), m = clamp(mid, 0, 1), t = clamp(treble, 0, 1);
+    const C123 = C1 * C2 * C3;
+    const b1 = t * C1 * R1 + m * C3 * R3 + l * (C1 * R2 + C2 * R2) + (C1 * R3 + C2 * R3);
+    const b2 = t * (C1 * C2 * R1 * R4 + C1 * C3 * R1 * R4) - m * m * (C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3)
+      + m * (C1 * C3 * R1 * R3 + C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3) + l * (C1 * C2 * R1 * R2 + C1 * C2 * R2 * R4 + C1 * C3 * R2 * R4)
+      + l * m * (C1 * C3 * R2 * R3 + C2 * C3 * R2 * R3) + (C1 * C2 * R1 * R3 + C1 * C2 * R3 * R4 + C1 * C3 * R3 * R4);
+    const b3 = C123 * (l * m * (R1 * R2 * R3 + R2 * R3 * R4) - m * m * (R1 * R3 * R3 + R3 * R3 * R4) + m * (R1 * R3 * R3 + R3 * R3 * R4)
+      + t * R1 * R3 * R4 - t * m * R1 * R3 * R4 + t * l * R1 * R2 * R4);
+    const a1 = (C1 * R1 + C1 * R3 + C2 * R3 + C2 * R4 + C3 * R4) + m * C3 * R3 + l * (C1 * R2 + C2 * R2);
+    const a2 = m * (C1 * C3 * R1 * R3 - C2 * C3 * R3 * R4 + C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3) + l * m * (C1 * C3 * R2 * R3 + C2 * C3 * R2 * R3)
+      - m * m * (C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3) + l * (C1 * C2 * R2 * R4 + C1 * C2 * R1 * R2 + C1 * C3 * R2 * R4 + C2 * C3 * R2 * R4)
+      + (C1 * C2 * R1 * R4 + C1 * C3 * R1 * R4 + C1 * C2 * R3 * R4 + C1 * C2 * R1 * R3 + C1 * C3 * R3 * R4 + C2 * C3 * R3 * R4);
+    const a3 = C123 * (l * m * (R1 * R2 * R3 + R2 * R3 * R4) - m * m * (R1 * R3 * R3 + R3 * R3 * R4) + m * (R3 * R3 * R4 + R1 * R3 * R3 - R1 * R3 * R4)
+      + l * R1 * R2 * R4 + R1 * R3 * R4);
+    return { b: [0, b1, b2, b3], a: [1, a1, a2, a3] };
+  }
+
+  /** |H(j2πf)| in dB of a tone-stack family ('american', 'british', 'topBoost', 'modern', 'bass'). */
+  function toneStackDb(family, bass, mid, treble, f) {
+    const { b, a } = toneStackPoly(TONE_STACKS[family] || TONE_STACKS.british, bass, mid, treble);
+    const w = 2 * Math.PI * f;
+    // s = jw: powers 1, jw, −w², −jw³
+    const eval3 = (k) => ({ re: k[0] - k[2] * w * w, im: k[1] * w - k[3] * w * w * w });
+    const n = eval3(b), d = eval3(a);
+    return db(Math.hypot(n.re, n.im) / Math.hypot(d.re, d.im));
+  }
+
+  /**
+   * Response of an amp model's tone stack plus presence and depth, in dB, normalised
+   * so its loudest point is 0 dB; `p(id, fallback)` reads the 0..10 knobs.
+   */
+  function ampResponse(model, p, n) {
+    const m = ampModel(model);
+    const fb = (id) => (clamp(p(id, 5), 0, 10) - 5) * AMP_FEEDBACK_DB_PER_STEP;
+    const presence = rbj('highShelf', m.presenceHz, 0, fb('presence'));
+    const depth = rbj('peak', m.depthHz, AMP_DEPTH_Q, fb('depth'));
+    const knob = (id) => clamp(p(id, 5), 0, 10) / 10;
+    const raw = freqs(n).map((f) => ({
+      f,
+      db: toneStackDb(m.stack, knob('bass'), knob('mid'), knob('treble'), f) + db(biquadMag(presence, f)) + db(biquadMag(depth, f)),
+    }));
+    const top = Math.max(...raw.map((r) => r.db));
+    return raw.map((r) => ({ f: r.f, db: r.db - top }));
+  }
+
+  /** Preamp stage count of a model (for the readout). */
+  const ampStages = (model) => ampModel(model).stages;
+
   // --- delay / reverb ----------------------------------------------------------
 
   /**
@@ -230,7 +307,7 @@
   const api = {
     SR, DB_FLOOR, compOut, gateOut, limiterOut, staticCurve, rbj, biquadMag, freqs, eqResponse, bandpassResponse,
     phaserResponse, combResponse, lfo, divisionSeconds, lfoHz, driveCurve, harmonics, delayTaps, reverbEnvelope,
-    earlyReflections,
+    earlyReflections, toneStackDb, ampResponse, ampStages,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepVizModel = api;
