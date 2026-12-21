@@ -20,7 +20,7 @@ public:
     enum Param : std::uint32_t { kSpeed = 0, kHornSlow, kHornFast, kDrumSlow, kDrumFast, kAccel, kDrive, kBalance, kWidth, kMix };
     enum Speed : std::uint32_t { kSlow = 0, kFast, kBrake };
 
-    RotaryNode();
+    explicit RotaryNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -42,6 +42,7 @@ private:
     void updateInertia() noexcept;
 
     NodeDescriptor descriptor_;
+    std::uint32_t inputs_ = 1;
     double sampleRate_ = 48000.0;
     Speed speed_ = kSlow;
     double hornSlow_ = 0.8, hornFast_ = 6.6, drumSlow_ = 0.7, drumFast_ = 5.8;

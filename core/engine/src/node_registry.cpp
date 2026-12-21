@@ -3,6 +3,7 @@
 #include "hep/engine/nodes/comp_node.hpp"
 #include "hep/engine/nodes/delay_node.hpp"
 #include "hep/engine/nodes/drive_node.hpp"
+#include "hep/engine/nodes/dual_mono_node.hpp"
 #include "hep/engine/nodes/gain_node.hpp"
 #include "hep/engine/nodes/gate_node.hpp"
 #include "hep/engine/nodes/tuner_node.hpp"
@@ -26,24 +27,25 @@ namespace hep {
 
 NodeRegistry NodeRegistry::withBuiltins() {
     NodeRegistry r;
+    // Mono effects are wrapped so that config "channels": 2 runs them as dual mono.
     r.add(nodes::GainNode::kTypeId, &nodes::GainNode::create);
     r.add(nodes::PanNode::kTypeId, &nodes::PanNode::create);
-    r.add(nodes::GateNode::kTypeId, &nodes::GateNode::create);
-    r.add(nodes::CompNode::kTypeId, &nodes::CompNode::create);
-    r.add(nodes::DriveNode::kTypeId, &nodes::DriveNode::create);
-    r.add(nodes::CabSimNode::kTypeId, &nodes::CabSimNode::create);
+    r.add(nodes::GateNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::GateNode::create));
+    r.add(nodes::CompNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CompNode::create));
+    r.add(nodes::DriveNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::DriveNode::create));
+    r.add(nodes::CabSimNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CabSimNode::create));
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);
     r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
     r.add(nodes::LimiterNode::kTypeId, &nodes::LimiterNode::create);
-    r.add(nodes::EqNode::kTypeId, &nodes::EqNode::create);
-    r.add(nodes::WahNode::kTypeId, &nodes::WahNode::create);
+    r.add(nodes::EqNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::EqNode::create));
+    r.add(nodes::WahNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::WahNode::create));
     r.add(nodes::ChorusNode::kTypeId, &nodes::ChorusNode::create);
     r.add(nodes::FlangerNode::kTypeId, &nodes::FlangerNode::create);
     r.add(nodes::PhaserNode::kTypeId, &nodes::PhaserNode::create);
     r.add(nodes::TremoloNode::kTypeId, &nodes::TremoloNode::create);
     r.add(nodes::RotaryNode::kTypeId, &nodes::RotaryNode::create);
-    r.add(nodes::PitchNode::kTypeId, &nodes::PitchNode::create);
-    r.add(nodes::TunerNode::kTypeId, &nodes::TunerNode::create);
+    r.add(nodes::PitchNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::PitchNode::create));
+    r.add(nodes::TunerNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::TunerNode::create));
     return r;
 }
 

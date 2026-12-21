@@ -14,7 +14,7 @@ public:
     static constexpr const char* kTypeId = "hep.pan";
     enum Param : std::uint32_t { kPan = 0 };
 
-    PanNode();
+    explicit PanNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -25,6 +25,7 @@ public:
 
 private:
     NodeDescriptor descriptor_;
+    std::uint32_t inputs_ = 1;
     dsp::LinearSmoother left_;
     dsp::LinearSmoother right_;
 };

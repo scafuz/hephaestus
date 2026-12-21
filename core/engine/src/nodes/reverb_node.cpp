@@ -1,4 +1,5 @@
 #include "hep/engine/nodes/reverb_node.hpp"
+#include "hep/engine/node_registry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,14 +16,16 @@ constexpr float kAllpassGain = 0.5f;
 constexpr float kInputGain = 0.015f; // 8 combs summed with high feedback: keep unity-ish loudness
 constexpr double kMaxPreDelayMs = 200.0;
 
-NodeDescriptor makeDescriptor() {
+NodeDescriptor makeDescriptor(std::uint32_t inputs) {
     NodeDescriptor d;
     d.typeId = ReverbNode::kTypeId;
     d.name = "Reverb";
     d.category = "reverb";
     d.description = "Stereo room/hall reverb";
-    d.numInputs = 1;
+    d.numInputs = inputs; // 2: stereo in, the dry path keeps the image
     d.numOutputs = 2;
+    d.maxChannels = 2;
+    if (inputs == 2) d.inputNames = {"L", "R"};
     d.outputNames = {"L", "R"};
     d.params = {
         continuousParam("decay", "Decay", "%", 0.0, 100.0, 60.0, kSmoothingMs).withDecimals(0)
@@ -42,9 +45,11 @@ std::uint32_t scaled(std::uint32_t samples44k, double sampleRate) {
 
 } // namespace
 
-ReverbNode::ReverbNode() : descriptor_(makeDescriptor()) {}
+ReverbNode::ReverbNode(std::uint32_t inputs) : descriptor_(makeDescriptor(inputs)), inputs_(inputs) {}
 
-std::unique_ptr<Node> ReverbNode::create(const NodeConfig&) { return std::make_unique<ReverbNode>(); }
+std::unique_ptr<Node> ReverbNode::create(const NodeConfig& config) {
+    return std::make_unique<ReverbNode>(configUint(config, "channels", 1, 1, 2));
+}
 
 void ReverbNode::prepare(const PrepareSpec& spec) {
     sampleRate_ = spec.sampleRate;
@@ -106,11 +111,12 @@ float ReverbNode::runSide(Side& side, float input, float feedback, float damp) n
 }
 
 void ReverbNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
-    const float* x = in.channels[0];
+    const float* inL = in.channels[0];
+    const float* inR = in.channels[inputs_ == 2 ? 1 : 0];
     float* outL = out.channels[0];
     float* outR = out.channels[1];
     for (std::uint32_t i = 0; i < ctx.frames; ++i) {
-        preDelay_.write(x[i]);
+        preDelay_.write(0.5f * (inL[i] + inR[i]));
         const float pre = preDelay_.readFractional(preDelaySamples_.next()) * kInputGain;
         const auto fb = static_cast<float>(feedback_.next());
         const auto damp = static_cast<float>(damp_.next());
@@ -120,9 +126,8 @@ void ReverbNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
         const float wet1 = 0.5f * (1.0f + w);
         const float wet2 = 0.5f * (1.0f - w);
         const auto wet = static_cast<float>(mix_.next());
-        const float dry = x[i] * (1.0f - wet);
-        outL[i] = dry + wet * (l * wet1 + r * wet2);
-        outR[i] = dry + wet * (r * wet1 + l * wet2);
+        outL[i] = inL[i] * (1.0f - wet) + wet * (l * wet1 + r * wet2);
+        outR[i] = inR[i] * (1.0f - wet) + wet * (r * wet1 + l * wet2);
     }
 }
 

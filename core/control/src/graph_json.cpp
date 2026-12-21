@@ -266,6 +266,7 @@ json descriptorToJson(const NodeDescriptor& d) {
             {"description", d.description},
             {"inputs", d.numInputs},
             {"outputs", d.numOutputs},
+            {"maxChannels", d.maxChannels},
             {"inputNames", portNames(d.inputNames, d.numInputs, "In")},
             {"outputNames", portNames(d.outputNames, d.numOutputs, "Out")},
             {"params", std::move(params)},

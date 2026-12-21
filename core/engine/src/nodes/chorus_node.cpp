@@ -1,4 +1,5 @@
 #include "hep/engine/nodes/chorus_node.hpp"
+#include "hep/engine/node_registry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,14 +10,16 @@ namespace {
 constexpr double kSmoothingMs = 30.0;
 constexpr double kMaxDepthMs = 5.0; // depth 100 % = ±5 ms
 
-NodeDescriptor makeDescriptor() {
+NodeDescriptor makeDescriptor(std::uint32_t inputs) {
     NodeDescriptor d;
     d.typeId = ChorusNode::kTypeId;
     d.name = "Chorus";
     d.category = "modulation";
     d.description = "Stereo chorus, two modulated voices";
-    d.numInputs = 1;
+    d.numInputs = inputs; // 2: stereo in, the dry path keeps the image
     d.numOutputs = 2;
+    d.maxChannels = 2;
+    if (inputs == 2) d.inputNames = {"L", "R"};
     d.outputNames = {"L", "R"};
     d.params = {
         continuousParam("rate", "Rate", "Hz", 0.05, 8.0, 0.8, 0.0).withTaper(ParamTaper::Logarithmic).withDecimals(2),
@@ -37,9 +40,11 @@ NodeDescriptor makeDescriptor() {
 
 } // namespace
 
-ChorusNode::ChorusNode() : descriptor_(makeDescriptor()) {}
+ChorusNode::ChorusNode(std::uint32_t inputs) : descriptor_(makeDescriptor(inputs)), inputs_(inputs) {}
 
-std::unique_ptr<Node> ChorusNode::create(const NodeConfig&) { return std::make_unique<ChorusNode>(); }
+std::unique_ptr<Node> ChorusNode::create(const NodeConfig& config) {
+    return std::make_unique<ChorusNode>(configUint(config, "channels", 1, 1, 2));
+}
 
 void ChorusNode::prepare(const PrepareSpec& spec) {
     sampleRate_ = spec.sampleRate;
@@ -80,7 +85,7 @@ void ChorusNode::setParam(std::uint32_t paramIndex, double value) noexcept {
 }
 
 void ChorusNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
-    const float* x = in.channels[0];
+    const float* xs[2] = {in.channels[0], in.channels[inputs_ == 2 ? 1 : 0]};
     const double msToSamples = sampleRate_ * 0.001;
     for (std::uint32_t i = 0; i < ctx.frames; ++i) {
         const double centre = delayMs_.next();
@@ -92,8 +97,9 @@ void ChorusNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
         for (int c = 0; c < 2; ++c) {
             const auto mod = static_cast<double>(dsp::Lfo::at(shape_, phase + (c == 0 ? 0.0 : spread_)));
             const float wet = tone_[c].process(line_[c].readFractional((centre + depth * mod) * msToSamples - 1.0));
-            line_[c].write(x[i] + fb * wet);
-            out.channels[c][i] = x[i] + mix * (wet - x[i]);
+            const float x = xs[c][i];
+            line_[c].write(x + fb * wet);
+            out.channels[c][i] = x + mix * (wet - x);
         }
     }
 }

@@ -1,4 +1,5 @@
 #include "hep/engine/nodes/delay_node.hpp"
+#include "hep/engine/node_registry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,14 +12,16 @@ constexpr double kTimeGlideMs = 120.0;
 constexpr double kMaxFeedback = 0.95;
 constexpr double kTailFloorDb = -60.0;
 
-NodeDescriptor makeDescriptor() {
+NodeDescriptor makeDescriptor(std::uint32_t inputs) {
     NodeDescriptor d;
     d.typeId = DelayNode::kTypeId;
     d.name = "Delay";
     d.category = "delay";
     d.description = "Stereo delay with damped repeats";
-    d.numInputs = 1;
+    d.numInputs = inputs; // 2: stereo in, the dry path keeps the image
     d.numOutputs = 2;
+    d.maxChannels = 2;
+    if (inputs == 2) d.inputNames = {"L", "R"};
     d.outputNames = {"L", "R"};
     d.params = {
         continuousParam("time_ms", "Time", "ms", 20.0, DelayNode::kMaxTimeMs, 380.0, kTimeGlideMs)
@@ -34,9 +37,11 @@ NodeDescriptor makeDescriptor() {
 
 } // namespace
 
-DelayNode::DelayNode() : descriptor_(makeDescriptor()) {}
+DelayNode::DelayNode(std::uint32_t inputs) : descriptor_(makeDescriptor(inputs)), inputs_(inputs) {}
 
-std::unique_ptr<Node> DelayNode::create(const NodeConfig&) { return std::make_unique<DelayNode>(); }
+std::unique_ptr<Node> DelayNode::create(const NodeConfig& config) {
+    return std::make_unique<DelayNode>(configUint(config, "channels", 1, 1, 2));
+}
 
 void DelayNode::prepare(const PrepareSpec& spec) {
     sampleRate_ = spec.sampleRate;
@@ -76,7 +81,8 @@ void DelayNode::setParam(std::uint32_t paramIndex, double value) noexcept {
 }
 
 void DelayNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
-    const float* x = in.channels[0];
+    const float* inL = in.channels[0];
+    const float* inR = in.channels[inputs_ == 2 ? 1 : 0];
     float* outL = out.channels[0];
     float* outR = out.channels[1];
     for (std::uint32_t i = 0; i < ctx.frames; ++i) {
@@ -87,16 +93,17 @@ void DelayNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus ou
         const float r = right_.readFractional(t);
         const float fbL = dampL_.process(l) * fb;
         const float fbR = dampR_.process(r) * fb;
+        const float xl = inL[i];
+        const float xr = inR[i];
         if (pingPong_) {
-            left_.write(x[i] + fbR); // input enters left, repeats bounce L→R→L
+            left_.write(0.5f * (xl + xr) + fbR); // input enters left, repeats bounce L→R→L
             right_.write(fbL);
         } else {
-            left_.write(x[i] + fbL);
-            right_.write(x[i] + fbR);
+            left_.write(xl + fbL);
+            right_.write(xr + fbR);
         }
-        const float dry = x[i] * (1.0f - wet);
-        outL[i] = dry + l * wet;
-        outR[i] = dry + r * wet;
+        outL[i] = xl * (1.0f - wet) + l * wet;
+        outR[i] = xr * (1.0f - wet) + r * wet;
     }
 }
 

@@ -56,7 +56,7 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 {
   "type": "hep.gain", "name": "Gain", "category": "utility", "version": 1,
   "description": "Level, mute and polarity, smoothed",
-  "inputs": 1, "outputs": 1, "inputNames": ["In 1"], "outputNames": ["Out 1"],
+  "inputs": 1, "outputs": 1, "maxChannels": 16, "inputNames": ["In 1"], "outputNames": ["Out 1"],
   "params": [
     { "id": "gain_db", "name": "Gain", "unit": "dB", "type": "continuous",
       "min": -120, "max": 24, "default": 0, "taper": "linear", "step": 0.1, "decimals": 1,
@@ -69,6 +69,7 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 
 - `type`: `continuous`, `bool`, `enum` (valore = indice dell'etichetta) o `trigger` (impulso, es. tap tempo).
 - `taper`: `linear` o `log`. Con `log` (frequenze, tempi) la corsa del controllo è logaritmica: usa `Hep.param.toNormalized` / `fromNormalized`.
+- `maxChannels`: il valore più alto accettato per `config.channels` del nodo (1 = disposizione fissa). Con `channels: 2` un nodo a un ingresso prende una coppia stereo; `inputs`/`outputs` del catalogo restano quelli della configurazione di base.
 - `group`: sezione del pannello (`""` = principale, poi per esempio "Tone" o "Advanced"), nell'ordine di dichiarazione.
 - `meters`: valori propri del modulo (riduzione di guadagno, cent del tuner…), letti in `telemetry.nodes[id].meters`. `kind` è `level`, `gainReduction` o `value`.
 

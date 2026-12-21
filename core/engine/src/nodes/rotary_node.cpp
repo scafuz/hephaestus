@@ -1,4 +1,5 @@
 #include "hep/engine/nodes/rotary_node.hpp"
+#include "hep/engine/node_registry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,14 +16,16 @@ constexpr float kDrumAm = 0.25f;
 constexpr double kDrumInertia = 3.0;  // the drum is heavier
 constexpr double kTwoPi = 6.283185307179586;
 
-NodeDescriptor makeDescriptor() {
+NodeDescriptor makeDescriptor(std::uint32_t inputs) {
     NodeDescriptor d;
     d.typeId = RotaryNode::kTypeId;
     d.name = "Rotary";
     d.category = "modulation";
     d.description = "Rotating speaker: horn and drum, two speeds";
-    d.numInputs = 1;
+    d.numInputs = inputs; // 2: stereo in, the dry path keeps the image
     d.numOutputs = 2;
+    d.maxChannels = 2;
+    if (inputs == 2) d.inputNames = {"L", "R"};
     d.outputNames = {"L", "R"};
     d.params = {
         enumParam("speed", "Speed", {"Slow", "Fast", "Brake"}, RotaryNode::kSlow)
@@ -46,9 +49,11 @@ NodeDescriptor makeDescriptor() {
 
 } // namespace
 
-RotaryNode::RotaryNode() : descriptor_(makeDescriptor()) {}
+RotaryNode::RotaryNode(std::uint32_t inputs) : descriptor_(makeDescriptor(inputs)), inputs_(inputs) {}
 
-std::unique_ptr<Node> RotaryNode::create(const NodeConfig&) { return std::make_unique<RotaryNode>(); }
+std::unique_ptr<Node> RotaryNode::create(const NodeConfig& config) {
+    return std::make_unique<RotaryNode>(configUint(config, "channels", 1, 1, 2));
+}
 
 void RotaryNode::prepare(const PrepareSpec& spec) {
     sampleRate_ = spec.sampleRate;
@@ -108,7 +113,7 @@ void RotaryNode::setParam(std::uint32_t paramIndex, double value) noexcept {
 }
 
 void RotaryNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
-    const float* x = in.channels[0];
+    const float* xs[2] = {in.channels[0], in.channels[inputs_ == 2 ? 1 : 0]};
     const double msToSamples = sampleRate_ * 0.001;
     const double hornTarget = target(true);
     const double drumTarget = target(false);
@@ -120,7 +125,8 @@ void RotaryNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
         horn_.phase -= std::floor(horn_.phase);
         drum_.phase -= std::floor(drum_.phase);
 
-        const float driven = driveGain_ > 1.0f ? std::tanh(x[i] * driveGain_) * driveNorm_ : x[i];
+        const float mono = 0.5f * (xs[0][i] + xs[1][i]);
+        const float driven = driveGain_ > 1.0f ? std::tanh(mono * driveGain_) * driveNorm_ : mono;
         const float low = lowpass_.process(driven);
         hornLine_.write(-highpass_.process(driven)); // Butterworth LP + inverted HP sums flat in magnitude
         const auto hl = static_cast<float>(hornLevel_.next());
@@ -134,7 +140,8 @@ void RotaryNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
             const float hornAm = 1.0f - kHornAm * static_cast<float>(0.5 - 0.5 * std::cos(ha));
             const float drumAm = 1.0f - kDrumAm * static_cast<float>(0.5 - 0.5 * std::cos(da));
             const float wet = hl * hornSig * hornAm + dl * low * drumAm;
-            out.channels[c][i] = x[i] + mix * (wet - x[i]);
+            const float x = xs[c][i];
+            out.channels[c][i] = x + mix * (wet - x);
         }
     }
     setMeter(0, static_cast<float>(horn_.hz));

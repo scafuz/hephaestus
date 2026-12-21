@@ -18,7 +18,7 @@ public:
     enum Param : std::uint32_t { kRate = 0, kDepth, kDelay, kSpread, kFeedback, kTone, kMix, kShape };
     static constexpr double kMaxDelayMs = 30.0;
 
-    ChorusNode();
+    explicit ChorusNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -31,6 +31,7 @@ public:
 
 private:
     NodeDescriptor descriptor_;
+    std::uint32_t inputs_ = 1;
     double sampleRate_ = 48000.0;
     double rateHz_ = 0.8;
     double toneHz_ = 6000.0;

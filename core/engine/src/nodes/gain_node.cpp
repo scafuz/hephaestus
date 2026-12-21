@@ -19,6 +19,7 @@ NodeDescriptor makeDescriptor(std::uint32_t channels) {
     d.description = "Level, mute and polarity, smoothed";
     d.numInputs = channels;
     d.numOutputs = channels;
+    d.maxChannels = kMaxChannels;
     d.params = {
         continuousParam("gain_db", "Gain", "dB", kMinGainDb, kMaxGainDb, 0.0, kSmoothingMs)
             .withStep(0.1)

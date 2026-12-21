@@ -22,6 +22,7 @@ add_executable(hep_tests
     unit/test_tremolo.cpp
     unit/test_phaser.cpp
     unit/test_flanger.cpp
+    unit/test_stereo.cpp
     unit/test_chorus.cpp
     unit/test_wah.cpp
     unit/test_eq.cpp

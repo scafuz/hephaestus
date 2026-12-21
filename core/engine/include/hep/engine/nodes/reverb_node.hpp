@@ -21,7 +21,7 @@ public:
     static constexpr std::size_t kCombs = 8;
     static constexpr std::size_t kAllpasses = 4;
 
-    ReverbNode();
+    explicit ReverbNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -49,6 +49,7 @@ private:
     float runSide(Side& side, float input, float feedback, float damp) noexcept;
 
     NodeDescriptor descriptor_;
+    std::uint32_t inputs_ = 1;
     double sampleRate_ = 48000.0;
     std::array<Side, 2> sides_;
     dsp::DelayLine preDelay_;

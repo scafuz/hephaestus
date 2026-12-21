@@ -17,7 +17,7 @@ public:
     enum Param : std::uint32_t { kTimeMs = 0, kFeedback, kTone, kMix, kPingPong };
     static constexpr double kMaxTimeMs = 2000.0;
 
-    DelayNode();
+    explicit DelayNode(std::uint32_t inputs = 1); // 1 = mono in, 2 = stereo in
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -29,6 +29,7 @@ public:
 
 private:
     NodeDescriptor descriptor_;
+    std::uint32_t inputs_ = 1;
     double sampleRate_ = 48000.0;
     dsp::DelayLine left_;
     dsp::DelayLine right_;

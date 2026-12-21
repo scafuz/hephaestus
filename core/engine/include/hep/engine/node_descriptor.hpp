@@ -88,6 +88,9 @@ struct NodeDescriptor {
     std::string description;
     std::uint32_t numInputs = 0;  // mono channel ports
     std::uint32_t numOutputs = 0; // mono channel ports
+    // Largest config "channels" the type accepts (1 = fixed layout). With
+    // channels = 2 a mono-input node takes a stereo pair.
+    std::uint32_t maxChannels = 1;
     std::vector<std::string> inputNames;  // optional, e.g. {"L", "R"}; empty = "In N"
     std::vector<std::string> outputNames;
     std::vector<ParamDescriptor> params;
