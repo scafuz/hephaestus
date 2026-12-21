@@ -192,3 +192,72 @@ TEST(AssetStore, AWavHeaderCannotAskForAHugeBuffer) {
     // Either refused or read for what the bytes really hold: never a 1 GB buffer.
     EXPECT_TRUE(!r.ok || r.info.seconds < 0.01) << r.code << " " << r.info.seconds;
 }
+
+// ---- hardening (security review of the store) ---------------------------------
+
+TEST(AssetStore, DeeplyNestedNamIsRefusedBeforeParsing) {
+    AssetStore store(freshDir("deep"));
+    const std::string deep = std::string(100000, '[') + std::string(100000, ']');
+    EXPECT_EQ(store.import("deep.nam", textBytes(deep)).code, "invalid_asset");
+}
+
+TEST(AssetStore, WavHeadersAreCheckedBeforeDecoding) {
+    AssetStore store(freshDir("hdr"), {32u << 20, 1.0});
+    EXPECT_EQ(store.import("six.wav", wavBytes(6, 100)).code, "invalid_asset");
+    const auto longIr = store.import("long.wav", wavBytes(1, 44100 * 2));
+    EXPECT_EQ(longIr.code, "invalid_asset");
+    EXPECT_NE(longIr.message.find("longer"), std::string::npos) << longIr.message;
+}
+
+TEST(AssetStore, AMalformedIndexIsSkippedNotFatal) {
+    const auto dir = freshDir("badindex");
+    fs::create_directories(dir);
+    {
+        std::ofstream f(dir / "index.json");
+        f << R"({"version":1,"assets":[{"id":"sha256:)" << std::string(64, 'a')
+          << R"(","kind":"ir","name":5,"bytes":"x","channels":-3,"seconds":1e300}, 7, "x"]})";
+    }
+    AssetStore store(dir);
+    const auto list = store.list();
+    ASSERT_EQ(list.size(), 1u);
+    EXPECT_EQ(list[0].name, "untitled");
+    EXPECT_EQ(list[0].bytes, 0u);
+    EXPECT_EQ(list[0].channels, 0u);
+    EXPECT_EQ(list[0].seconds, 0.0);
+}
+
+TEST(AssetStore, NamesLoseHiddenMarksAndInvalidBytes) {
+    AssetStore store(freshDir("bidi"));
+    const auto r = store.import("evil\xE2\x80\xAE" "vaw.wav", wavBytes(1, 100));
+    ASSERT_TRUE(r.ok) << r.message;
+    EXPECT_EQ(r.info.name, "evilvaw.wav");
+    const auto bad = store.import("caf\xC3" "x\xFF.wav", wavBytes(1, 101));
+    ASSERT_TRUE(bad.ok) << bad.message;
+    EXPECT_EQ(bad.info.name, "cafx.wav");
+    EXPECT_NE(assetInfoJson(bad.info).find("cafx.wav"), std::string::npos);
+}
+
+TEST(AssetStore, ReimportRepairsAMissingFile) {
+    const auto dir = freshDir("repair");
+    AssetStore store(dir);
+    const Bytes wav = wavBytes(1, 200);
+    const auto first = store.import("a.wav", wav);
+    ASSERT_TRUE(first.ok);
+    for (const auto& e : fs::directory_iterator(dir)) {
+        if (e.path().extension() == ".wav") fs::remove(e.path());
+    }
+    AssetStore reopened(dir);
+    EXPECT_EQ(reopened.find(first.info.id), nullptr);
+    EXPECT_TRUE(reopened.import("a.wav", wav).existed);
+    EXPECT_NE(reopened.find(first.info.id), nullptr);
+}
+
+TEST(AssetStore, ErrorsDoNotRevealPaths) {
+    const auto dir = freshDir("ro");
+    AssetStore store(dir);
+    fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);
+    const auto r = store.import("a.wav", wavBytes(1, 300));
+    fs::permissions(dir, fs::perms::owner_all, fs::perm_options::replace);
+    EXPECT_EQ(r.code, "io_error");
+    EXPECT_EQ(r.message.find(dir.string()), std::string::npos) << r.message;
+}

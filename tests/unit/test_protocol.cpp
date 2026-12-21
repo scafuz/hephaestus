@@ -260,3 +260,14 @@ TEST_F(Fixture, ImportWithoutAStoreIsUnsupported) {
     EXPECT_EQ(only(handler.handle(R"({"type":"asset.import","id":1,"name":"a.wav","data":"AAAA"})"))["code"], "unsupported");
     EXPECT_TRUE(json::parse(handler.welcome().at(4))["assets"].empty());
 }
+
+TEST_F(Fixture, DeepOrHugeMessagesAreRefusedWithoutParsing) {
+    const std::string deep = R"({"type":"ping","x":)" + std::string(5000, '[') + std::string(5000, ']') + "}";
+    EXPECT_EQ(only(handler.handle(deep))["code"], "bad_request");
+    std::string many = R"({"type":"ping","x":[0)";
+    for (int i = 0; i < 300000; ++i) many += ",0";
+    many += "]}";
+    EXPECT_EQ(only(handler.handle(many))["code"], "bad_request");
+    const std::string big = R"({"type":"ping","pad":")" + std::string(2 << 20, 'a') + R"("})";
+    EXPECT_EQ(only(handler.handle(big))["code"], "too_large");
+}

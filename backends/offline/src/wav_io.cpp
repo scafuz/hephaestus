@@ -106,10 +106,19 @@ AudioFile readWav(const std::string& path) {
     return readOpened(std::move(wav), path);
 }
 
-AudioFile decodeWav(const void* data, std::size_t size) {
+AudioFile decodeWav(const void* data, std::size_t size, const WavLimits& limits) {
     auto wav = std::make_unique<drwav>();
     if (size == 0 || !drwav_init_memory(wav.get(), data, size, nullptr)) {
         throw std::runtime_error("not a WAV file");
+    }
+    if (wav->channels > limits.maxChannels) {
+        drwav_uninit(wav.get());
+        throw std::runtime_error("too many channels (" + std::to_string(wav->channels) + ")");
+    }
+    if (limits.maxSeconds > 0.0 && wav->sampleRate > 0 &&
+        static_cast<double>(wav->totalPCMFrameCount) > limits.maxSeconds * wav->sampleRate) {
+        drwav_uninit(wav.get());
+        throw std::runtime_error("longer than " + std::to_string(static_cast<int>(limits.maxSeconds)) + " s");
     }
     // A header cannot claim more samples than the bytes can hold (4-bit ADPCM packs two per byte).
     const std::uint64_t bound = std::min<std::uint64_t>(kMaxSamples, std::uint64_t{size} * 2);

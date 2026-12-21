@@ -2,6 +2,7 @@
 
 #include "hep/control/encoding.hpp"
 #include "hep/control/graph_json.hpp"
+#include "json_limits.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -12,6 +13,9 @@
 
 namespace hep::control {
 namespace {
+
+// Every message but asset.import (a whole file) is small: graphs fit in far less.
+constexpr std::size_t kMaxControlMessageBytes = 1024 * 1024;
 
 using json = nlohmann::json;
 
@@ -215,6 +219,11 @@ ProtocolHandler::Outgoing ProtocolHandler::handle(std::string_view message) {
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
+    // Shape first: a deep or value-heavy document must not reach the DOM parser.
+    // An asset.import is one long base64 string, so few values whatever its size.
+    if (!detail::jsonShapeWithin(message, {})) {
+        return {{errorMessage("null", "bad_request", "message is not valid JSON or is too deeply nested or too large")}, {}};
+    }
     json msg;
     try {
         msg = json::parse(message);
@@ -232,6 +241,9 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
         return {{errorMessage(idJson, "bad_request", "message must be an object with a string 'type'")}, {}};
     }
     const std::string t = type->get<std::string>();
+    if (t != "asset.import" && message.size() > kMaxControlMessageBytes) {
+        return {{errorMessage(idJson, "too_large", "message too large")}, {}};
+    }
     const std::string text(message);
     if (t == "ping") return {{json{{"type", "pong"}, {"id", json::parse(idJson)}}.dump()}, {}};
     if (t == "param.set") return handleParam(text, idJson);

@@ -1,4 +1,5 @@
 #include "asset_decode.hpp"
+#include "json_limits.hpp"
 
 #include "hep/offline/wav_io.hpp"
 
@@ -6,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <cctype>
 #include <cmath>
 #include <stdexcept>
@@ -23,6 +25,10 @@ constexpr float kSilentPeak = 1e-6f;
 constexpr double kNamDefaultRate = 48000.0;
 constexpr std::size_t kMaxNameBytes = 120;
 constexpr std::size_t kMaxMetadataString = 200;
+// NAM files are flat: a config and one weights array (big A2 models hold a few
+// million numbers). The DOM costs ~16 bytes a value, so 8M values ≈ 128 MB.
+constexpr std::size_t kNamMaxDepth = 32;
+constexpr std::size_t kNamMaxValues = 8'000'000;
 
 // Scalar metadata a NAM file may carry and the UI shows; anything else is ignored.
 constexpr std::array<const char*, 10> kNamMetadataKeys = {
@@ -44,7 +50,7 @@ Decoded failure(std::string message) {
 Decoded decodeIr(std::span<const std::uint8_t> bytes, double maxSeconds) {
     offline::AudioFile audio;
     try {
-        audio = offline::decodeWav(bytes.data(), bytes.size());
+        audio = offline::decodeWav(bytes.data(), bytes.size(), {2, maxSeconds});
     } catch (const std::runtime_error& e) {
         return failure(std::string("not a readable WAV file: ") + e.what());
     }
@@ -111,6 +117,7 @@ json namMetadata(const json& doc) {
 
 Decoded decodeNam(std::span<const std::uint8_t> bytes) {
     std::string text(bytes.begin(), bytes.end());
+    if (!jsonShapeWithin(text, {kNamMaxDepth, kNamMaxValues})) return failure("not a JSON file, or nested too deeply");
     const json doc = json::parse(text, nullptr, false);
     if (doc.is_discarded()) return failure("not a JSON file");
     if (const std::string err = namShapeError(doc); !err.empty()) return failure("not a NAM model: " + err);
@@ -137,18 +144,46 @@ std::optional<AssetKind> kindFromName(std::string_view fileName) {
     return std::nullopt;
 }
 
+namespace {
+
+// One UTF-8 sequence at `s[i]`: its code point and length, or length 0 if malformed.
+std::pair<char32_t, std::size_t> decodeUtf8(std::string_view s, std::size_t i) {
+    const auto b = [&](std::size_t k) { return static_cast<unsigned char>(s[i + k]); };
+    const unsigned char c = b(0);
+    std::size_t n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xe ? 3 : (c >> 3) == 0x1e ? 4 : 0;
+    if (n == 0 || i + n > s.size()) return {0, 0};
+    char32_t cp = n == 1 ? c : c & (0x7f >> n);
+    for (std::size_t k = 1; k < n; ++k) {
+        if ((b(k) & 0xc0) != 0x80) return {0, 0};
+        cp = (cp << 6) | (b(k) & 0x3f);
+    }
+    const char32_t minimum[] = {0, 0, 0x80, 0x800, 0x10000};
+    if (cp < minimum[n] || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return {0, 0}; // overlong, surrogate
+    return {cp, n};
+}
+
+// Controls (C0, DEL, C1) and the invisible direction marks that can make a
+// name read differently from what it is ("evil\u202Evaw.wav").
+bool hiddenCodePoint(char32_t cp) {
+    return cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp == 0x061c || cp == 0x200e || cp == 0x200f ||
+           (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2066 && cp <= 0x2069);
+}
+
+} // namespace
+
 std::string displayName(std::string_view raw) {
     const auto slash = raw.find_last_of("/\\");
     if (slash != std::string_view::npos) raw.remove_prefix(slash + 1);
     std::string out;
-    for (const char c : raw) {
-        const auto u = static_cast<unsigned char>(c);
-        if (u >= 0x20 && u != 0x7f) out.push_back(c);
-    }
-    if (out.size() > kMaxNameBytes) {
-        std::size_t cut = kMaxNameBytes;
-        while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xc0) == 0x80) --cut; // whole UTF-8 characters
-        out.resize(cut);
+    for (std::size_t i = 0; i < raw.size();) {
+        const auto [cp, n] = decodeUtf8(raw, i);
+        if (n == 0) { // invalid byte: dropped
+            ++i;
+            continue;
+        }
+        if (out.size() + n > kMaxNameBytes) break; // whole characters only
+        if (!hiddenCodePoint(cp)) out.append(raw.substr(i, n));
+        i += n;
     }
     return out.empty() ? "untitled" : out;
 }
