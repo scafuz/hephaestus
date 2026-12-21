@@ -150,9 +150,10 @@
       render();
     }
 
-    async function download(model, button) {
+    async function download(model, button, note) {
       const tone = state.tone;
       if (button) button.disabled = true;
+      if (note) { note.textContent = t('t3k.downloading'); note.classList.remove('bad'); }
       try {
         const bytes = new Uint8Array(await t3k.download(model));
         if (bytes.length > A.MAX_BYTES) throw Object.assign(new Error('too large'), { code: 'too_large' });
@@ -161,8 +162,10 @@
         api.toast(t(ack.existed ? 'toast.assetExisted' : 'toast.assetImported', { name: ack.asset.name }));
         api.onImported(ack.asset);
         if (button) button.textContent = t('t3k.inLibrary');
+        if (note) note.textContent = '';
       } catch (e) {
         if (button) button.disabled = false;
+        if (note) { note.textContent = errorText(e) + (e && e.message && e.code ? ' — ' + e.message : ''); note.classList.add('bad'); }
         api.toast(t('t3k.downloadFailed', { name: model.name || tone.title }) + '\n' + errorText(e));
       }
     }
@@ -173,10 +176,11 @@
       const rows = state.models === null ? [el('div', { class: 'empty', text: t('t3k.loading') })]
         : state.models.length ? state.models.map((m) => {
           const b = el('button', { class: 'mbtn primary', type: 'button', text: known.has(T.fileNameOf(m, tone)) ? t('t3k.again') : t('t3k.download') });
-          b.onclick = () => download(m, b);
+          const note = el('span', { class: 't3k-note', role: 'status' });
+          b.onclick = () => download(m, b, note);
           return el('div', { class: 'am-row' }, el('span', { class: 'am-spark nam', text: (tone.format || '').toUpperCase() }),
             el('div', { class: 'am-name' }, el('span', { class: 'nm', text: m.name || tone.title }),
-              el('span', { class: 'mono sub', text: [m.size, m.architecture_version ? 'A' + m.architecture_version : ''].filter(Boolean).join(' · ') })),
+              el('span', { class: 'mono sub', text: [m.size, m.architecture_version ? 'A' + m.architecture_version : ''].filter(Boolean).join(' · ') }), note),
             el('div', { class: 'am-actions' }, b));
         }) : [el('div', { class: 'empty', text: t('files.empty') })];
       const img = imageOf(tone);

@@ -75,7 +75,12 @@
         el('button', { class: 'mbtn', type: 'button', text: t('files.close'), onclick: () => dlg.close() })),
       el('div', { class: 'am-body' }, tree, list), t3k.root,
       el('div', { class: 'am-foot' }, status));
-    dlg.addEventListener('close', () => { state.pick = null; t3k.hide(); });
+    dlg.addEventListener('close', () => {
+      state.pick = null;
+      t3k.hide();
+      const box = document.getElementById('toast'); // toasts move into open dialogs: bring it back
+      if (box && dlg.contains(box)) document.body.append(box);
+    });
 
     function setSource(source) {
       state.source = source;

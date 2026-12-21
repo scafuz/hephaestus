@@ -33,6 +33,10 @@
   let toastTimer = null;
   function toast(text) {
     const box = $('toast');
+    // A modal dialog sits in the top layer: show the toast inside it, or it stays hidden behind.
+    const modal = [...document.querySelectorAll('dialog[open]')].pop();
+    const host = modal || document.body;
+    if (box.parentNode !== host) host.append(box);
     box.textContent = text;
     box.classList.add('show');
     clearTimeout(toastTimer);

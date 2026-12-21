@@ -27,6 +27,14 @@
     }
   }
 
+  const isHttps = (raw) => {
+    try {
+      return new URL(raw).protocol === 'https:';
+    } catch (e) {
+      return false;
+    }
+  };
+
   const trustedUrl = (raw) => {
     try {
       const u = new URL(raw);
@@ -125,11 +133,21 @@
         query, format, gears: (gears || []).join('_'), sort, page: page || 1, page_size: PAGE_SIZE }),
       /** The models of a tone, in the tone page's order. */
       models: async (toneId) => (await get('/models', { tone_id: toneId, page_size: MODELS_PAGE })).data || [],
-      /** The file of one model: ArrayBuffer. */
+      /**
+       * The file of one model: ArrayBuffer. The token goes with the request only
+       * to TONE3000 itself; another https host (a signed storage link) gets none.
+       */
       async download(model) {
-        if (!model || !trustedUrl(model.model_url)) throw new ApiError('untrusted_url', 'download link outside TONE3000');
-        const res = await fetch(model.model_url, { headers: { Authorization: 'Bearer ' + (await accessToken()) } });
-        if (!res.ok) throw new ApiError(res.status === 429 ? 'rate_limited' : 'http_' + res.status, 'download failed', res.status);
+        const url = model && model.model_url;
+        if (!isHttps(url)) throw new ApiError('untrusted_url', 'no https download link for this model');
+        const init = trustedUrl(url) ? { headers: { Authorization: 'Bearer ' + (await accessToken()) } } : {};
+        let res;
+        try {
+          res = await fetch(url, init);
+        } catch (e) { // network error or CORS refusal: the browser hides which
+          throw new ApiError('blocked', 'the download from ' + new URL(url).hostname + ' was blocked (' + (e && e.message) + ')');
+        }
+        if (!res.ok) throw new ApiError(res.status === 429 ? 'rate_limited' : 'http_' + res.status, 'download failed: HTTP ' + res.status + ' from ' + new URL(url).hostname, res.status);
         return res.arrayBuffer();
       },
     };

@@ -86,7 +86,7 @@ test('a refused refresh unlinks the account', async () => {
   assert.equal(api.isLinked(), false);
 });
 
-test('downloads only from TONE3000 over https, with the token', async () => {
+test('downloads over https; the token goes to TONE3000 only', async () => {
   const fetch = fakeFetch({ 'GET /files/m.nam': { bytes: new Uint8Array([1, 2]).buffer } });
   const storage = memoryStorage();
   storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'acc', refresh: 'r', expiresAt: 1e12 }));
@@ -94,9 +94,10 @@ test('downloads only from TONE3000 over https, with the token', async () => {
   const bytes = await api.download({ model_url: 'https://www.tone3000.com/files/m.nam' });
   assert.equal(new Uint8Array(bytes)[1], 2);
   assert.equal(fetch.calls[0].init.headers.Authorization, 'Bearer acc');
-  await assert.rejects(api.download({ model_url: 'https://evil.example/m.nam' }), (e) => e.code === 'untrusted_url');
   await assert.rejects(api.download({ model_url: 'http://www.tone3000.com/m.nam' }), (e) => e.code === 'untrusted_url');
-  assert.equal(fetch.calls.length, 1, 'the token never leaves for another host');
+  await api.download({ model_url: 'https://storage.example/files/m.nam?sig=1' }).catch(() => {});
+  assert.equal(fetch.calls.length, 2);
+  assert.equal(fetch.calls[1].init.headers, undefined, 'a signed link on another host gets no token');
 });
 
 test('mapping a tone to the library: kind, category, collection, origin, file name', () => {
@@ -123,4 +124,12 @@ test('mapping a tone to the library: kind, category, collection, origin, file na
 test('origin links point to TONE3000 only', () => {
   assert.equal(T.originOf({ title: 'x', url: 'javascript:alert(1)' }).url, T.SITE);
   assert.equal(T.originOf({ title: 'x', url: 'https://evil.example/t' }).url, T.SITE);
+});
+
+test('a blocked download names the host', async () => {
+  const fetch = async () => { throw new TypeError('Failed to fetch'); };
+  const storage = memoryStorage();
+  storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'acc', refresh: 'r', expiresAt: 1e12 }));
+  const api = T.create({ fetch, storage, now: () => 0, clientId: 'pub_1' });
+  await assert.rejects(api.download({ model_url: 'https://cdn.example/m.nam' }), (e) => e.code === 'blocked' && /cdn\.example/.test(e.message));
 });
