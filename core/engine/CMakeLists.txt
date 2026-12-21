@@ -13,6 +13,7 @@ add_library(hep_engine STATIC
     src/nodes/delay_node.cpp
     src/nodes/reverb_node.cpp
     src/nodes/comp_node.cpp
+    src/nodes/gate_node.cpp
 )
 add_library(hep::engine ALIAS hep_engine)
 target_include_directories(hep_engine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

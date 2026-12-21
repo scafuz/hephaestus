@@ -1,5 +1,6 @@
 #include "hep/dsp/gain.hpp"
 #include "hep/engine/nodes/comp_node.hpp"
+#include "node_test_util.hpp"
 
 #include <gtest/gtest.h>
 
@@ -9,31 +10,13 @@
 #include <vector>
 
 using namespace hep;
+using namespace hep::test;
 using nodes::CompNode;
 
 namespace {
 
-constexpr double kSr = 48000.0;
-constexpr std::uint32_t kBlock = 64;
-
-void init(CompNode& c) {
-    c.prepare({kSr, kBlock});
-    const auto& d = c.descriptor();
-    for (std::uint32_t p = 0; p < d.params.size(); ++p) c.setParam(p, d.params[p].defaultValue);
-    c.reset();
-}
-
-// Processes `frames` samples of constant `value` and returns the output.
-std::vector<float> run(CompNode& c, float value, std::uint32_t frames) {
-    std::vector<float> in(kBlock, value), out(kBlock), all;
-    for (std::uint32_t pos = 0; pos < frames; pos += kBlock) {
-        const float* ip[1] = {in.data()};
-        float* op[1] = {out.data()};
-        c.process({kBlock}, {ip, 1}, {op, 1});
-        all.insert(all.end(), out.begin(), out.end());
-    }
-    return all;
-}
+void init(CompNode& c) { initNode(c); }
+std::vector<float> run(CompNode& c, float value, std::uint32_t frames) { return runMono(c, value, frames); }
 
 // Hard knee, peak detector, fast ballistics: the static curve is easy to check.
 void setStatic(CompNode& c, double thresholdDb, double ratio) {
