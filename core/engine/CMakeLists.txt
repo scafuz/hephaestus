@@ -14,6 +14,7 @@ add_library(hep_engine STATIC
     src/nodes/reverb_node.cpp
     src/nodes/comp_node.cpp
     src/nodes/gate_node.cpp
+    src/nodes/eq_node.cpp
     src/nodes/limiter_node.cpp
 )
 add_library(hep::engine ALIAS hep_engine)
