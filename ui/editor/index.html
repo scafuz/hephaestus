@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Hephaestus · editor</title>
@@ -20,60 +20,66 @@
 <div class="app">
   <header class="brushed">
     <div class="screw"></div>
-    <div class="brand etch"><b>DSP·8×8</b><span>Multieffetto chitarra / basso</span></div>
+    <div class="brand etch"><b>DSP·8×8</b><span data-i18n="header.tagline">Multieffetto chitarra / basso</span></div>
     <div class="lcd preset">
-      <small id="preset-sub">GRAFO · —</small>
+      <small id="preset-sub">—</small>
       <strong id="preset-name">—</strong>
     </div>
     <div class="spacer"></div>
     <div class="lcd status" aria-live="off">
-      <span id="st-rate">— kHz</span><span id="st-block">— fr</span><span id="st-lat">Latenza —</span><span id="st-conn"><span class="conn-dot" id="conn-dot"></span>disconnesso</span>
+      <span id="st-rate">— kHz</span><span id="st-block">— fr</span><span id="st-lat">—</span><span id="st-conn"><span class="conn-dot" id="conn-dot"></span><span data-i18n="status.disconnected">disconnesso</span></span>
       <span>XRUN <b class="ok" id="st-xrun">0</b></span><span id="st-mode">—</span><span id="st-nan">NaN/Inf 0</span><span id="st-device" style="color:#8e959e">—</span>
     </div>
     <div class="load">
-      <div class="row mono"><span class="etch" style="font-size:10px;color:var(--dim)">Callback max</span><span id="load-txt" style="color:var(--amber)">— µs</span></div>
+      <div class="row mono"><span class="etch" style="font-size:10px;color:var(--dim)" data-i18n="header.callbackMax">Callback max</span><span id="load-txt" style="color:var(--amber)">— µs</span></div>
       <div class="hbar"><div class="fill"></div><div class="rest" id="load-rest" style="width:100%"></div>
         <div class="mark" style="left:70%;background:#e8ebee"></div><div class="mark" style="left:90%;background:var(--red)"></div></div>
     </div>
     <div style="display:flex;gap:8px">
-      <button class="mbtn" id="btn-open" type="button" style="height:44px">Apri…</button>
-      <button class="mbtn primary" id="btn-save" type="button" style="height:44px;font-weight:700">Esporta</button>
+      <div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div>
+      <button class="mbtn" id="btn-open" type="button" style="height:44px" data-i18n="header.open">Apri…</button>
+      <button class="mbtn primary" id="btn-save" type="button" style="height:44px;font-weight:700" data-i18n="header.export">Esporta</button>
       <input type="file" id="file-open" accept="application/json,.json" hidden>
     </div>
   </header>
 
   <div class="columns">
-    <aside class="plate library" aria-label="Libreria blocchi">
-      <div class="title etch">Libreria blocchi</div>
-      <label style="display:flex;flex-direction:column;gap:4px"><span class="etch" style="font-size:10px;color:var(--dim)">Cerca</span>
-        <input class="lcd" id="lib-search" placeholder="es. delay, chorus…" autocomplete="off"></label>
+    <aside class="plate library" data-i18n-aria="library.title">
+      <div class="title etch" data-i18n="library.title">Libreria blocchi</div>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="etch" style="font-size:10px;color:var(--dim)" data-i18n="library.search">Cerca</span>
+        <input class="lcd" id="lib-search" data-i18n-placeholder="library.searchPlaceholder" autocomplete="off"></label>
       <div id="lib-list" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div class="lcd hint">Trascina un blocco su un cavo per inserirlo. Clic: lo aggiunge dopo il blocco selezionato. Doppio clic su un blocco apre il suo editor. Canc rimuove il blocco selezionato. T = tap tempo.</div>
+      <div class="lcd hint" data-i18n="library.hint"></div>
     </aside>
 
     <main class="plate graph-panel">
       <div class="graph-head">
-        <div class="title etch" id="graph-title">Grafo segnale</div>
+        <div class="title etch" id="graph-title"></div>
         <div id="tempo"></div>
         <div class="spacer"></div>
-        <span class="sub" id="graph-nodes">Nodi — / 64</span>
-        <span class="sub">Latenza catena <b style="color:var(--amber)" id="graph-lat">—</b></span>
-        <button class="mbtn" id="btn-reset" type="button" title="Azzera peak e clip di tutti i meter">Reset peak</button>
+        <span class="sub" id="graph-nodes"></span>
+        <span class="sub"><span data-i18n="graph.chainLatency">Latenza catena</span> <b style="color:var(--amber)" id="graph-lat">—</b></span>
+        <button class="mbtn" id="btn-reset" type="button" data-i18n-title="graph.resetPeaksTitle" data-i18n="graph.resetPeaks">Reset peak</button>
       </div>
       <div class="graph-well" id="graph"></div>
     </main>
 
-    <aside class="plate inspector" id="inspector" aria-label="Inspector"></aside>
+    <aside class="plate inspector" id="inspector" data-i18n-aria="inspector.title"></aside>
   </div>
 
   <footer class="plate">
-    <div class="port-group"><span class="etch sub" style="font-size:10px">Ingressi · dBFS peak</span><div class="ports" id="ports-in"></div></div>
-    <div class="port-group"><span class="etch sub" style="font-size:10px">Uscite · dBFS peak</span><div class="ports" id="ports-out"></div></div>
+    <div class="port-group"><span class="etch sub" style="font-size:10px" data-i18n="ports.inputs">Ingressi · dBFS peak</span><div class="ports" id="ports-in"></div></div>
+    <div class="port-group"><span class="etch sub" style="font-size:10px" data-i18n="ports.outputs">Uscite · dBFS peak</span><div class="ports" id="ports-out"></div></div>
   </footer>
 </div>
 <div class="toast" id="toast" role="alert"></div>
 
 <script src="../lib/hep-client.js"></script>
+<script src="../lib/i18n.js"></script>
+<script src="../locales/en/ui.js"></script>
+<script src="../locales/en/nodes.js"></script>
+<script src="../locales/it/ui.js"></script>
+<script src="../locales/it/nodes.js"></script>
 <script src="js/graph-model.js"></script>
 <script src="js/widgets.js"></script>
 <script src="js/graph-view.js"></script>

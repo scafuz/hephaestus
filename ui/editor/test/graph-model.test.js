@@ -130,7 +130,7 @@ test('parseEnd marks malformed ends instead of returning NaN', () => {
 
 test('insertNode refuses a node without inputs or outputs', () => {
   const cat = new Map([...catalog, ['hep.sink', { type: 'hep.sink', name: 'Sink', inputs: 1, outputs: 0 }]]);
-  assert.throws(() => G.insertNode(rig(), cat, 'in>drive', 'hep.sink', 'sink'), /uscite/);
+  assert.throws(() => G.insertNode(rig(), cat, 'in>drive', 'hep.sink', 'sink'), (e) => /outputs/.test(e.message) && e.i18n === 'graph.noOutputs');
 });
 
 test('removeNode does not create a self-loop from a feedback pair', () => {

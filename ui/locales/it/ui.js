@@ -1,0 +1,162 @@
+/*
+ * Italian interface strings. Same keys and {placeholders} as en/ui.js
+ * (check: node ui/tools/i18n-check.js). Block (node) strings: nodes.js.
+ */
+(function (root) {
+  'use strict';
+  const messages = {
+    meta: { name: 'Italiano' },
+    ui: {
+      common: { on: 'On', off: 'Off' },
+      header: {
+        tagline: 'Multieffetto chitarra / basso',
+        callbackMax: 'Callback max',
+        open: 'Apri…',
+        export: 'Esporta',
+        untitled: 'senza nome',
+        generation: 'GRAFO · GENERAZIONE {n}',
+        language: 'Lingua',
+      },
+      status: {
+        connected: 'connesso',
+        disconnected: 'disconnesso',
+        sim: 'SIMULAZIONE',
+        live: 'LIVE',
+        block: '{frames} fr · {ms} ms',
+        latency: 'Latenza {samples} smp',
+      },
+      library: {
+        title: 'Libreria blocchi',
+        search: 'Cerca',
+        searchPlaceholder: 'es. delay, chorus…',
+        hint: 'Trascina un blocco su un cavo per inserirlo. Clic: lo aggiunge dopo il blocco selezionato. Doppio clic su un blocco apre il suo editor. Canc rimuove il blocco selezionato. T = tap tempo.',
+        empty: 'Nessun blocco',
+      },
+      graph: {
+        title: 'Grafo · {inputs} IN · {outputs} OUT',
+        nodes: 'Nodi {count} / {max}',
+        chainLatency: 'Latenza catena',
+        latency: '{samples} smp · {ms} ms',
+        resetPeaks: 'Reset peak',
+        resetPeaksTitle: 'Azzera peak e clip di tutti i meter',
+        unknownType: '{type} (sconosciuto)',
+        channels: '{inputs}→{outputs} ch',
+        channelsStereo: '{inputs}→{outputs} ch · stereo',
+        cableTitle: '{from} → {to} · {channels} ch · trascina qui un blocco',
+        noInputs: '{name} non ha ingressi: non si inserisce su un cavo',
+        noOutputs: '{name} non ha uscite: non si inserisce su un cavo',
+      },
+      ports: {
+        inputs: 'Ingressi · dBFS peak',
+        outputs: 'Uscite · dBFS peak',
+        in: 'IN {n}',
+        out: 'OUT {n}',
+      },
+      inspector: {
+        title: 'Inspector',
+        empty: 'Seleziona un blocco nel grafo',
+        channels: 'Canali: {inputs} → {outputs}',
+        dualMono: 'dual mono',
+        stereoInput: 'ingresso stereo',
+        type: 'Tipo: {type} v{version}',
+        editor: 'Editor',
+        editorTitle: 'Apri l\'editor del blocco (doppio clic sul blocco)',
+        remove: 'Rimuovi',
+        cpu: 'CPU media {mean} µs · max {max} µs',
+        cpuShare: '{pct} % del budget',
+      },
+      meters: {
+        clipTitle: 'Clip: clic per azzerare',
+        clipReset: 'Azzera clip {name}',
+      },
+      notes: { names: 'Do Do♯ Re Re♯ Mi Fa Fa♯ Sol Sol♯ La La♯ Si' },
+      tempo: {
+        title: 'TEMPO · TAP',
+        tapLabel: 'Tap tempo (tasto T)',
+        up: 'Aumenta tempo (Maiusc: di 5)',
+        down: 'Diminuisci tempo (Maiusc: di 5)',
+      },
+      editor: {
+        dialogLabel: 'Editor {name}',
+        compare: 'Confronta A/B · {slot}',
+        slot: 'Impostazione {slot}',
+        slotCopy: 'Impostazione {slot} (copia di {from}: modificala per confrontare)',
+        reset: 'Reset modello',
+        resetTitle: 'Riporta al default tutti i parametri tranne il modello',
+        close: 'Chiudi',
+        stereo: 'stereo',
+        sub: '{id} · {type} v{version} · {channels} · IN {peak} · CPU {cpu} µs',
+        cpuShare: '({pct} % max)',
+        footSync: 'Sync al tempo globale · {division} a {bpm} BPM',
+        footFree: 'Tempo libero · tempo globale {bpm} BPM',
+        footTempo: 'Tempo globale {bpm} BPM',
+      },
+      viz: {
+        dyn: {
+          title: 'Curva statica IN→OUT · storia riduzione di guadagno (azzurro, ultimi 8 s)',
+          titleGate: 'Curva statica IN→OUT · storia attenuazione (azzurro)',
+          foot: 'GR {gr} dB · soglia {threshold} dB',
+        },
+        eq: { title: 'Risposta 20 Hz–20 kHz · ±12 dB', foot: 'fase minima · nessuna latenza' },
+        wah: { title: 'Filtro passa-banda · {mode}', foot: 'centro {centre} · Q {q}' },
+        phaser: {
+          title: 'Notch in movimento · {stages} stadi · {notches} notch',
+          titleVibe: 'Vibe · 4 stadi sfalsati · notch larghi e irregolari',
+          foot: 'LFO {hz} Hz · centro {centre}',
+        },
+        comb: { title: 'Comb filter del flanger · ritardo modulato', foot: 'ritardo {ms} ms · LFO {hz} Hz' },
+        lfo: {
+          title: 'LFO · forma {shape} · L (ambra) / R (azzurro) sfasati {degrees}°',
+          footSync: 'sync {division} a {bpm} BPM → {hz} Hz',
+          footFree: 'libero → {hz} Hz',
+        },
+        drive: { title: 'Curva di trasferimento · spettro armoniche H1–H8', foot: '{model} · H3 {h3} dB rispetto alla fondamentale' },
+        reverb: {
+          title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',
+          foot: '{model} · RT60 {rt60} s · predelay {ms} ms',
+          footSync: '{model} · RT60 {rt60} s · predelay {division} = {ms} ms',
+        },
+        delay: {
+          title: 'Timeline ripetizioni · 0–3 s · griglia a {bpm} BPM',
+          foot: '{model} · libero {ms} ms · feedback {feedback} %',
+          footSync: '{model} · {division} = {ms} ms · feedback {feedback} %',
+        },
+        rotary: {
+          horn: 'Tromba',
+          drum: 'Tamburo',
+          title: 'Rotori · velocità {speed} · misurata dal motore',
+          foot: 'tromba {horn} Hz · tamburo {drum} Hz',
+        },
+        tuner: { title: 'Accordatore · nota e scostamento in cent', foot: '{hz} Hz · {cents} cent', noSignal: 'nessun segnale stabile' },
+        pitch: { title: 'Intervallo · trasposizione', foot: 'detune {detune} cent · mix {mix} %' },
+      },
+      toast: {
+        addressIgnored: 'Indirizzo ws ignorato (solo 127.0.0.1/localhost): uso {address}',
+        missingToken: 'Manca il token: apri l\'indirizzo stampato da "dsp-cli serve", oppure usa ./start.sh',
+        editRejected: 'Modifica rifiutata dal motore',
+        noCable: 'Nessun cavo su cui inserire il blocco',
+        tempoRejected: 'Tempo rifiutato',
+        badFile: 'File non valido: {reason}',
+      },
+      errors: {
+        unknown: 'errore sconosciuto',
+        disconnected: 'non connesso al motore',
+        bad_request: 'richiesta malformata',
+        internal_error: 'errore interno del motore',
+        invalid_graph: 'grafo non valido',
+        invalid_value: 'valore non valido',
+        unknown_node: 'blocco sconosciuto',
+        unknown_param: 'parametro sconosciuto',
+        unknown_type: 'tipo di blocco sconosciuto',
+      },
+      dev: {
+        title: 'Hephaestus · console di sviluppo',
+        inputs: 'Ingressi',
+        modules: 'Moduli',
+        outputs: 'Uscite',
+      },
+    },
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = messages;
+  else root.HepI18n.register('it', messages);
+})(typeof window !== 'undefined' ? window : globalThis);

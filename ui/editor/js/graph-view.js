@@ -9,6 +9,7 @@
   const { el, levelBar, grBar, fmtDb } = global.HepWidgets;
   const G = global.HepGraph;
   const SVG = 'http://www.w3.org/2000/svg';
+  const I18n = global.HepI18n;
   const DRAG_TYPE = 'text/x-hep-type';
   const MAX_IO_METERS = 4;
   const COL_W = 124 + 44;  // block width + column gap (editor.css)
@@ -74,10 +75,10 @@
         },
       },
       el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { text: node.id })),
-      el('span', { class: 'kind', text: d ? `${d.name} · ${d.category}` : node.type + ' (sconosciuto)' }),
+      el('span', { class: 'kind', text: d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
-        el('span', { class: 'read mono' }, read, cpu, el('span', { class: 'd', text: d ? `${ports.inputs}→${ports.outputs} ch` + (node.config && node.config.channels === 2 && d.inputs === 1 ? ' · stereo' : '') : '' }))));
+        el('span', { class: 'read mono' }, read, cpu, el('span', { class: 'd', text: d ? I18n.t(node.config && node.config.channels === 2 && d.inputs === 1 ? 'graph.channelsStereo' : 'graph.channels', { inputs: ports.inputs, outputs: ports.outputs }) : '' }))));
       return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
     }
 
@@ -117,7 +118,7 @@
         line.setAttribute('d', d);
         line.setAttribute('class', 'cable' + (c.edges.length > 1 ? ' multi' : ''));
         const title = document.createElementNS(SVG, 'title');
-        title.textContent = `${c.from} → ${c.to} · ${c.edges.length} ch · trascina qui un blocco`;
+        title.textContent = I18n.t('graph.cableTitle', { from: c.from, to: c.to, channels: c.edges.length });
         hit.append(title);
         hit.ondragover = (e) => {
           if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
@@ -170,17 +171,17 @@
     }
 
     /** Telemetry update, in place. */
-    function update(t) {
+    function update(tele) {
       for (const [id, b] of blocks) {
-        const n = Object.hasOwn(t.nodes, id) ? t.nodes[id] : null;
+        const n = Object.hasOwn(tele.nodes, id) ? tele.nodes[id] : null;
         if (!n) continue;
         b.inM.set(n.in);
         b.outM.set(n.out);
         if (b.gr) b.gr.set(n.meters[b.grId] ?? 0);
-        b.cpu.textContent = 'CPU ' + n.cpu.maxUs.toFixed(1) + 'µs';
+        b.cpu.textContent = 'CPU ' + I18n.num(n.cpu.maxUs, 1) + 'µs';
       }
       for (const kind of ['in', 'out']) {
-        const list = kind === 'in' ? t.inputs : t.outputs;
+        const list = kind === 'in' ? tele.inputs : tele.outputs;
         let peak = -120;
         for (const m of ioMeters[kind]) {
           const lv = list[m.port];

@@ -123,7 +123,9 @@ $CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket su 1
 
 Nell'editor: trascina un blocco dalla libreria su un cavo per inserirlo, oppure cliccalo per aggiungerlo dopo il blocco selezionato; Canc rimuove il blocco selezionato. Doppio clic su un blocco (o "Editor" nell'inspector) apre il suo editor completo: modelli, visualizzazione dal vivo (curva del compressore con storia GR, risposta di EQ/phaser/flanger, LFO, curva e armoniche del drive, inviluppo del riverbero, timeline delle ripetizioni del delay sulla griglia del tempo, rotori), meter, tutte le manopole e opzioni, confronto A/B e reset. In testa al grafo c'è il tempo globale: +/− (Maiusc = 5 BPM), TAP o il tasto T. Le manopole si muovono trascinando in verticale (Maiusc = fine), con la rotella o con le frecce; doppio clic = valore di default. Ogni modifica al grafo passa da `graph.load`: se il motore la rifiuta non cambia nulla e l'editor mostra il motivo. "Esporta" salva il grafo corrente (con i valori dei parametri) come JSON, "Apri…" lo ricarica.
 
-Test della logica di modifica del grafo: `node --test ui/editor/test/*.test.js`.
+Lingue: l'interfaccia è in inglese e italiano (pulsanti EN/IT nell'header, oppure `?lang=en`); i testi stanno in `ui/locales/<lingua>/`, vedi [docs/i18n.md](docs/i18n.md) per aggiungerne una.
+
+Test dell'interfaccia (modifica del grafo, visualizzazioni, completezza delle traduzioni): `node --test ui/editor/test/*.test.js`.
 
 Senza `--sim` usa il device reale, con le stesse opzioni di `run`. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
 
@@ -161,6 +163,7 @@ configs/devices/              profili I/O condivisi (facoltativi)
 apps/dsp-cli/                 CLI (serve: WebSocket, simulatore audio)
 ui/lib/hep-client.js          client JS del protocollo (nessun build)
 ui/editor/                    editor (design Main): grafo, libreria, inspector
+ui/locales/<lingua>/          testi dell'interfaccia (ui.js) e dei blocchi (nodes.js)
 ui/dev/                       console di sviluppo
 docs/design/                  export Claude Design e requisiti derivati
 configs/graphs/               grafi di esempio

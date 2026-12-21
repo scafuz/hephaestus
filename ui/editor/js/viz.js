@@ -19,12 +19,13 @@
   const RESPONSE_DB_PER_PX = 1 / 6;
   const DELAY_WINDOW_S = 3;
   const VIBE_STAGES = [0.15, 0.6, 2.5, 9.0]; // corner ratios of the engine's Vibe model
-  const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
   const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   const xOfF = (f) => Math.log(f / 20) / Math.log(1000) * W;
   const yOfDb = (dbv) => H / 2 - dbv / RESPONSE_DB_PER_PX;
-  const fmt = (v, d) => v.toFixed(d === undefined ? 1 : d).replace('.', ',').replace('-', '−');
+  const I18n = global.HepI18n;
+  const T = (key, vars) => I18n.t('viz.' + key, vars);
+  const fmt = (v, d) => I18n.num(v, d === undefined ? 1 : d);
   const fmtHz = (f) => (f >= 1000 ? fmt(f / 1000, 1) + ' kHz' : Math.round(f) + ' Hz');
 
   const kindOf = (type) => ({
@@ -74,14 +75,14 @@
       grid: boxGrid(350), ref: `M0 ${H} L${CURVE_W} 0`, line: path(curve.map((q) => [X(q.x), Y(q.y)])), line2,
       fill: line2 ? `M${HISTORY_X} 10 ${line2.replace(/^M/, 'L')} L${HISTORY_X + (gr.length - 1) * 2} 10 Z` : '',
       dot: [X(inDb), Y(fn(inDb))],
-      title: type === 'hep.gate' ? 'Curva statica IN→OUT · storia attenuazione (azzurro)' : 'Curva statica IN→OUT · storia riduzione di guadagno (azzurro, ultimi 8 s)',
-      foot: `GR ${fmt(last)} dB · soglia ${fmt(c.p('threshold', c.p('ceiling', 0)))} dB` + (type === 'hep.comp' ? ` · ${fmt(c.p('ratio', 4))}:1` : ''),
+      title: T(type === 'hep.gate' ? 'dyn.titleGate' : 'dyn.title'),
+      foot: T('dyn.foot', { gr: fmt(last), threshold: fmt(c.p('threshold', c.p('ceiling', 0))) }) + (type === 'hep.comp' ? ` · ${fmt(c.p('ratio', 4))}:1` : ''),
     };
   }
 
   function eqScene(c) {
     const s = responseScene(M.eqResponse(c.p, RESPONSE_POINTS));
-    return Object.assign(s, { title: 'Risposta 20 Hz–20 kHz · ±12 dB', foot: 'fase minima · nessuna latenza' });
+    return Object.assign(s, { title: T('eq.title'), foot: T('eq.foot') });
   }
 
   function wahScene(c) {
@@ -90,7 +91,7 @@
     const centre = lo * Math.pow(hi / lo, pos);
     const q = c.p('q', 4);
     const s = responseScene(M.bandpassResponse(centre, q, RESPONSE_POINTS).map((r) => ({ f: r.f, db: r.db + 6 })));
-    return Object.assign(s, { dot: [xOfF(centre), yOfDb(6)], title: `Filtro passa-banda · ${c.label('mode', 'Pedal')}`, foot: `centro ${fmtHz(centre)} · Q ${fmt(q)}` });
+    return Object.assign(s, { dot: [xOfF(centre), yOfDb(6)], title: T('wah.title', { mode: c.text('mode', 'Pedal') }), foot: T('wah.foot', { centre: fmtHz(centre), q: fmt(q) }) });
   }
 
   function phaserScene(c) {
@@ -100,14 +101,14 @@
     const fc = c.p('centre', 700) * Math.pow(2, 2 * c.p('depth', 80) / 100 * M.lfo(c.label('shape', 'Sine'), phase));
     const corners = vibe ? VIBE_STAGES.map((k) => fc * k) : fc;
     const s = responseScene(M.phaserResponse(corners, stages, c.p('mix', 50) / 100, RESPONSE_POINTS));
-    return Object.assign(s, { title: vibe ? 'Vibe · 4 stadi sfalsati · notch larghi e irregolari' : `Notch in movimento · ${stages} stadi · ${stages / 2} notch`, foot: `LFO ${fmt(hz, 2)} Hz · centro ${fmtHz(fc)}`, lfo: M.lfo(c.label('shape', 'Sine'), phase) });
+    return Object.assign(s, { title: vibe ? T('phaser.titleVibe') : T('phaser.title', { stages, notches: stages / 2 }), foot: T('phaser.foot', { hz: fmt(hz, 2), centre: fmtHz(fc) }), lfo: M.lfo(c.label('shape', 'Sine'), phase) });
   }
 
   function combScene(c) {
     const { hz, phase } = lfoPhase(c);
     const ms = c.p('manual', 1.8) * Math.pow(1 + 3 * c.p('depth', 70) / 100, M.lfo('Triangle', phase));
     const s = responseScene(M.combResponse(ms, c.p('feedback', 50) / 100, c.p('mix', 50) / 100, RESPONSE_POINTS));
-    return Object.assign(s, { title: 'Comb filter del flanger · ritardo modulato', foot: `ritardo ${fmt(ms, 2)} ms · LFO ${fmt(hz, 2)} Hz`, lfo: M.lfo('Triangle', phase) });
+    return Object.assign(s, { title: T('comb.title'), foot: T('comb.foot', { ms: fmt(ms, 2), hz: fmt(hz, 2) }), lfo: M.lfo('Triangle', phase) });
   }
 
   function lfoScene(c) {
@@ -120,8 +121,8 @@
     return {
       grid: boxGrid(0), ref: `M0 ${H / 2} L${W} ${H / 2}`, line: trace(0), line2: offset ? trace(offset) : '',
       dot: [x, H / 2 - M.lfo(shape, phase % 2) * 80], lfo: M.lfo(shape, phase),
-      title: `LFO · forma ${shape} · L (ambra) / R (azzurro) sfasati ${Math.round(offset * 360)}°`,
-      foot: (synced ? `sync ${c.label('division', '1/4')} a ${fmt(c.bpm)} BPM → ` : 'libero → ') + fmt(hz, 2) + ' Hz',
+      title: T('lfo.title', { shape: c.text('shape', shape), degrees: Math.round(offset * 360) }),
+      foot: synced ? T('lfo.footSync', { division: c.label('division', '1/4'), bpm: fmt(c.bpm), hz: fmt(hz, 2) }) : T('lfo.footFree', { hz: fmt(hz, 2) }),
     };
   }
 
@@ -134,7 +135,7 @@
     hs.forEach((h, i) => { const x = 380 + i * 26; bars += `M${x} ${H - 10} L${x} ${(H - 10 - Math.min(1, h) * 170).toFixed(1)} `; });
     return {
       grid: `M360 0 L360 ${H}`, ref: `M0 ${H / 2 + 90} L${CURVE_W} ${H / 2 - 90}`, line: path(pts), line2: bars,
-      title: 'Curva di trasferimento · spettro armoniche H1–H8', foot: `${model} · H3 ${fmt(20 * Math.log10(Math.max(hs[2], 1e-4)), 0)} dB rispetto alla fondamentale`,
+      title: T('drive.title'), foot: T('drive.foot', { model: c.text('model', model), h3: fmt(20 * Math.log10(Math.max(hs[2], 1e-4)), 0) }),
     };
   }
 
@@ -154,8 +155,8 @@
     }
     return {
       grid: boxGrid(0), ref: er, line, line2: env(rt60 * (1 - 0.6 * damp)), fill: `${line} L${W} ${H - 10} L0 ${H - 10} Z`,
-      title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',
-      foot: `${c.label('model', '')} · RT60 ${fmt(rt60)} s · predelay ${synced ? c.label('division', '1/4') + ' = ' : ''}${Math.round(preS * 1000)} ms`,
+      title: T('reverb.title'),
+      foot: T(synced ? 'reverb.footSync' : 'reverb.foot', { model: c.text('model', ''), rt60: fmt(rt60), division: c.label('division', '1/4'), ms: Math.round(preS * 1000) }),
     };
   }
 
@@ -166,8 +167,8 @@
     const taps = M.delayTaps({ model, timeS, feedback: c.p('feedback', 35) / 100, pingPong: c.p('ping_pong', 0) >= 0.5, ratio: c.p('ratio', 75), maxS: DELAY_WINDOW_S });
     return {
       taps, beatS: 60 / c.bpm,
-      title: `Timeline ripetizioni · 0–3 s · griglia a ${fmt(c.bpm)} BPM`,
-      foot: `${model} · ${synced ? c.label('division', '1/4') + ' = ' : 'libero '}${Math.round(timeS * 1000)} ms · feedback ${Math.round(c.p('feedback', 35))} %`,
+      title: T('delay.title', { bpm: fmt(c.bpm) }),
+      foot: T(synced ? 'delay.footSync' : 'delay.foot', { model: c.text('model', model), division: c.label('division', '1/4'), ms: Math.round(timeS * 1000), feedback: Math.round(c.p('feedback', 35)) }),
     };
   }
 
@@ -175,9 +176,9 @@
     const horn = c.tele ? c.tele.meters.horn || 0 : 0;
     const drum = c.tele ? c.tele.meters.drum || 0 : 0;
     return {
-      rotors: [{ name: 'Horn', hz: horn }, { name: 'Drum', hz: drum }],
-      title: `Rotori · velocità ${c.label('speed', 'Slow').toLowerCase()} · velocità misurata dal motore`,
-      foot: `horn ${fmt(horn, 2)} Hz · drum ${fmt(drum, 2)} Hz`,
+      rotors: [{ name: T('rotary.horn'), hz: horn }, { name: T('rotary.drum'), hz: drum }],
+      title: T('rotary.title', { speed: c.text('speed', 'Slow').toLowerCase() }),
+      foot: T('rotary.foot', { horn: fmt(horn, 2), drum: fmt(drum, 2) }),
     };
   }
 
@@ -186,14 +187,14 @@
     const cents = c.tele ? c.tele.meters.cents || 0 : 0;
     const ok = midi >= 0;
     return {
-      big: ok ? NOTES[((Math.round(midi) % 12) + 12) % 12] + (Math.floor(Math.round(midi) / 12) - 1) : '—', cents: ok ? cents : null,
-      title: 'Accordatore · nota e scostamento in cent', foot: ok ? `${fmt(c.tele.meters.freq || 0)} Hz · ${cents > 0 ? '+' : ''}${fmt(cents)} cent` : 'nessun segnale stabile',
+      big: ok ? global.HepInspector.noteName(midi) : '—', cents: ok ? cents : null,
+      title: T('tuner.title'), foot: ok ? T('tuner.foot', { hz: fmt(c.tele.meters.freq || 0), cents: (cents > 0 ? '+' : '') + fmt(cents) }) : T('tuner.noSignal'),
     };
   }
 
   function pitchScene(c) {
     const st = c.p('interval', -12);
-    return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: 'Intervallo · trasposizione', foot: `detune ${fmt(c.p('detune', 0))} cent · mix ${Math.round(c.p('mix', 50))} %` };
+    return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: T('pitch.title'), foot: T('pitch.foot', { detune: fmt(c.p('detune', 0)), mix: Math.round(c.p('mix', 50)) }) };
   }
 
   const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
@@ -252,7 +253,11 @@
       if (s.cents !== null && s.cents !== undefined) needle.style.left = (50 + Math.max(-50, Math.min(50, s.cents))) + '%';
     }
 
-    /** ctx: {type, d, p(id, fallback), label(id, fallback), tele, history:{gr}, bpm, t}. Returns the scene (for meters). */
+    /**
+     * ctx: {type, d, p(id, fallback), label(id, fallback): the engine's (English) enum label, for logic,
+     *       text(id, fallback): the same label in the user's language, for display, tele, history:{gr}, bpm, t}.
+     * Returns the scene (for meters).
+     */
     function render(ctx, dt) {
       const kind = kindOf(ctx.type);
       const s = SCENES[kind] ? SCENES[kind](ctx) : { title: ctx.d.description || '', foot: '' };

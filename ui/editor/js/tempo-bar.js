@@ -7,6 +7,8 @@
   'use strict';
 
   const { el } = global.HepWidgets;
+  const I18n = global.HepI18n;
+  const { t } = I18n;
   const MIN_BPM = 30;
   const MAX_BPM = 300;
   const TAP_WINDOW_MS = 2500; // taps further apart start a new measurement
@@ -38,22 +40,22 @@
 
     const value = el('span', { class: 'bpm', text: '—' });
     const leds = Array.from({ length: BEATS_PER_BAR }, () => el('span', { class: 'beat' }));
-    const tapBtn = el('button', { class: 'mbtn tap', type: 'button', text: 'TAP', 'aria-label': 'Tap tempo (tasto T)', onclick: tap });
+    const tapBtn = el('button', { class: 'mbtn tap', type: 'button', text: 'TAP', 'aria-label': t('tempo.tapLabel'), onclick: tap });
     const nudge = (sign) => (e) => api.setBpm(round1(clampBpm(api.bpm() + sign * (e.shiftKey ? NUDGE_BPM_COARSE : NUDGE_BPM))));
 
     host.replaceChildren(el('div', { class: 'lcd tempo' },
       el('div', { class: 'tempo-read' },
-        el('span', { class: 'tempo-src', text: 'TEMPO · TAP' }),
+        el('span', { class: 'tempo-src', text: t('tempo.title') }),
         el('span', { class: 'tempo-val' }, value, el('small', { text: ' BPM' }))),
       el('div', { class: 'beats', 'aria-hidden': 'true' }, ...leds),
       el('div', { class: 'nudge' },
-        el('button', { class: 'mbtn', type: 'button', text: '+', 'aria-label': 'Aumenta tempo (Maiusc: di 5)', onclick: nudge(1) }),
-        el('button', { class: 'mbtn', type: 'button', text: '−', 'aria-label': 'Diminuisci tempo (Maiusc: di 5)', onclick: nudge(-1) })),
+        el('button', { class: 'mbtn', type: 'button', text: '+', 'aria-label': t('tempo.up'), onclick: nudge(1) }),
+        el('button', { class: 'mbtn', type: 'button', text: '−', 'aria-label': t('tempo.down'), onclick: nudge(-1) })),
       tapBtn));
 
     function tap() {
       const now = performance.now();
-      taps = taps.filter((t) => now - t < TAP_WINDOW_MS).concat([now]).slice(-TAP_KEEP);
+      taps = taps.filter((at) => now - at < TAP_WINDOW_MS).concat([now]).slice(-TAP_KEEP);
       t0 = now;
       tapBtn.classList.add('on');
       setTimeout(() => tapBtn.classList.remove('on'), TAP_FLASH_MS);
@@ -90,7 +92,7 @@
 
     return {
       /** The engine's tempo changed (tempo message, graph load). */
-      refresh() { value.textContent = api.bpm().toFixed(1).replace('.', ','); },
+      refresh() { value.textContent = I18n.num(api.bpm(), 1); },
     };
   }
 

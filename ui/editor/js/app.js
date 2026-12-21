@@ -7,10 +7,16 @@
 (function () {
   'use strict';
 
+  const I18n = window.HepI18n;
+  I18n.init();
+  I18n.applyDom();
+  const { t } = I18n;
+  window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
   const { el, portMeter } = window.HepWidgets;
   const G = window.HepGraph;
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 6000;
+  const MAX_NODES = 64;
 
   const query = new URLSearchParams(location.search);
   const DEFAULT_ADDRESS = '127.0.0.1:8787';
@@ -26,22 +32,24 @@
   // --- feedback -------------------------------------------------------------
   let toastTimer = null;
   function toast(text) {
-    const t = $('toast');
-    t.textContent = text;
-    t.classList.add('show');
+    const box = $('toast');
+    box.textContent = text;
+    box.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), TOAST_MS);
+    toastTimer = setTimeout(() => box.classList.remove('show'), TOAST_MS);
   }
+  /** Protocol error → text: the code in the user's language, then the engine's own (English) details. */
   function describeError(e) {
-    if (!e) return 'errore sconosciuto';
+    if (!e) return t('errors.unknown');
     const diags = (e.diagnostics || []).filter((d) => d.severity !== 'warning').map((d) => '• ' + d.message + (d.path ? ' (' + d.path + ')' : ''));
-    return [(e.code ? e.code + ': ' : '') + (e.message || ''), ...diags].join('\n');
+    return [(e.code ? I18n.errorText(e.code) + ': ' : '') + (e.message || ''), ...diags].join('\n');
   }
-  if (address !== requested) toast('Indirizzo ws ignorato (solo 127.0.0.1/localhost): uso ' + DEFAULT_ADDRESS);
-  if (!token) toast('Manca il token: apri l\'indirizzo stampato da "dsp-cli serve", oppure usa ./start.sh');
+  if (address !== requested) toast(t('toast.addressIgnored', { address: DEFAULT_ADDRESS }));
+  if (!token) toast(t('toast.missingToken'));
 
   // --- helpers --------------------------------------------------------------
-  const catalog = () => client.nodeTypes();
+  // Block descriptors in the user's language (memoised copies; the engine's labels stay in enumKeys).
+  const catalog = () => new Map([...client.nodeTypes()].map(([k, d]) => [k, I18n.localizeDescriptor(d)]));
   const graphDoc = () => client.state.graph && client.state.graph.graph;
 
   function readoutOf(node, d) {
@@ -66,7 +74,7 @@
       try {
         edit = build(g); // { doc, select } or null
       } catch (e) {
-        return toast(e.message);
+        return toast(e.i18n ? t(e.i18n, e.vars) : e.message);
       }
       if (!edit) return;
       try {
@@ -74,7 +82,7 @@
         selected = edit.select;
         renderGraph();
       } catch (e) {
-        toast('Modifica rifiutata dal motore\n' + describeError(e));
+        toast(t('toast.editRejected') + '\n' + describeError(e));
       }
     });
   }
@@ -83,7 +91,7 @@
     enqueue((g) => {
       const key = typeof cableKeyOf === 'function' ? cableKeyOf(g) : cableKeyOf;
       if (!key) {
-        toast('Nessun cavo su cui inserire il blocco');
+        toast(t('toast.noCable'));
         return null;
       }
       const id = G.uniqueId(g, baseId(type));
@@ -137,7 +145,7 @@
 
   const tempoBar = window.HepTempoBar.create($('tempo'), {
     bpm: () => client.tempo(),
-    setBpm: (bpm) => client.setTempo(bpm).catch((e) => toast('Tempo rifiutato\n' + describeError(e))),
+    setBpm: (bpm) => client.setTempo(bpm).catch((e) => toast(t('toast.tempoRejected') + '\n' + describeError(e))),
   });
 
   function renderGraph() {
@@ -148,10 +156,10 @@
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.node : null;
     graphView.render(g, cat, client.state.setup, selected, readoutOf);
     if (focused) graphView.focus(focused);
-    $('graph-nodes').textContent = `Nodi ${g.nodes.length} / 64`;
-    $('graph-title').textContent = `Grafo · ${g.io.inputs} IN · ${g.io.outputs} OUT`;
-    $('preset-name').textContent = (g.name || 'senza nome').toUpperCase();
-    $('preset-sub').textContent = `GRAFO · GENERAZIONE ${client.state.graph.generation}`;
+    $('graph-nodes').textContent = t('graph.nodes', { count: g.nodes.length, max: MAX_NODES });
+    $('graph-title').textContent = t('graph.title', { inputs: g.io.inputs, outputs: g.io.outputs });
+    $('preset-name').textContent = (g.name || t('header.untitled')).toUpperCase();
+    $('preset-sub').textContent = t('header.generation', { n: client.state.graph.generation });
     const node = selected && g.nodes.find((n) => n.id === selected);
     if (!node) return inspector.showEmpty();
     const d = cat.get(node.type);
@@ -162,16 +170,18 @@
   function renderLibrary() {
     const filter = $('lib-search').value.trim().toLowerCase();
     const byCat = new Map();
-    for (const d of client.state.catalog.nodeTypes) {
-      const hay = (d.name + ' ' + d.type + ' ' + d.category + ' ' + d.description).toLowerCase();
+    for (const engine of client.state.catalog.nodeTypes) {
+      const d = I18n.localizeDescriptor(engine);
+      // Search both the translated and the engine's English words.
+      const hay = [d.name, d.type, d.categoryName, d.description, engine.name, engine.category].join(' ').toLowerCase();
       if (filter && !hay.includes(filter)) continue;
-      if (!byCat.has(d.category)) byCat.set(d.category, []);
-      byCat.get(d.category).push(d);
+      if (!byCat.has(d.categoryName)) byCat.set(d.categoryName, []);
+      byCat.get(d.categoryName).push(d);
     }
     const items = [];
-    for (const [cat, list] of [...byCat].sort((a, b) => a[0].localeCompare(b[0]))) {
+    for (const [cat, list] of [...byCat].sort((a, b) => a[0].localeCompare(b[0], I18n.lang()))) {
       items.push(el('div', { class: 'lib-cat etch', text: cat }));
-      for (const d of list.sort((a, b) => a.name.localeCompare(b.name))) {
+      for (const d of list.sort((a, b) => a.name.localeCompare(b.name, I18n.lang()))) {
         const b = el('button', {
           class: 'mbtn lib-item', type: 'button', draggable: 'true', title: d.description,
           onclick: () => insert((g) => G.cableAfter(g, selected), d.type),
@@ -180,35 +190,36 @@
         items.push(b);
       }
     }
-    $('lib-list').replaceChildren(...(items.length ? items : [el('div', { class: 'sub', text: 'Nessun blocco' })]));
+    $('lib-list').replaceChildren(...(items.length ? items : [el('div', { class: 'sub', text: t('library.empty') })]));
   }
 
-  function buildPorts(t) {
+  function buildPorts(tele) {
     const setup = client.state.setup;
     for (const kind of ['in', 'out']) {
-      const list = kind === 'in' ? t.inputs : t.outputs;
+      const list = kind === 'in' ? tele.inputs : tele.outputs;
       if (portViews[kind].length === list.length) continue;
       const names = setup && (kind === 'in' ? setup.inputPorts : setup.outputPorts);
       portViews[kind] = list.map((_, i) => {
         const p = names && names[i];
-        const name = p ? p.name + (p.channel === null ? ' ✕' : '') : (kind === 'in' ? 'IN ' : 'OUT ') + (i + 1);
+        const name = p ? p.name + (p.channel === null ? ' ✕' : '') : t(kind === 'in' ? 'ports.in' : 'ports.out', { n: i + 1 });
         return portMeter(name, () => client.resetPeaks().catch((e) => toast(describeError(e))));
       });
       $(kind === 'in' ? 'ports-in' : 'ports-out').replaceChildren(...portViews[kind].map((m) => m.root));
     }
   }
 
-  function updateHeader(t) {
-    const h = t.host;
+  function updateHeader(tele) {
+    const h = tele.host;
     const sr = h.sampleRate || (client.state.hello && client.state.hello.sampleRate) || 48000;
-    $('st-rate').textContent = (sr / 1000).toFixed(1).replace('.', ',') + ' kHz';
-    $('st-block').textContent = `${h.bufferFrames} fr · ${((h.bufferFrames / sr) * 1000).toFixed(3).replace('.', ',')} ms`;
-    $('st-lat').textContent = `Latenza ${t.engine.latencySamples} smp`;
-    $('graph-lat').textContent = `${t.engine.latencySamples} smp · ${((t.engine.latencySamples / sr) * 1000).toFixed(2).replace('.', ',')} ms`;
+    const lat = tele.engine.latencySamples;
+    $('st-rate').textContent = I18n.num(sr / 1000, 1) + ' kHz';
+    $('st-block').textContent = t('status.block', { frames: h.bufferFrames, ms: I18n.num((h.bufferFrames / sr) * 1000, 3) });
+    $('st-lat').textContent = t('status.latency', { samples: lat });
+    $('graph-lat').textContent = t('graph.latency', { samples: lat, ms: I18n.num((lat / sr) * 1000, 2) });
     const x = $('st-xrun');
     x.textContent = String(h.overloads);
     x.className = h.overloads > 0 ? 'bad' : 'ok';
-    $('st-nan').textContent = 'NaN/Inf ' + t.engine.nonFiniteSamples;
+    $('st-nan').textContent = 'NaN/Inf ' + tele.engine.nonFiniteSamples;
     const ratio = h.budgetUs > 0 ? h.maxCallbackUs / h.budgetUs : 0;
     $('load-txt').textContent = `${h.maxCallbackUs.toFixed(0)} / ${h.budgetUs.toFixed(0)} µs`;
     $('load-rest').style.width = Math.max(0, 100 - ratio * 100) + '%';
@@ -216,10 +227,10 @@
 
   // --- protocol events --------------------------------------------------------
   client
-    .on('open', () => { $('conn-dot').classList.add('on'); $('st-conn').lastChild.textContent = 'connesso'; })
-    .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn').lastChild.textContent = 'disconnesso'; })
+    .on('open', () => { $('conn-dot').classList.add('on'); $('st-conn').lastChild.textContent = t('status.connected'); })
+    .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn').lastChild.textContent = t('status.disconnected'); })
     .on('hello', (h) => {
-      $('st-mode').textContent = h.mode === 'sim' ? 'SIMULAZIONE' : 'LIVE';
+      $('st-mode').textContent = t(h.mode === 'sim' ? 'status.sim' : 'status.live');
       $('st-device').textContent = h.device || '—';
     })
     .on('catalog', () => { renderLibrary(); renderGraph(); })
@@ -234,15 +245,30 @@
     })
     .on('requestError', (e) => toast(describeError(e)))
     .on('error', (e) => { if (e.id === undefined) toast(describeError(e)); })
-    .on('telemetry', (t) => {
-      buildPorts(t);
-      t.inputs.forEach((m, i) => portViews.in[i] && portViews.in[i].set(m));
-      t.outputs.forEach((m, i) => portViews.out[i] && portViews.out[i].set(m));
-      graphView.update(t);
-      inspector.update(t);
-      blockEditor.onTelemetry(t);
-      updateHeader(t);
+    .on('telemetry', (tele) => {
+      buildPorts(tele);
+      tele.inputs.forEach((m, i) => portViews.in[i] && portViews.in[i].set(m));
+      tele.outputs.forEach((m, i) => portViews.out[i] && portViews.out[i].set(m));
+      graphView.update(tele);
+      inspector.update(tele);
+      blockEditor.onTelemetry(tele);
+      updateHeader(tele);
     });
+
+  // --- language ---------------------------------------------------------------
+  // Switching reloads the page: every view is rebuilt in the new language and the
+  // engine keeps its state (graph, parameters, tempo), so nothing is lost.
+  $('lang').replaceChildren(...I18n.languages().map((l) => el('button', {
+    class: 'mbtn' + (l.code === I18n.lang() ? ' on' : ''), type: 'button', text: l.code.toUpperCase(), title: l.name,
+    'aria-pressed': String(l.code === I18n.lang()), lang: l.code,
+    onclick: () => {
+      if (l.code === I18n.lang()) return;
+      I18n.save(l.code);
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      location.replace(url.href);
+    },
+  })));
 
   // --- controls ---------------------------------------------------------------
   $('lib-search').oninput = renderLibrary;
@@ -264,7 +290,7 @@
     try {
       doc = JSON.parse(await file.text());
     } catch (err) {
-      return toast('File non valido: ' + err.message);
+      return toast(t('toast.badFile', { reason: err.message }));
     }
     load(doc);
   };

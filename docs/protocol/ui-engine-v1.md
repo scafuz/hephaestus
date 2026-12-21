@@ -73,6 +73,7 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 - `maxChannels`: il valore più alto accettato per `config.channels` del nodo (1 = disposizione fissa). Con `channels: 2` un nodo a un ingresso prende una coppia stereo; `inputs`/`outputs` del catalogo restano quelli della configurazione di base.
 - `group`: sezione del pannello (`""` = principale, poi per esempio "Tone" o "Advanced"), nell'ordine di dichiarazione.
 - `meters`: valori propri del modulo (riduzione di guadagno, cent del tuner…), letti in `telemetry.nodes[id].meters`. `kind` è `level`, `gainReduction` o `value`.
+- Testi (`name`, `description`, etichette `enumLabels`, `group`, `category`): sempre in inglese, la lingua sorgente. Non vanno mostrati così come sono in un'interfaccia localizzata: la UI li traduce per chiave (tipo, id del parametro, etichetta inglese) con `ui/locales/<lingua>/nodes.js`, vedi [docs/i18n.md](../i18n.md). Gli `id` e le etichette inglesi sono quindi parte dell'API: rinominarli richiede di aggiornare le traduzioni (il test del catalogo lo segnala).
 
 **`setup`**: device negoziato e porte, con `channel: null` se la porta non è collegata su quel device (ADR-0002). In simulazione è un device virtuale con le porte del grafo.
 

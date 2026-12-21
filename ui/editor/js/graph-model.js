@@ -118,7 +118,11 @@
     if (!cable) throw new Error('unknown cable ' + key);
     const d = catalog.get(type);
     if (!d) throw new Error('unknown node type ' + type);
-    if (d.inputs === 0 || d.outputs === 0) throw new Error(`${d.name || type} non ha ${d.inputs === 0 ? 'ingressi' : 'uscite'}: non si inserisce su un cavo`);
+    if (d.inputs === 0 || d.outputs === 0) {
+      // English message for logs and tests; `i18n` + `vars` let the page show it in the user's language.
+      const key = d.inputs === 0 ? 'graph.noInputs' : 'graph.noOutputs';
+      throw Object.assign(new Error(`${d.name || type} has no ${d.inputs === 0 ? 'inputs' : 'outputs'}: it cannot go on a cable`), { i18n: key, vars: { name: d.name || type } });
+    }
     const edges = cable.edges;
     const stereoIn = edges.length >= 2 && canTakeStereo(d);
     const inputs = stereoIn ? 2 : d.inputs;

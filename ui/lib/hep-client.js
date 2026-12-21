@@ -10,8 +10,13 @@
   const RECONNECT_MAX_MS = 5000;
   const DEFAULT_TEMPO_BPM = 120;    // engine default when a graph carries no "tempo"
 
+  // Display conventions; a page in another language replaces them with param.localize().
+  let display = { num: (v, decimals) => v.toFixed(decimals).replace('-', '\u2212'), on: 'on', off: 'off' };
+
   // --- parameter helpers: every module panel uses these, generated or hand-made ---
   const param = {
+    /** Number formatting and on/off words for format(): {num(value, decimals), on, off}. */
+    localize(options) { display = Object.assign({}, display, options); },
     // Control travel 0..1 ↔ plain value, honouring the descriptor taper.
     toNormalized(d, value) {
       const v = Math.min(d.max, Math.max(d.min, value));
@@ -25,11 +30,11 @@
       return Math.min(d.max, Math.max(d.min, v));
     },
     format(d, value) {
-      if (d.type === 'bool') return value >= 0.5 ? 'on' : 'off';
+      if (d.type === 'bool') return value >= 0.5 ? display.on : display.off;
       if (d.type === 'enum') return d.enumLabels[Math.round(value)] ?? String(value);
       if (d.type === 'trigger') return '';
       if (d.unit === 'dB' && value <= -119.95) return '−∞ dB';
-      const text = value.toFixed(d.decimals).replace('-', '−');
+      const text = display.num(value, d.decimals);
       if (!d.unit) return text;
       return d.unit.startsWith(':') || d.unit === '%' || d.unit === '°' ? text + d.unit : text + ' ' + d.unit; // 4.0:1, 45%, 90°
     },

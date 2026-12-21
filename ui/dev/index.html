@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Hephaestus · console di sviluppo</title>
+<link rel="icon" href="data:,">
+<title data-i18n="dev.title">Hephaestus · developer console</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
   Developer console for the UI protocol. Every module panel is generated from
@@ -65,21 +66,31 @@
 <body>
 <header>
   <h1>Hephaestus</h1>
-  <span class="lcd" id="conn"><span class="dot" id="dot"></span>disconnesso</span>
+  <span class="lcd" id="conn"><span class="dot" id="dot"></span><span data-i18n="status.disconnected">disconnesso</span></span>
   <span class="lcd" id="host">—</span>
   <span class="lcd" id="cpu">—</span>
   <span style="flex:1"></span>
   <label class="lcd">ws:// <input id="url" style="background:none;border:0;color:inherit;font:inherit;width:150px"></label>
-  <button id="reset">Reset peak / clip</button>
+  <button id="reset" data-i18n="graph.resetPeaks">Reset peak</button>
 </header>
 <main>
-  <section class="panel"><h2>Ingressi</h2><div class="meters" id="ins"></div></section>
-  <section class="panel"><h2>Moduli</h2><div class="err" id="err"></div><div class="nodes" id="nodes"></div></section>
-  <section class="panel"><h2>Uscite</h2><div class="meters" id="outs"></div></section>
+  <section class="panel"><h2 data-i18n="dev.inputs">Ingressi</h2><div class="meters" id="ins"></div></section>
+  <section class="panel"><h2 data-i18n="dev.modules">Moduli</h2><div class="err" id="err"></div><div class="nodes" id="nodes"></div></section>
+  <section class="panel"><h2 data-i18n="dev.outputs">Uscite</h2><div class="meters" id="outs"></div></section>
 </main>
 <script src="../lib/hep-client.js"></script>
+<script src="../lib/i18n.js"></script>
+<script src="../locales/en/ui.js"></script>
+<script src="../locales/en/nodes.js"></script>
+<script src="../locales/it/ui.js"></script>
+<script src="../locales/it/nodes.js"></script>
 <script>
 'use strict';
+const I18n = window.HepI18n;
+I18n.init();
+I18n.applyDom();
+const { t } = I18n;
+Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -118,11 +129,11 @@ function makeNodeMeter(m) {
     const span = m.max - m.min;
     return { root, set(v) {
       fill.style.height = Math.max(0, Math.min(100, (m.max - v) / span * 100)) + '%';
-      val.textContent = v.toFixed(1).replace('-', '−');
+      val.textContent = I18n.num(v, 1);
     } };
   }
   const root = el('span', { class: 'lcd' }, m.name + ' —');
-  return { root, set(v) { root.textContent = m.name + ' ' + v.toFixed(1) + ' ' + m.unit; } };
+  return { root, set(v) { root.textContent = m.name + ' ' + I18n.num(v, 1) + ' ' + m.unit; } };
 }
 
 // --- generated module panel -------------------------------------------------
@@ -150,7 +161,7 @@ function makeControl(nodeId, p) {
   row.refresh = () => {
     const v = value();
     val.textContent = Hep.param.format(p, v);
-    if (p.type === 'bool') { input.textContent = v >= 0.5 ? 'on' : 'off'; input.classList.toggle('on', v >= 0.5); }
+    if (p.type === 'bool') { input.textContent = t(v >= 0.5 ? 'common.on' : 'common.off'); input.classList.toggle('on', v >= 0.5); }
     else if (p.type === 'enum') input.value = String(Math.round(v));
     else if (p.type === 'continuous' && document.activeElement !== input) input.value = Hep.param.toNormalized(p, v) * 1000;
   };
@@ -163,7 +174,7 @@ function buildNodes() {
   box.replaceChildren();
   nodeViews = new Map();
   for (const node of client.state.graph.graph.nodes) {
-    const d = client.descriptorOf(node.id);
+    const d = I18n.localizeDescriptor(client.descriptorOf(node.id));
     if (!d) continue;
     const inM = makeMeter('in', true), outM = makeMeter('out', true);
     const cpu = el('span', { class: 'sub' });
@@ -188,11 +199,11 @@ let portMeters = { ins: [], outs: [] };
 function portNames(dir) {
   const setup = client.state.setup;
   const ports = setup && (dir === 'ins' ? setup.inputPorts : setup.outputPorts);
-  return (i) => (ports && ports[i] ? ports[i].name + (ports[i].channel === null ? ' ✕' : '') : (dir === 'ins' ? 'In ' : 'Out ') + (i + 1));
+  return (i) => (ports && ports[i] ? ports[i].name + (ports[i].channel === null ? ' ✕' : '') : t(dir === 'ins' ? 'ports.in' : 'ports.out', { n: i + 1 }));
 }
-function buildPorts(t) {
+function buildPorts(tele) {
   for (const dir of ['ins', 'outs']) {
-    const list = dir === 'ins' ? t.inputs : t.outputs, name = portNames(dir);
+    const list = dir === 'ins' ? tele.inputs : tele.outputs, name = portNames(dir);
     if (portMeters[dir].length === list.length) continue;
     portMeters[dir] = list.map((_, i) => makeMeter(name(i)));
     $(dir).replaceChildren(...portMeters[dir].map((m) => m.root));
@@ -203,7 +214,7 @@ function buildPorts(t) {
 const params = new URLSearchParams(location.search);
 $('url').value = params.get('ws') || '127.0.0.1:8787';
 const token = params.get('token') || '';
-if (!token) $('err').textContent = 'manca il token: apri l\'indirizzo stampato da "dsp-cli serve"';
+if (!token) $('err').textContent = t('toast.missingToken');
 let client = Hep.connect('ws://' + $('url').value + '/?token=' + encodeURIComponent(token));
 $('url').onchange = () => {
   client.close();
@@ -212,24 +223,24 @@ $('url').onchange = () => {
 $('reset').onclick = () => client.resetPeaks();
 
 client
-  .on('open', () => { $('dot').classList.add('on'); $('conn').lastChild.textContent = 'connesso'; })
-  .on('close', () => { $('dot').classList.remove('on'); $('conn').lastChild.textContent = 'disconnesso'; })
-  .on('hello', (h) => { $('host').textContent = h.mode + (h.device ? ' · ' + h.device : '') + ' · ' + h.sampleRate / 1000 + ' kHz · ' + h.bufferFrames + ' fr'; })
+  .on('open', () => { $('dot').classList.add('on'); $('conn').lastChild.textContent = t('status.connected'); })
+  .on('close', () => { $('dot').classList.remove('on'); $('conn').lastChild.textContent = t('status.disconnected'); })
+  .on('hello', (h) => { $('host').textContent = h.mode + (h.device ? ' · ' + h.device : '') + ' · ' + I18n.num(h.sampleRate / 1000, 1) + ' kHz · ' + h.bufferFrames + ' fr'; })
   .on('graph', () => { portMeters = { ins: [], outs: [] }; buildNodes(); })
   .on('param', refreshControls)
-  .on('error', (e) => { $('err').textContent = e.code + ': ' + e.message; setTimeout(() => ($('err').textContent = ''), 4000); })
-  .on('telemetry', (t) => {
-    buildPorts(t);
-    t.inputs.forEach((m, i) => portMeters.ins[i].set(m));
-    t.outputs.forEach((m, i) => portMeters.outs[i].set(m));
+  .on('error', (e) => { $('err').textContent = I18n.errorText(e.code) + ': ' + e.message; setTimeout(() => ($('err').textContent = ''), 4000); })
+  .on('telemetry', (tele) => {
+    buildPorts(tele);
+    tele.inputs.forEach((m, i) => portMeters.ins[i].set(m));
+    tele.outputs.forEach((m, i) => portMeters.outs[i].set(m));
     for (const [id, v] of nodeViews) {
-      const n = t.nodes[id];
+      const n = tele.nodes[id];
       if (!n) continue;
       v.inM.set(n.in); v.outM.set(n.out);
-      v.cpu.textContent = 'CPU ' + n.cpu.meanUs.toFixed(1) + ' / ' + n.cpu.maxUs.toFixed(1) + ' µs';
+      v.cpu.textContent = 'CPU ' + I18n.num(n.cpu.meanUs, 1) + ' / ' + I18n.num(n.cpu.maxUs, 1) + ' µs';
       for (const m of v.d.meters) v.custom.get(m.id).set(n.meters[m.id] ?? 0);
     }
-    const h = t.host;
+    const h = tele.host;
     $('cpu').textContent = 'callback max ' + h.maxCallbackUs.toFixed(0) + ' / ' + h.budgetUs.toFixed(0) + ' µs · XRUN ' + h.overloads;
   });
 </script>

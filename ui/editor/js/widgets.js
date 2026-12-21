@@ -6,6 +6,7 @@
 (function (global) {
   'use strict';
 
+  const I18n = global.HepI18n;
   const FLOOR_DB = -60;
   const KNOB_SWEEP_DEG = 270;
   const DRAG_PX_FULL_RANGE = 200;
@@ -23,7 +24,7 @@
   }
 
   const pct = (db) => Math.max(0, Math.min(100, ((db - FLOOR_DB) / -FLOOR_DB) * 100));
-  const fmtDb = (db) => (db <= FLOOR_DB + 0.5 ? '−∞' : (db > 0 ? '+' : '') + db.toFixed(1).replace('-', '−'));
+  const fmtDb = (db) => (db <= FLOOR_DB + 0.5 ? '−∞' : (db > 0 ? '+' : '') + I18n.num(db, 1));
 
   /** Segmented level bar: peak cover, optional peak-hold line. */
   function levelBar(width, height, withHold) {
@@ -49,7 +50,7 @@
   /** Port meter with clip LED (click to reset), dB readout and name. */
   function portMeter(name, onResetClip) {
     const bar = levelBar(14, 150, true);
-    const clip = el('button', { class: 'clip', title: 'Clip: clic per azzerare', 'aria-label': 'Azzera clip ' + name, onclick: onResetClip });
+    const clip = el('button', { class: 'clip', title: I18n.t('meters.clipTitle'), 'aria-label': I18n.t('meters.clipReset', { name }), onclick: onResetClip });
     const db = el('span', { class: 'lcd db', text: '−∞' });
     const root = el('div', { class: 'port' }, clip, bar.root, db, el('span', { class: 'pname etch', text: name }));
     return {
@@ -131,7 +132,7 @@
 
   /** Segmented buttons for enum and bool parameters. */
   function choice(p, onChange) {
-    const labels = p.type === 'bool' ? ['Off', 'On'] : p.enumLabels;
+    const labels = p.type === 'bool' ? [I18n.t('common.off'), I18n.t('common.on')] : p.enumLabels;
     const buttons = labels.map((label, i) =>
       el('button', { class: 'mbtn', type: 'button', text: label, 'aria-pressed': 'false', onclick: () => onChange(i) }));
     const root = el('div', { class: 'choice', title: p.description || '' },

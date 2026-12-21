@@ -8,10 +8,12 @@
   'use strict';
 
   const { el, levelBar, grBar, fmtDb, control } = global.HepWidgets;
+  const I18n = global.HepI18n;
+  const { t } = I18n;
 
   function formatMeter(m, v) {
     if (m.id === 'midi') return v < 0 ? '—' : noteName(v);
-    return v.toFixed(1).replace('-', '−') + (m.unit ? ' ' + m.unit : '');
+    return I18n.num(v, 1) + (m.unit ? ' ' + m.unit : '');
   }
 
   /** Channels as the block runs in the graph: config "channels" 2 makes a mono-input block stereo. */
@@ -19,14 +21,14 @@
     const ch = node.config && node.config.channels;
     const ins = ch ? Math.max(d.inputs, ch) : d.inputs;
     const outs = ch ? Math.max(d.outputs, ch) : d.outputs;
-    const mode = ch === 2 && d.inputs === 1 ? (d.outputs === 1 ? ' · dual mono' : ' · ingresso stereo') : '';
-    return `Canali: ${ins} → ${outs}${mode}`;
+    const mode = ch === 2 && d.inputs === 1 ? t(d.outputs === 1 ? 'inspector.dualMono' : 'inspector.stereoInput') : '';
+    return t('inspector.channels', { inputs: ins, outputs: outs }) + (mode ? ' · ' + mode : '');
   }
 
-  const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  /** MIDI note → name in the user's language (notes.names: 12 names, space-separated) and octave. */
   function noteName(midi) {
     const n = Math.round(midi);
-    return NOTES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+    return t('notes.names').split(' ')[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
   }
 
   /**
@@ -39,7 +41,7 @@
 
     function showEmpty() {
       view = null;
-      host.replaceChildren(el('div', { class: 'empty', text: 'Seleziona un blocco nel grafo' }));
+      host.replaceChildren(el('div', { class: 'empty', text: t('inspector.empty') }));
     }
 
     function show(node, d) {
@@ -65,9 +67,9 @@
       const own = d.meters.map((m) => {
         if (m.kind === 'gainReduction') {
           const bar = grBar(12, 90, m.min);
-          const txt = el('span', { text: '0.0' });
+          const txt = el('span', { text: I18n.num(0, 1) });
           return { m, root: el('div', { class: 'mcol' }, bar.root, el('span', { class: 'lab', text: m.name }), txt),
-            set(v) { bar.set(v); txt.textContent = v.toFixed(1).replace('-', '−'); } };
+            set(v) { bar.set(v); txt.textContent = I18n.num(v, 1); } };
         }
         const txt = el('span', { class: 'lcd value-meter', text: '—' });
         return { m, root: el('div', { class: 'mcol' }, el('span', { class: 'lab', text: m.name }), txt),
@@ -82,15 +84,15 @@
         el('div', { class: 'info' },
           cpu,
           el('span', { text: channelsText(node, d) }),
-          el('span', { text: `Tipo: ${d.type} v${d.version}` }),
+          el('span', { text: t('inspector.type', { type: d.type, version: d.version }) }),
           ...own.filter((o) => o.m.kind !== 'gainReduction').map((o) => o.root)));
 
       host.replaceChildren(
         el('div', { class: 'insp-head' },
           el('div', { class: 'screw' }),
-          el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono', text: `${node.id} · ${d.category}` })),
-          el('button', { class: 'mbtn primary', type: 'button', text: 'Editor', title: 'Apri l\'editor del blocco (doppio clic sul blocco)', onclick: () => api.onOpen(node.id) }),
-          el('button', { class: 'mbtn', type: 'button', text: 'Rimuovi', onclick: () => api.onRemove(node.id) })),
+          el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono', text: `${node.id} · ${d.categoryName || d.category}` })),
+          el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
+          el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
         ...sections,
         meterBox);
@@ -103,9 +105,9 @@
       for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(api.valueOf(view.nodeId, pid));
     }
 
-    function update(t) {
+    function update(tele) {
       if (!view) return;
-      const n = Object.hasOwn(t.nodes, view.nodeId) ? t.nodes[view.nodeId] : null;
+      const n = Object.hasOwn(tele.nodes, view.nodeId) ? tele.nodes[view.nodeId] : null;
       if (!n) return;
       view.inM.set(n.in);
       view.outM.set(n.out);
@@ -113,8 +115,8 @@
       view.outDb.textContent = fmtDb(n.out.peak);
       for (const o of view.own) o.set(n.meters[o.m.id] ?? 0);
       const budget = api.budgetUs();
-      const share = budget > 0 ? ` · ${((n.cpu.maxUs / budget) * 100).toFixed(1)} % budget` : '';
-      view.cpu.textContent = `CPU media ${n.cpu.meanUs.toFixed(1)} µs · max ${n.cpu.maxUs.toFixed(1)} µs${share}`;
+      const share = budget > 0 ? ' · ' + t('inspector.cpuShare', { pct: I18n.num((n.cpu.maxUs / budget) * 100, 1) }) : '';
+      view.cpu.textContent = t('inspector.cpu', { mean: I18n.num(n.cpu.meanUs, 1), max: I18n.num(n.cpu.maxUs, 1) }) + share;
     }
 
     showEmpty();
