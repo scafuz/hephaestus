@@ -5,6 +5,7 @@
 #include "hep/engine/nodes/drive_node.hpp"
 #include "hep/engine/nodes/gain_node.hpp"
 #include "hep/engine/nodes/gate_node.hpp"
+#include "hep/engine/nodes/wah_node.hpp"
 #include "hep/engine/nodes/eq_node.hpp"
 #include "hep/engine/nodes/limiter_node.hpp"
 #include "hep/engine/nodes/pan_node.hpp"
@@ -28,6 +29,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
     r.add(nodes::LimiterNode::kTypeId, &nodes::LimiterNode::create);
     r.add(nodes::EqNode::kTypeId, &nodes::EqNode::create);
+    r.add(nodes::WahNode::kTypeId, &nodes::WahNode::create);
     return r;
 }
 
