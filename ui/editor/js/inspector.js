@@ -14,6 +14,15 @@
     return v.toFixed(1).replace('-', '−') + (m.unit ? ' ' + m.unit : '');
   }
 
+  /** Channels as the block runs in the graph: config "channels" 2 makes a mono-input block stereo. */
+  function channelsText(node, d) {
+    const ch = node.config && node.config.channels;
+    const ins = ch ? Math.max(d.inputs, ch) : d.inputs;
+    const outs = ch ? Math.max(d.outputs, ch) : d.outputs;
+    const mode = ch === 2 && d.inputs === 1 ? (d.outputs === 1 ? ' · dual mono' : ' · ingresso stereo') : '';
+    return `Canali: ${ins} → ${outs}${mode}`;
+  }
+
   const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
   function noteName(midi) {
     const n = Math.round(midi);
@@ -72,7 +81,7 @@
           ...own.filter((o) => o.m.kind === 'gainReduction').map((o) => o.root)),
         el('div', { class: 'info' },
           cpu,
-          el('span', { text: `Canali: ${d.inputs} → ${d.outputs}` + (d.inputNames.length ? ` (${d.inputNames.join('/')} → ${d.outputNames.join('/')})` : '') }),
+          el('span', { text: channelsText(node, d) }),
           el('span', { text: `Tipo: ${d.type} v${d.version}` }),
           ...own.filter((o) => o.m.kind !== 'gainReduction').map((o) => o.root)));
 

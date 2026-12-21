@@ -6,9 +6,8 @@
     { "id": "comp",   "type": "hep.comp",   "params": { "threshold": -24, "ratio": 4, "attack": 8, "release": 120, "knee": 6, "makeup": 4 } },
     { "id": "drive",  "type": "hep.drive",  "params": { "drive": 5.5, "tone": 4500, "level": -8, "shape": 0 } },
     { "id": "cab",    "type": "hep.cabsim", "params": { "low_cut": 90, "high_cut": 5500 } },
-    { "id": "delay",  "type": "hep.delay",  "params": { "time_ms": 380, "feedback": 30, "mix": 25 } },
-    { "id": "sum",    "type": "hep.gain",   "params": { "gain_db": -6.02 } },
-    { "id": "reverb", "type": "hep.reverb", "params": { "decay": 55, "mix": 22 } },
+    { "id": "delay",  "type": "hep.delay",  "params": { "time_ms": 380, "feedback": 30, "mix": 25, "ping_pong": 1 } },
+    { "id": "reverb", "type": "hep.reverb", "params": { "decay": 55, "mix": 22 }, "config": { "channels": 2 } },
     { "id": "master", "type": "hep.gain",   "config": { "channels": 2 }, "params": { "gain_db": 4 } }
   ],
   "connections": [
@@ -17,9 +16,8 @@
     { "from": "comp:0",    "to": "drive:0" },
     { "from": "drive:0",   "to": "cab:0" },
     { "from": "cab:0",     "to": "delay:0" },
-    { "from": "delay:0",   "to": "sum:0" },
-    { "from": "delay:1",   "to": "sum:0" },
-    { "from": "sum:0",     "to": "reverb:0" },
+    { "from": "delay:0",   "to": "reverb:0" },
+    { "from": "delay:1",   "to": "reverb:1" },
     { "from": "reverb:0",  "to": "master:0" },
     { "from": "reverb:1",  "to": "master:1" },
     { "from": "master:0",  "to": "out:0" },

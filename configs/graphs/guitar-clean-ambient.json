@@ -34,18 +34,14 @@
       }
     },
     {
-      "id": "sum",
-      "type": "hep.gain",
-      "params": {
-        "gain_db": -6.02
-      }
-    },
-    {
       "id": "reverb",
       "type": "hep.reverb",
       "params": {
         "decay": 80,
         "mix": 35
+      },
+      "config": {
+        "channels": 2
       }
     },
     {
@@ -74,15 +70,11 @@
     },
     {
       "from": "delay:0",
-      "to": "sum:0"
+      "to": "reverb:0"
     },
     {
       "from": "delay:1",
-      "to": "sum:0"
-    },
-    {
-      "from": "sum:0",
-      "to": "reverb:0"
+      "to": "reverb:1"
     },
     {
       "from": "reverb:0",

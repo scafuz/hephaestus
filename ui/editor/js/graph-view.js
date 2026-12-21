@@ -55,7 +55,7 @@
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
-    function blockEl(node, d, selected, readout) {
+    function blockEl(node, d, selected, readout, ports) {
       const inM = levelBar(6, 46, false);
       const outM = levelBar(6, 46, false);
       const grMeter = d && d.meters.find((m) => m.kind === 'gainReduction');
@@ -72,7 +72,7 @@
       el('span', { class: 'kind', text: d ? `${d.name} · ${d.category}` : node.type + ' (sconosciuto)' }),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
-        el('span', { class: 'read mono' }, read, cpu, el('span', { class: 'd', text: d ? `${d.inputs}→${d.outputs} ch` : '' }))));
+        el('span', { class: 'read mono' }, read, cpu, el('span', { class: 'd', text: d ? `${ports.inputs}→${ports.outputs} ch` + (node.config && node.config.channels === 2 && d.inputs === 1 ? ' · stereo' : '') : '' }))));
       return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
     }
 
@@ -143,7 +143,7 @@
       const cols = G.layout(graph).columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
         const node = graph.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
-        const b = blockEl(node, d, id === selectedId, readoutOf(node, d));
+        const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.portCount(graph, catalog, id));
         blocks.set(id, b);
         return b.root;
       })));

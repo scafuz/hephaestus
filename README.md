@@ -89,7 +89,9 @@ Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la consol
 | Delay, riverbero | `hep.delay` (stereo, ping-pong), `hep.reverb` (stereo) |
 | Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.tuner`, `hep.gain`, `hep.pan` |
 
-Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
+Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi.
+
+Stereo: ogni blocco con un solo ingresso accetta `"config": { "channels": 2 }` e allora prende una coppia L/R. Gate, compressore, drive, cassa, EQ, wah, pitch e tuner girano in dual mono (stessi parametri sui due lati; il meter GR mostra il più profondo). Chorus, delay, riverbero e rotary tengono stereo il segnale dry e calcolano l'effetto dall'ingresso (il chorus su ciascun lato, delay e riverbero/rotary dalla somma L+R). Pan su una coppia diventa un bilanciamento. L'editor lo fa da solo: un blocco che rende stereo un tratto mono porta il lato destro fino alle uscite, allargando i blocchi a valle; toglierlo li riporta mono. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
 
 ```sh
 # Senza strumento: riff DI sintetico, passato nella catena
@@ -105,7 +107,7 @@ dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "edit
 dsp-cli run configs/graphs/guitar-rig.json          # solo audio, senza UI
 ```
 
-Preset: `guitar-rig.json` (gate + compressore + crunch + cassa + delay + riverbero), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
+Preset: `guitar-rig.json` (gate + compressore + crunch + cassa + delay ping-pong + riverbero, stereo dal delay in poi), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
 
 ## UI e protocollo
 
