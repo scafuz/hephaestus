@@ -121,7 +121,11 @@
       if (node) graphView.setReadout(n, readoutOf(Object.assign({}, node, { params: Object.assign({}, node.params, { [p]: v }) }), catalog().get(node.type)));
   }
 
+  /** Mono/stereo of a block, from the wiring of the current graph. */
+  const channelsOf = (id) => G.channelMode(graphDoc(), catalog(), id);
+
   const inspector = window.HepInspector.create($('inspector'), {
+    channelsOf,
     valueOf: (n, p) => client.valueOf(n, p),
     setParam,
     onRemove: remove,
@@ -131,7 +135,7 @@
 
   const budgetUs = () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0);
   const blockEditor = window.HepBlockEditor.create({
-    client, budgetUs, toast,
+    client, budgetUs, toast, channelsOf,
     bpm: () => client.tempo(),
     setParam(n, p, v) { setParam(n, p, v); inspector.refreshParams(); },
   });
@@ -186,7 +190,7 @@
           class: 'mbtn lib-item', type: 'button', draggable: 'true', title: d.description,
           onclick: () => insert((g) => G.cableAfter(g, selected), d.type),
           ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, d.type); e.dataTransfer.effectAllowed = 'copy'; },
-        }, el('span', { text: d.name }), el('span', { class: 'mono', text: `${d.inputs}→${d.outputs}` }));
+        }, el('span', { text: d.name }), window.HepWidgets.channelBadge(G.capability(d)));
         items.push(b);
       }
     }

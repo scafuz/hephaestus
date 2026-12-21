@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  const { el, levelBar, grBar, fmtDb } = global.HepWidgets;
+  const { el, levelBar, grBar, fmtDb, channelBadge } = global.HepWidgets;
   const G = global.HepGraph;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
@@ -16,6 +16,7 @@
   const IO_W = 84 + 44;
   const ROW_GAP = 34;      // .graph-grid row gap (editor.css)
   const RETURN_INSET = 14;
+  const STEREO_GAP = 2.5;  // px between the centre of a stereo cable and each of its two lines
 
   /** Splits column elements into rows that fit `width` (at least two per row). */
   function chunkRows(items, width) {
@@ -57,7 +58,7 @@
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
-    function blockEl(node, d, selected, readout, ports) {
+    function blockEl(node, d, selected, readout, ch) {
       const inM = levelBar(6, 46, false);
       const outM = levelBar(6, 46, false);
       const grMeter = d && d.meters.find((m) => m.kind === 'gainReduction');
@@ -74,11 +75,11 @@
           if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
         },
       },
-      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { text: node.id })),
+      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id', text: node.id }), d ? channelBadge(ch) : null),
       el('span', { class: 'kind', text: d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
-        el('span', { class: 'read mono' }, read, cpu, el('span', { class: 'd', text: d ? I18n.t(node.config && node.config.channels === 2 && d.inputs === 1 ? 'graph.channelsStereo' : 'graph.channels', { inputs: ports.inputs, outputs: ports.outputs }) : '' }))));
+        el('span', { class: 'read mono' }, read, cpu)));
       return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
     }
 
@@ -111,29 +112,36 @@
         const b = anchor(c.to, 'in');
         if (!a || !b) continue;
         const d = cablePath(a, b);
+        const stereo = c.edges.length > 1;
         const hit = document.createElementNS(SVG, 'path');
         hit.setAttribute('d', d);
         hit.setAttribute('class', 'hit');
-        const line = document.createElementNS(SVG, 'path');
-        line.setAttribute('d', d);
-        line.setAttribute('class', 'cable' + (c.edges.length > 1 ? ' multi' : ''));
+        // Stereo: two thin parallel lines (left above, right below); mono: one line.
+        const lines = (stereo ? [['cable side l', -STEREO_GAP], ['cable side r', STEREO_GAP]] : [['cable', 0]]).map(([cls, dy]) => {
+          const line = document.createElementNS(SVG, 'path');
+          line.setAttribute('d', d);
+          line.setAttribute('class', cls);
+          if (dy) line.setAttribute('transform', `translate(0 ${dy})`);
+          return line;
+        });
+        const setDrop = (on) => lines.forEach((l) => l.classList.toggle('drop', on));
         const title = document.createElementNS(SVG, 'title');
-        title.textContent = I18n.t('graph.cableTitle', { from: c.from, to: c.to, channels: c.edges.length });
+        title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: c.from, to: c.to });
         hit.append(title);
         hit.ondragover = (e) => {
           if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
           e.preventDefault();
-          line.classList.add('drop');
+          setDrop(true);
         };
-        hit.ondragleave = () => line.classList.remove('drop');
+        hit.ondragleave = () => setDrop(false);
         hit.ondrop = (e) => {
           e.preventDefault();
-          line.classList.remove('drop');
+          setDrop(false);
           const type = e.dataTransfer.getData(DRAG_TYPE);
           if (type) actions.onInsert(c.key, type);
         };
-        svg.append(hit, line);
-        cableEls.push(line);
+        svg.append(hit, ...lines);
+        cableEls.push(...lines);
       }
     }
 
@@ -149,7 +157,7 @@
       const cols = G.layout(graph).columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
         const node = graph.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
-        const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.portCount(graph, catalog, id));
+        const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id));
         blocks.set(id, b);
         return b.root;
       })));

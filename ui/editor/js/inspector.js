@@ -7,22 +7,13 @@
 (function (global) {
   'use strict';
 
-  const { el, levelBar, grBar, fmtDb, control } = global.HepWidgets;
+  const { el, levelBar, grBar, fmtDb, control, channelBadge, channelText } = global.HepWidgets;
   const I18n = global.HepI18n;
   const { t } = I18n;
 
   function formatMeter(m, v) {
     if (m.id === 'midi') return v < 0 ? '—' : noteName(v);
     return I18n.num(v, 1) + (m.unit ? ' ' + m.unit : '');
-  }
-
-  /** Channels as the block runs in the graph: config "channels" 2 makes a mono-input block stereo. */
-  function channelsText(node, d) {
-    const ch = node.config && node.config.channels;
-    const ins = ch ? Math.max(d.inputs, ch) : d.inputs;
-    const outs = ch ? Math.max(d.outputs, ch) : d.outputs;
-    const mode = ch === 2 && d.inputs === 1 ? t(d.outputs === 1 ? 'inspector.dualMono' : 'inspector.stereoInput') : '';
-    return t('inspector.channels', { inputs: ins, outputs: outs }) + (mode ? ' · ' + mode : '');
   }
 
   /** MIDI note → name in the user's language (notes.names: 12 names, space-separated) and octave. */
@@ -76,6 +67,7 @@
           set(v) { txt.textContent = formatMeter(m, v); } };
       });
       const cpu = el('span', { text: 'CPU —' });
+      const chEl = el('span', { class: 'insp-ch' });
       const meterBox = el('div', { class: 'lcd insp-meters' },
         el('div', { class: 'bars' },
           el('div', { class: 'mcol' }, inM.root, el('span', { class: 'lab', text: 'IN' }), inDb),
@@ -83,7 +75,7 @@
           ...own.filter((o) => o.m.kind === 'gainReduction').map((o) => o.root)),
         el('div', { class: 'info' },
           cpu,
-          el('span', { text: channelsText(node, d) }),
+          chEl,
           el('span', { text: t('inspector.type', { type: d.type, version: d.version }) }),
           ...own.filter((o) => o.m.kind !== 'gainReduction').map((o) => o.root)));
 
@@ -96,11 +88,20 @@
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: d, controls, inM, outM, inDb, outDb, own, cpu };
+      view = { nodeId: node.id, descriptor: d, controls, inM, outM, inDb, outDb, own, cpu, chEl };
+      showChannels();
     }
 
     /** A parameter changed elsewhere (another client, MIDI later): redraw unless being dragged. */
+    /** Mono/stereo as the wiring runs the block now (the graph may have changed around it). */
+    function showChannels() {
+      if (!view || !api.channelsOf) return;
+      const info = api.channelsOf(view.nodeId);
+      view.chEl.replaceChildren(channelBadge(info), ' ' + t('inspector.channels', { mode: channelText(info) }));
+    }
+
     function refreshParams() {
+      showChannels();
       if (!view) return;
       for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(api.valueOf(view.nodeId, pid));
     }

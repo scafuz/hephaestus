@@ -164,7 +164,7 @@ test('a stereo block in a mono section carries its right side downstream', () =>
   // in → drive → delay(1→2): pan between drive and delay makes the delay stereo-in.
   const g = G.insertNode(rig(), catalog, 'drive>delay', 'hep.pan', 'pan');
   assert.deepEqual(conns(g), ['delay:0>out:0', 'delay:1>out:1', 'drive:0>pan:0', 'in:0>drive:0', 'pan:0>delay:0', 'pan:1>delay:1']);
-  assert.deepEqual(configOf(g, 'delay'), { channels: 2 });
+  assert.equal(configOf(g, 'delay'), undefined, 'the wiring says stereo: no config written');
 });
 
 test('stereo propagates through mono blocks until the outputs', () => {
@@ -173,13 +173,15 @@ test('stereo propagates through mono blocks until the outputs', () => {
     'chorus:0>drive:0', 'chorus:1>drive:1', 'delay:0>out:0', 'delay:1>out:1',
     'drive:0>delay:0', 'drive:1>delay:1', 'in:0>chorus:0',
   ]);
-  assert.deepEqual(configOf(g, 'drive'), { channels: 2 });
-  assert.deepEqual(configOf(g, 'delay'), { channels: 2 });
+  assert.equal(configOf(g, 'drive'), undefined);
+  assert.deepEqual(G.channelMode(g, catalog, 'drive'), { mode: 'stereo', inputs: 2, outputs: 2, dualMono: true });
+  assert.equal(G.channelMode(g, catalog, 'delay').mode, 'stereo');
+  assert.equal(G.channelMode(g, catalog, 'chorus').mode, 'monoToStereo');
 });
 
 test('a mono block on a stereo cable runs as dual mono', () => {
   const g = G.insertNode(rig(), catalog, 'delay>out', 'hep.comp', 'comp');
-  assert.deepEqual(configOf(g, 'comp'), { channels: 2 });
+  assert.equal(G.channelMode(g, catalog, 'comp').dualMono, true);
   assert.deepEqual(conns(g).filter((c) => c.includes('comp')), ['comp:0>out:0', 'comp:1>out:1', 'delay:0>comp:0', 'delay:1>comp:1']);
 });
 
@@ -216,6 +218,36 @@ test('a section stays stereo while something still feeds it two sides', () => {
   let g = G.insertNode(rig(), catalog, 'in>drive', 'hep.chorus', 'chorus'); // drive, delay stereo
   g = G.insertNode(g, catalog, 'drive>delay', 'hep.comp', 'comp'); // stereo cable: comp is dual mono
   g = G.removeNode(g, catalog, 'comp');
-  assert.deepEqual(configOf(g, 'delay'), { channels: 2 });
+  assert.equal(G.channelMode(g, catalog, 'delay').mode, 'stereo');
   assert.ok(conns(g).includes('drive:1>delay:1'));
+});
+
+test('legacy channels config is still read and dropped when the section goes mono', () => {
+  const g0 = G.insertNode(rig(), catalog, 'in>drive', 'hep.chorus', 'chorus');
+  const legacy = Object.assign({}, g0, { nodes: g0.nodes.map((n) => (n.id === 'drive' ? Object.assign({}, n, { config: { channels: 2 } }) : n)) });
+  const g = G.removeNode(legacy, catalog, 'chorus');
+  assert.equal(configOf(g, 'drive'), undefined);
+  assert.deepEqual(conns(g), conns(rig()));
+});
+
+test('channelMode and capability describe mono and stereo', () => {
+  const g = rig();
+  assert.equal(G.channelMode(g, catalog, 'drive').mode, 'mono');
+  assert.equal(G.channelMode(g, catalog, 'delay').mode, 'monoToStereo');
+  assert.equal(G.capability(catalog.get('hep.drive')), 'adaptive');
+  assert.equal(G.capability(catalog.get('hep.delay')), 'monoToStereo');
+  assert.equal(G.capability(catalog.get('hep.pan')), 'monoToStereo');
+  assert.equal(G.capability({ inputs: 2, outputs: 2 }), 'stereo');
+  assert.equal(G.capability({ inputs: 1, outputs: 1, maxChannels: 1 }), 'mono');
+  assert.equal(G.capability({ inputs: 1, outputs: 0 }), 'none');
+});
+
+test('a stereo block fed the same signal on both inputs is mono in, stereo out', () => {
+  const cat = new Map([...catalog, ['hep.st', { type: 'hep.st', inputs: 2, outputs: 2 }]]);
+  const g = {
+    version: 1, io: { inputs: 1, outputs: 2 },
+    nodes: [{ id: 'st', type: 'hep.st', params: {} }],
+    connections: [{ from: 'in:0', to: 'st:0' }, { from: 'in:0', to: 'st:1' }, { from: 'st:0', to: 'out:0' }, { from: 'st:1', to: 'out:1' }],
+  };
+  assert.equal(G.channelMode(g, cat, 'st').mode, 'monoToStereo');
 });

@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace hep {
 namespace {
@@ -95,7 +97,7 @@ private:
                 continue;
             }
             try {
-                out.nodes[i] = registry_.create(spec.type, spec.config);
+                out.nodes[i] = createWithInferredChannels(spec);
             } catch (const std::invalid_argument& e) {
                 error(path + "/config", e.what());
                 continue;
@@ -103,6 +105,27 @@ private:
             checkParams(spec, out.nodes[i]->descriptor(), path);
         }
     }
+
+    // A mono-input node that can run on two channels takes them when a
+    // connection feeds its right input (port 1): the wiring says mono or
+    // stereo, no config needed. An explicit "channels" config still wins.
+    std::unique_ptr<Node> createWithInferredChannels(const NodeSpec& spec) const {
+        auto node = registry_.create(spec.type, spec.config);
+        if (spec.config.contains(kChannelsKey) || !feedsRightInput(spec.id)) return node;
+        const NodeDescriptor& d = node->descriptor();
+        if (d.numInputs != 1 || d.maxChannels < 2) return node;
+        NodeConfig stereo = spec.config;
+        stereo[std::string(kChannelsKey)] = 2.0;
+        return registry_.create(spec.type, stereo);
+    }
+
+    bool feedsRightInput(const std::string& nodeId) const {
+        return std::any_of(desc_.connections.begin(), desc_.connections.end(), [&](const Connection& c) {
+            return c.to.kind == Endpoint::Kind::Node && c.to.nodeId == nodeId && c.to.port == 1;
+        });
+    }
+
+    static constexpr std::string_view kChannelsKey = "channels";
 
     void checkParams(const NodeSpec& spec, const NodeDescriptor& d, const std::string& path) {
         for (const auto& [paramId, value] : spec.params) {

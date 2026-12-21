@@ -39,17 +39,11 @@
       "params": {
         "decay": 2.8,
         "mix": 35
-      },
-      "config": {
-        "channels": 2
       }
     },
     {
       "id": "master",
       "type": "hep.gain",
-      "config": {
-        "channels": 2
-      },
       "params": {
         "gain_db": 12
       }

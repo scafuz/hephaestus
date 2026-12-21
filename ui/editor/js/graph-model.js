@@ -63,6 +63,41 @@
     return { inputs, outputs };
   }
 
+  /** The sources feeding `end`, as a comparable string. */
+  const sourcesOf = (connections, end) => connections.filter((c) => c.to === end).map((c) => c.from).sort().join('|');
+
+  /**
+   * How a block runs in the graph, from its wiring:
+   * 'mono' (1→1), 'stereo' (2→2; `dualMono` when a mono effect runs once per side),
+   * 'monoToStereo' (1→2: the block makes the image), 'stereoToMono' (2→1), 'none' (no audio ports).
+   */
+  function channelMode(graph, catalog, nodeId) {
+    const node = graph.nodes.find((n) => n.id === nodeId);
+    const d = node && catalog.get(node.type);
+    const { inputs, outputs } = portCount(graph, catalog, nodeId);
+    if (inputs === 0 || outputs === 0) return { mode: 'none', inputs, outputs, dualMono: false };
+    // Two inputs fed by the same source(s) carry one signal: that is mono in, not stereo.
+    const left = sourcesOf(graph.connections, endOf(nodeId, 0));
+    const stereoIn = inputs >= 2 && left !== sourcesOf(graph.connections, endOf(nodeId, 1));
+    const dualMono = stereoIn && !!d && d.inputs === 1 && d.outputs === 1;
+    if (stereoIn && outputs >= 2) return { mode: 'stereo', inputs, outputs, dualMono };
+    if (stereoIn) return { mode: 'stereoToMono', inputs, outputs, dualMono: false };
+    return { mode: outputs >= 2 ? 'monoToStereo' : 'mono', inputs, outputs, dualMono: false };
+  }
+
+  /**
+   * What a block type can do, for the library: 'adaptive' (mono or stereo,
+   * following its input), 'monoToStereo' (turns mono into stereo, takes stereo too),
+   * 'stereo' (always a pair), 'mono' (one channel only), 'none'.
+   */
+  function capability(d) {
+    if (!d || d.inputs === 0 || d.outputs === 0) return 'none';
+    const max = d.maxChannels || 1;
+    if (d.inputs === 1 && d.outputs === 1) return max >= 2 ? 'adaptive' : 'mono';
+    if (d.inputs === 1) return 'monoToStereo';
+    return d.outputs >= 2 ? 'stereo' : 'stereoToMono';
+  }
+
   /** Columns of node ids by longest path from the inputs (sources first). */
   function layout(graph) {
     const depth = new Map(graph.nodes.map((n) => [n.id, 0]));
@@ -110,8 +145,9 @@
    * Inserts a new node of `type` on a cable. Edge k of the cable (by source
    * port) feeds input min(k, inputs−1), extra inputs take the last source;
    * output min(k, outputs−1) goes where edge k went.
-   * Stereo: a mono-input block on a stereo cable gets channels 2; a block that
-   * turns a mono cable stereo carries its right side on (propagateStereo).
+   * Stereo comes from the wiring (the engine infers the channels): a mono-input
+   * block on a stereo cable gets both sides; a block that turns a mono cable
+   * stereo carries its right side on (propagateStereo).
    */
   function insertNode(graph, catalog, key, type, id) {
     const cable = cables(graph).find((c) => c.key === key);
@@ -131,7 +167,7 @@
     const added = [];
     for (let i = 0; i < inputs; i++) added.push({ from: edges[Math.min(i, edges.length - 1)].from, to: endOf(id, i) });
     edges.forEach((e, k) => added.push({ from: endOf(id, Math.min(k, outputs - 1)), to: e.to }));
-    const node = stereoIn ? { id, type, params: {}, config: { channels: 2 } } : { id, type, params: {} };
+    const node = { id, type, params: {} };
     const next = Object.assign({}, graph, {
       nodes: graph.nodes.concat([node]),
       connections: dedupe(graph.connections.filter((c) => !inside.has(c)).concat(added)),
@@ -150,9 +186,9 @@
 
   /**
    * `startId` now has a right output (port 1): send it wherever its left
-   * output goes. Mono blocks on the way that can take two channels become
-   * stereo (config.channels 2) and pass it on; outputs fed in pairs (0/1,
-   * 2/3…) get the right side on the odd port.
+   * output goes. Mono blocks on the way that can take two channels get it on
+   * their right input (the engine then runs them on two channels) and pass it
+   * on; outputs fed in pairs (0/1, 2/3…) get the right side on the odd port.
    */
   function propagateStereo(graph, catalog, startId) {
     let nodes = graph.nodes;
@@ -180,7 +216,6 @@
         }
         const target = nodes.find((n) => n.id === t.node);
         if (!target || !canTakeStereo(catalog.get(target.type))) continue; // stays mono
-        nodes = nodes.map((n) => (n.id === t.node ? Object.assign({}, n, { config: Object.assign({}, n.config, { channels: 2 }) }) : n));
         connections = connections.concat([{ from: right, to: endOf(t.node, 1) }]);
         queue.push(t.node);
       }
@@ -223,7 +258,16 @@
     return narrowStereo(next, catalog, bridged.map((c) => parseEnd(c.to).node));
   }
 
-  const sourcesOf = (connections, end) => connections.filter((c) => c.to === end).map((c) => c.from).sort().join('|');
+  /** Drops a legacy `channels` config (graphs written before the engine inferred it). */
+  function withoutChannels(node) {
+    if (!node.config || !('channels' in node.config)) return node;
+    const config = Object.assign({}, node.config);
+    delete config.channels;
+    const rest = Object.assign({}, node);
+    if (Object.keys(config).length) rest.config = config;
+    else delete rest.config;
+    return rest;
+  }
 
   /**
    * Inverse of propagateStereo: a mono-input block running on two channels
@@ -241,18 +285,10 @@
       done.add(id);
       const node = nodes.find((n) => n.id === id);
       const d = node && catalog.get(node.type);
-      if (!node || !node.config || node.config.channels !== 2 || !canTakeStereo(d)) continue;
+      if (!node || !canTakeStereo(d) || !connections.some((c) => c.to === endOf(id, 1))) continue;
       const leftIn = sourcesOf(connections, endOf(id, 0));
       if (leftIn !== sourcesOf(connections, endOf(id, 1))) continue; // still two different sides
-      const config = Object.assign({}, node.config);
-      delete config.channels;
-      nodes = nodes.map((n) => {
-        if (n.id !== id) return n;
-        const rest = Object.assign({}, n);
-        if (Object.keys(config).length) rest.config = config;
-        else delete rest.config;
-        return rest;
-      });
+      nodes = nodes.map((n) => (n.id === id ? withoutChannels(n) : n));
       connections = connections.filter((c) => c.to !== endOf(id, 1));
       if (d.outputs < 2) {
         const right = endOf(id, 1);
@@ -270,7 +306,7 @@
     return hit ? hit.key : null;
   }
 
-  const api = { IN, OUT, parseEnd, cables, portCount, layout, uniqueId, insertNode, removeNode, propagateStereo, cableAfter };
+  const api = { IN, OUT, parseEnd, cables, portCount, channelMode, capability, layout, uniqueId, insertNode, removeNode, propagateStereo, cableAfter };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraph = api;
 })(typeof window !== 'undefined' ? window : globalThis);

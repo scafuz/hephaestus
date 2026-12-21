@@ -9,7 +9,7 @@
 (function (global) {
   'use strict';
 
-  const { el, levelBar, grBar, fmtDb, control } = global.HepWidgets;
+  const { el, levelBar, grBar, fmtDb, control, channelText } = global.HepWidgets;
   const HISTORY_POINTS = 120;   // GR history: 2 px each on the right of the viz
   const MODEL_PARAM = 'model';
 
@@ -187,9 +187,7 @@
         view.history.gr = view.history.gr.concat([gr]).slice(-HISTORY_POINTS);
       }
       const budget = api.budgetUs();
-      const ch = view.node.config && view.node.config.channels;
-      const chText = ch === 2 ? t(view.d.inputs === 1 && view.d.outputs === 1 ? 'inspector.dualMono' : 'editor.stereo')
-        : t('graph.channels', { inputs: view.d.inputs, outputs: view.d.outputs });
+      const chText = api.channelsOf ? channelText(api.channelsOf(view.nodeId)) : '';
       view.sub.textContent = t('editor.sub', { id: view.nodeId, type: view.d.type, version: view.d.version, channels: chText, peak: fmtDb(n.in.peak), cpu: fmt1(n.cpu.meanUs) }) +
         (budget > 0 ? ' ' + t('editor.cpuShare', { pct: fmt1(n.cpu.maxUs / budget * 100) }) : '');
     }

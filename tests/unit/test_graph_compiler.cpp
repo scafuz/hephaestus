@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
+#include <string>
 #include <vector>
 
 using namespace hep;
@@ -119,4 +121,60 @@ TEST(GraphCompiler, RejectsOutOfRangeConnectionGain) {
     g.numOutputs = 1;
     g.connections = {{Endpoint::graphInput(0), Endpoint::graphOutput(0), 40.0}};
     EXPECT_TRUE(hasError(compileGraph(g, registry(), kSpec), "/connections/0/gainDb"));
+}
+
+namespace {
+
+// in:0/in:1 → <type> → out:0/out:1, with the node's config left empty.
+GraphDesc stereoThrough(const std::string& type, NodeConfig config = {}) {
+    GraphDesc g;
+    g.numInputs = 2;
+    g.numOutputs = 2;
+    g.nodes = {{"fx", type, std::move(config), {}}};
+    g.connections = {{Endpoint::graphInput(0), Endpoint::node("fx", 0)},
+                     {Endpoint::graphInput(1), Endpoint::node("fx", 1)},
+                     {Endpoint::node("fx", 0), Endpoint::graphOutput(0)},
+                     {Endpoint::node("fx", 1), Endpoint::graphOutput(1)}};
+    return g;
+}
+
+} // namespace
+
+TEST(GraphCompiler, MonoInputNodeFedOnTheRightBecomesStereo) {
+    // No config: wiring the right input is enough (dual mono and stereo-input nodes alike).
+    for (const char* type : {"hep.comp", "hep.drive", "hep.eq", "hep.chorus", "hep.delay", "hep.reverb"}) {
+        const auto r = compileGraph(stereoThrough(type), registry(), kSpec);
+        EXPECT_TRUE(r.ok()) << type << ": " << (r.errors.empty() ? "" : r.errors.front().path + " " + r.errors.front().message);
+    }
+}
+
+TEST(GraphCompiler, InferredStereoKeepsTheTwoSidesApart) {
+    auto g = stereoThrough("hep.gain");
+    g.nodes[0].type = "hep.drive"; // dual mono: a signal on the left must not leak to the right
+    const auto r = compileGraph(g, registry(), kSpec);
+    ASSERT_TRUE(r.ok());
+    std::vector<float> l(kSpec.maxBlockFrames, 0.5F), rIn(kSpec.maxBlockFrames, 0.0F);
+    std::vector<float> outL(kSpec.maxBlockFrames), outR(kSpec.maxBlockFrames);
+    const float* ins[2] = {l.data(), rIn.data()};
+    float* outs[2] = {outL.data(), outR.data()};
+    float peakL = 0.0F, peakR = 0.0F;
+    for (int block = 0; block < 64; ++block) {
+        r.graph->process({kSpec.maxBlockFrames}, {ins, 2}, {outs, 2});
+        for (std::uint32_t i = 0; i < kSpec.maxBlockFrames; ++i) {
+            peakL = std::max(peakL, std::abs(outL[i]));
+            peakR = std::max(peakR, std::abs(outR[i]));
+        }
+    }
+    EXPECT_GT(peakL, 0.01F);
+    EXPECT_EQ(peakR, 0.0F);
+}
+
+TEST(GraphCompiler, ExplicitChannelsStillWinOverTheWiring) {
+    // channels 1 written on purpose: the right input does not exist.
+    EXPECT_TRUE(hasError(compileGraph(stereoThrough("hep.comp", {{"channels", 1}}), registry(), kSpec), "/connections"));
+    // A node that cannot take a third channel still rejects port 2.
+    auto g = stereoThrough("hep.comp");
+    g.numInputs = 3;
+    g.connections.push_back({Endpoint::graphInput(2), Endpoint::node("fx", 2)});
+    EXPECT_TRUE(hasError(compileGraph(g, registry(), kSpec), "/connections"));
 }

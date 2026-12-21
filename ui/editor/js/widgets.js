@@ -160,5 +160,26 @@
     return choice(p, onChange);
   }
 
-  global.HepWidgets = { el, pct, fmtDb, levelBar, grBar, portMeter, knob, control, FLOOR_DB };
+  /** Key of a channel mode (HepGraph.channelMode) for the `channels.*` texts: dual mono is its own wording. */
+  const channelKey = (info) => (info.mode === 'stereo' && info.dualMono ? 'dualMono' : info.mode);
+
+  /** How a block runs, in words (inspector, block editor). */
+  const channelText = (info) => I18n.t('channels.text.' + channelKey(info));
+
+  /**
+   * Small M / S / M→S badge. `info` is a HepGraph.channelMode result (a block in
+   * the graph) or a capability string (a type in the library).
+   */
+  function channelBadge(info) {
+    if (typeof info === 'string') {
+      return el('span', { class: 'ch-badge cap-' + info, text: I18n.t('channels.badge.' + info), title: I18n.t('channels.capability.' + info) });
+    }
+    return el('span', {
+      class: 'ch-badge ch-' + info.mode + (info.dualMono ? ' dual' : ''),
+      text: I18n.t('channels.badge.' + info.mode),
+      title: I18n.t('channels.title.' + channelKey(info)),
+    });
+  }
+
+  global.HepWidgets = { el, pct, fmtDb, levelBar, grBar, portMeter, knob, control, channelBadge, channelText, FLOOR_DB };
 })(typeof window !== 'undefined' ? window : globalThis);
