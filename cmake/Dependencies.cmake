@@ -28,7 +28,24 @@ FetchContent_Declare(pffft
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SOURCE_SUBDIR hep-not-a-directory)
 
-FetchContent_MakeAvailable(nlohmann_json dr_wav pffft)
+# Eigen — MPL-2.0 — linear algebra for NeuralAmpModelerCore. 5.0.1 is the
+# release NAM core 0.6.2 pins as its submodule (tested combination).
+# Header-only: populated, never added as a subproject (SOURCE_SUBDIR has no CMakeLists).
+FetchContent_Declare(eigen
+    URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+    URL_HASH SHA256=e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR hep-headers-only)
+
+# NeuralAmpModelerCore — MIT — NAM inference (A1 and A2 WaveNet). Built by
+# core/dsp/nam as hep_nam_core with our own flags; its CMakeLists (tools) is not used.
+FetchContent_Declare(nam_core
+    URL https://github.com/sdatkinson/NeuralAmpModelerCore/archive/refs/tags/v0.6.2.tar.gz
+    URL_HASH SHA256=c5431689c06970f4314d7457558b0de6a399a7a2ec373cd9c41a3a28517ed4af
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR hep-sources-only)
+
+FetchContent_MakeAvailable(nlohmann_json dr_wav pffft eigen nam_core)
 
 # Third-party code keeps its own flags: no project warnings, never -Werror.
 add_library(hep_pffft STATIC

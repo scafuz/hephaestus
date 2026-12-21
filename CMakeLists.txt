@@ -21,6 +21,7 @@ include(CompilerOptions)
 include(Dependencies)
 
 add_subdirectory(core/dsp)
+add_subdirectory(core/dsp/nam)
 add_subdirectory(core/engine)
 add_subdirectory(core/audio)
 add_subdirectory(core/control)
