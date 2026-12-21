@@ -135,6 +135,7 @@
           footFree: 'free → {hz} Hz',
         },
         drive: { title: 'Transfer curve · harmonics H1–H8', foot: '{model} · H3 {h3} dB below the fundamental' },
+        amp: { title: 'Tone stack · presence and depth · 0 dB at the loudest band', foot: '{model} · {stages} triode stages · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Decay envelope · lows/mids (amber) and highs (blue) · early reflections',
           foot: '{model} · RT60 {rt60} s · pre-delay {ms} ms',

@@ -9,6 +9,7 @@ add_library(hep_engine STATIC
     src/nodes/gain_node.cpp
     src/nodes/pan_node.cpp
     src/nodes/drive_node.cpp
+    src/nodes/amp_node.cpp
     src/nodes/dual_mono_node.cpp
     src/nodes/cabsim_node.cpp
     src/nodes/delay_node.cpp

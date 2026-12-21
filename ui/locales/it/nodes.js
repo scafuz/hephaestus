@@ -13,6 +13,7 @@
   const DIVISION_LFO = { name: 'Divisione', description: 'Un ciclo di LFO per divisione', labels: DIVISIONS };
   const messages = {
     categories: {
+      amp: 'Ampli',
       cab: 'Cassa',
       delay: 'Delay',
       drive: 'Drive',
@@ -35,12 +36,43 @@
       'Mid 1': 'Medi 1',
       'Mid 2': 'Medi 2',
       'Mid 3': 'Medi 3',
+      'Power amp': 'Finale',
       Rotors: 'Rotori',
       Stereo: 'Stereo',
       Tempo: 'Tempo',
       Tone: 'Tono',
     },
     nodes: {
+      'hep.amp': {
+        name: 'Ampli',
+        description: 'Simulazione di ampli valvolare: preamp a triodi, tone stack passivo, finale push-pull con sag, oversampling 2x',
+        params: {
+          model: {
+            name: 'Modello',
+            description: 'Clean: americano, tanto headroom. Chime: classe A, brillante, si rompe presto. Crunch: britannico vintage. Lead: britannico modificato. High Gain: moderno, bassi stretti. Bass: bassi pieni',
+            labels: { Clean: 'Clean', Chime: 'Chime', Crunch: 'Crunch', Lead: 'Lead', 'High Gain': 'High Gain', Bass: 'Bass' },
+          },
+          gain: { name: 'Gain', description: 'Guadagno del preamp: quanto vengono spinti gli stadi a triodo' },
+          bass: { name: 'Bassi', description: 'Potenziometro dei bassi del tone stack (passivo, interagisce con medi e alti)' },
+          mid: { name: 'Medi', description: 'Potenziometro dei medi del tone stack' },
+          treble: { name: 'Alti', description: 'Potenziometro degli alti del tone stack' },
+          presence: { name: 'Presence', description: 'Controreazione del finale: alza gli alti estremi; 5 è piatto' },
+          depth: { name: 'Depth', description: 'Controreazione del finale: alza la risonanza bassa; 5 è piatto' },
+          master: { name: 'Master', description: 'Quanto viene spinto il finale' },
+          sag: { name: 'Sag', description: 'Calo dell\'alimentazione: i colpi forti si comprimono e "sbocciano", poi recuperano' },
+          bright: { name: 'Bright', description: 'Condensatore bright sul gain: più alti, soprattutto a gain basso' },
+          level: { name: 'Livello', description: 'Livello di uscita; 0 dB è circa il volume della chitarra in bypass' },
+        },
+        meters: { sag: { name: 'Sag' } },
+        models: {
+          Clean: 'Clean: stile americano, due stadi e tanto headroom, medi scavati; si rompe solo se spinto forte.',
+          Chime: 'Chime: classe A stile britannico, tone stack top boost brillante, alti cristallini e saturazione precoce.',
+          Crunch: 'Crunch: britannico vintage, tre stadi, crunch sui medi che si pulisce col volume della chitarra.',
+          Lead: 'Lead: britannico modificato, quattro stadi, sustain che canta per gli assoli.',
+          'High Gain': 'High Gain: moderno, quattro stadi, bassi stretti e tone stack a V.',
+          Bass: 'Bass: bassi pieni e suono quasi pulito che graffia quando lo spingi.',
+        },
+      },
       'hep.cabsim': {
         name: 'Cab Sim',
         description: 'Simulazione della cassa (filtri, senza IR)',

@@ -8,6 +8,7 @@
   'use strict';
   const messages = {
     categories: {
+      amp: 'Amp',
       cab: 'Cab',
       delay: 'Delay',
       drive: 'Drive',
@@ -19,6 +20,16 @@
       utility: 'Utility',
     },
     nodes: {
+      'hep.amp': {
+        models: {
+          Clean: 'Clean: American-style, two stages and lots of headroom, scooped mids; breaks up only when pushed hard.',
+          Chime: 'Chime: class-A British-style, bright top-boost tone stack, chimey highs and early breakup.',
+          Crunch: 'Crunch: vintage British-style, three stages, mid-forward crunch that cleans up with the guitar volume.',
+          Lead: 'Lead: hot-rodded British-style, four stages, singing sustain for solos.',
+          'High Gain': 'High Gain: modern, four stages, tight lows and a V-shaped tone stack.',
+          Bass: 'Bass: full lows and a clean-ish tone that grinds when pushed.',
+        },
+      },
       'hep.chorus': {
         models: {
           Classic: 'Classic two-voice chorus: a gently modulated delay, the 80s sound.',
