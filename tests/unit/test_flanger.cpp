@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <vector>
 
@@ -90,4 +91,53 @@ TEST(FlangerNode, FeedbackThroughZeroDoesNotClick) {
     // An instant flip at mix 50 % jumps by |wet| ≈ 0.5; gliding over 5 ms keeps
     // each sample step tiny.
     EXPECT_LT(maxStep, 0.01f);
+}
+
+namespace {
+
+std::unique_ptr<Node> makeFlanger() { return std::make_unique<FlangerNode>(); }
+
+// Quietest 20 ms window of a 100 Hz sine through the cancelling (negative)
+// flanger, in dB relative to the input, over two sweeps.
+double deepestNotchDb(std::uint32_t model) {
+    FlangerNode f;
+    initNode(f);
+    f.setParam(FlangerNode::kModel, model);
+    f.setParam(FlangerNode::kDepth, 100.0);
+    f.setParam(FlangerNode::kFeedback, -1.0); // inverted wet voice, next to no feedback
+    f.setParam(FlangerNode::kMix, 50.0);
+    f.setParam(FlangerNode::kRate, 0.5);
+    f.reset();
+    const auto y = render(f, [](std::uint32_t n) { return sineAt(100.0, n); }, 48000 * 4)[0];
+    const auto env = envelope(y, 960, 4800);
+    return 20.0 * std::log10(*std::min_element(env.begin(), env.end()) / (0.5 / std::sqrt(2.0)));
+}
+
+} // namespace
+
+TEST(FlangerNode, EveryModelIsAudible) { expectModelsAudible(makeFlanger); }
+
+TEST(FlangerNode, SyncFollowsTempoLikeTheRateKnob) { expectSyncFollowsTempo(makeFlanger); }
+
+TEST(FlangerNode, OutputDoesNotDependOnBlockSize) { expectBlockSizeIndependent(makeFlanger); }
+
+TEST(FlangerNode, ModelSwitchDoesNotClick) { expectModelSwitchIsSmooth(makeFlanger); }
+
+TEST(FlangerNode, ThroughZeroSweepsThroughZeroDelay) {
+    // Classic never gets below manual/4 = 0.45 ms: at 100 Hz the inverted
+    // voice cancels only to sin(π·100·0.45 ms) ≈ −17 dB. Through-zero crosses
+    // the reference delay, where the two paths cancel completely.
+    EXPECT_GT(deepestNotchDb(FlangerNode::kClassic), -20.0);
+    EXPECT_LT(deepestNotchDb(FlangerNode::kThroughZero), -30.0);
+}
+
+TEST(FlangerNode, WetHighPassKeepsTheBassOutOfTheComb) {
+    FlangerNode f;
+    initNode(f);
+    f.setParam(FlangerNode::kDepth, 0.0);
+    f.setParam(FlangerNode::kFeedback, 0.0);
+    f.setParam(FlangerNode::kManual, 5.0); // first notch at 100 Hz
+    EXPECT_LT(gainAt(f, 100.0), -30.0);   // 20 Hz: off
+    f.setParam(FlangerNode::kWetHpf, 1000.0);
+    EXPECT_NEAR(gainAt(f, 100.0), -6.0, 0.5); // the wet voice is gone, the dry half stays
 }
