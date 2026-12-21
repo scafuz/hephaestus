@@ -27,4 +27,8 @@ std::string displayName(std::string_view raw);
 
 Decoded decodeAsset(AssetKind kind, std::span<const std::uint8_t> bytes, double maxIrSeconds);
 
+// { response: { minHz, maxHz, db[] } }: the IR's magnitude (mean of its
+// channels, 0.1 dB steps) for the UI. Computed once, at import.
+std::string irMetadataJson(const ImpulseResponseData& ir);
+
 } // namespace hep::control::detail

@@ -171,6 +171,7 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
     if (!decoded.error.empty()) return fail("invalid_asset", decoded.error);
 
     AssetInfo info = std::move(decoded.info);
+    if (info.kind == AssetKind::ImpulseResponse) info.metadataJson = detail::irMetadataJson(decoded.asset->impulse);
     info.id = std::string(kIdPrefix) + sha256Hex(bytes);
     info.name = detail::displayName(fileName);
     info.bytes = bytes.size();

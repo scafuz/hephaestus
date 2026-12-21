@@ -192,13 +192,21 @@
         (budget > 0 ? ' ' + t('editor.cpuShare', { pct: fmt1(n.cpu.maxUs / budget * 100) }) : '');
     }
 
+    /** The library file a slot of the open block points at now (the graph may have changed). */
+    function asset(slot) {
+      const g = api.client.state.graph;
+      const node = g && g.graph.nodes.find((n) => n.id === view.nodeId);
+      const id = node && node.assets && node.assets[slot];
+      return id ? api.client.assets().find((a) => a.id === id) || null : null;
+    }
+
     function frame(now) {
       raf = 0;
       if (!view) return;
       const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
       lastFrame = now;
       const scene = view.viz.render({
-        type: view.d.type, d: view.d, p, label, text, tele: view.tele, history: view.history, bpm: api.bpm(), t: (now - view.t0) / 1000,
+        type: view.d.type, d: view.d, p, label, text, tele: view.tele, history: view.history, bpm: api.bpm(), t: (now - view.t0) / 1000, asset,
       }, dt);
       const hasGr = view.d.meters.some((mm) => mm.id === 'gr');
       const hasLfo = scene.lfo !== undefined;

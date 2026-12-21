@@ -259,6 +259,39 @@
     return raw.map((r) => ({ f: r.f, db: r.db - top }));
   }
 
+  // --- impulse response ------------------------------------------------------------
+
+  const IR_CUT_OFF_LOW = 20;     // hep.ir: low cut bypassed at its minimum
+  const IR_CUT_OFF_HIGH = 20000; // and high cut at its maximum
+
+  /** dB of a stored IR curve {minHz, maxHz, db[]} at f (log interpolation, ends held). */
+  function curveDb(response, f) {
+    const n = response.db.length;
+    const x = Math.log(f / response.minHz) / Math.log(response.maxHz / response.minHz) * (n - 1);
+    if (x <= 0) return response.db[0];
+    if (x >= n - 1) return response.db[n - 1];
+    const i = Math.floor(x);
+    return response.db[i] + (response.db[i + 1] - response.db[i]) * (x - i);
+  }
+
+  /** hep.ir as heard: the IR's curve, its cuts, then the dry/wet mix; top at 0 dB. */
+  function irResponse(response, p, n) {
+    const lo = p('low_cut', IR_CUT_OFF_LOW), hi = p('high_cut', IR_CUT_OFF_HIGH);
+    const mix = clamp(p('mix', 100), 0, 100) / 100;
+    const hp = lo > IR_CUT_OFF_LOW ? rbj('highpass', lo) : null;
+    const lp = hi < IR_CUT_OFF_HIGH ? rbj('lowpass', hi) : null;
+    const wet = freqs(n).map((f) => {
+      let g = response && response.db && response.db.length > 1 ? Math.pow(10, curveDb(response, f) / 20) : 1;
+      if (hp) g *= biquadMag(hp, f);
+      if (lp) g *= biquadMag(lp, f);
+      return { f, g };
+    });
+    const top = Math.max(...wet.map((w) => w.g)) || 1;
+    const raw = wet.map((w) => ({ f: w.f, db: db(mix * (w.g / top) + (1 - mix)) }));
+    const peak = Math.max(...raw.map((r) => r.db));
+    return raw.map((r) => ({ f: r.f, db: r.db - peak }));
+  }
+
   /** Preamp stage count of a model (for the readout). */
   const ampStages = (model) => ampModel(model).stages;
 
@@ -307,7 +340,7 @@
   const api = {
     SR, DB_FLOOR, compOut, gateOut, limiterOut, staticCurve, rbj, biquadMag, freqs, eqResponse, bandpassResponse,
     phaserResponse, combResponse, lfo, divisionSeconds, lfoHz, driveCurve, harmonics, delayTaps, reverbEnvelope,
-    earlyReflections, toneStackDb, ampResponse, ampStages,
+    earlyReflections, toneStackDb, ampResponse, ampStages, irResponse,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepVizModel = api;

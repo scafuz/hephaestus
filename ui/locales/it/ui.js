@@ -134,6 +134,13 @@
           footFree: 'libero → {hz} Hz',
         },
         drive: { title: 'Curva di trasferimento · spettro armoniche H1–H8', foot: '{model} · H3 {h3} dB rispetto alla fondamentale' },
+        ir: {
+          title: 'Risposta all\'impulso come suona · tagli e mix · 0 dB alla banda più forte',
+          foot: '{name} · {info} · mix {mix}%',
+          empty: 'Nessuna IR scelta: il segnale passa inalterato (scegline o importane una nell\'inspector)',
+          lowCut: 'taglio bassi {f}',
+          highCut: 'taglio alti {f}',
+        },
         amp: { title: 'Tone stack · presence e depth · 0 dB sulla banda più forte', foot: '{model} · {stages} stadi a triodo · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Inviluppo di decadimento · basse/medie (ambra) e acute (azzurro) · prime riflessioni',

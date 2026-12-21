@@ -261,3 +261,20 @@ TEST(AssetStore, ErrorsDoNotRevealPaths) {
     EXPECT_EQ(r.code, "io_error");
     EXPECT_EQ(r.message.find(dir.string()), std::string::npos) << r.message;
 }
+
+TEST(AssetStore, AnIrCarriesItsMagnitudeResponse) {
+    const auto dir = freshDir("response");
+    AssetStore store(dir);
+    // value · e^(−n/200): a one-pole low-pass at ≈35 Hz, falling 6 dB/oct above.
+    const auto r = store.import("lp.wav", wavBytes(2, 4410));
+    ASSERT_TRUE(r.ok) << r.message;
+    const auto meta = nlohmann::json::parse(r.info.metadataJson);
+    const auto& db = meta["response"]["db"];
+    ASSERT_EQ(db.size(), 96u);
+    EXPECT_DOUBLE_EQ(meta["response"]["minHz"].get<double>(), 20.0);
+    EXPECT_DOUBLE_EQ(meta["response"]["maxHz"].get<double>(), 0.45 * 44100.0);
+    EXPECT_GT(db.front().get<double>() - db.back().get<double>(), 40.0);
+    for (std::size_t i = 1; i < db.size(); ++i) EXPECT_LE(db[i].get<double>(), db[i - 1].get<double>() + 0.5) << i;
+    AssetStore reopened(dir); // kept in the index
+    EXPECT_EQ(reopened.info(r.info.id)->metadataJson, r.info.metadataJson);
+}

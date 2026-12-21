@@ -30,7 +30,7 @@
 
   const kindOf = (type) => ({
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
-    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.reverb': 'reverb',
+    'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch',
   })[type] || 'none';
 
@@ -149,6 +149,18 @@
     });
   }
 
+  function irScene(c) {
+    const asset = c.asset ? c.asset('ir') : null;
+    const response = asset && asset.metadata ? asset.metadata.response : null;
+    const s = responseScene(M.irResponse(response, c.p, RESPONSE_POINTS));
+    const lo = c.p('low_cut', 20), hi = c.p('high_cut', 20000);
+    const foot = asset
+      ? T('ir.foot', { name: asset.name, info: global.HepAssetPicker ? global.HepAssetPicker.infoText(asset) : '', mix: Math.round(c.p('mix', 100)) })
+      : T('ir.empty');
+    const cuts = (lo > 20 ? ' · ' + T('ir.lowCut', { f: fmtHz(lo) }) : '') + (hi < 20000 ? ' · ' + T('ir.highCut', { f: fmtHz(hi) }) : '');
+    return Object.assign(s, { title: T('ir.title'), foot: foot + cuts });
+  }
+
   function reverbScene(c) {
     const decayParam = c.d.params.find((q) => q.id === 'decay');
     const rt60 = decayParam && decayParam.unit === 's' ? c.p('decay', 2) : 0.3 + c.p('decay', 60) / 100 * 5;
@@ -207,7 +219,7 @@
     return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: T('pitch.title'), foot: T('pitch.foot', { detune: fmt(c.p('detune', 0)), mix: Math.round(c.p('mix', 50)) }) };
   }
 
-  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

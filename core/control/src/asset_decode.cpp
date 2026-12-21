@@ -1,6 +1,7 @@
 #include "asset_decode.hpp"
 #include "json_limits.hpp"
 
+#include "hep/dsp/impulse.hpp"
 #include "hep/offline/wav_io.hpp"
 
 #include <nlohmann/json.hpp>
@@ -25,6 +26,10 @@ constexpr float kSilentPeak = 1e-6f;
 constexpr double kNamDefaultRate = 48000.0;
 constexpr std::size_t kMaxNameBytes = 120;
 constexpr std::size_t kMaxMetadataString = 200;
+// IR magnitude response for the UI: log-spaced points, file rate.
+constexpr std::size_t kResponsePoints = 96;
+constexpr double kResponseMinHz = 20.0;
+constexpr double kResponseMaxHz = 20000.0;
 // NAM files are flat: a config and one weights array (big A2 models hold a few
 // million numbers). The DOM costs ~16 bytes a value, so 8M values ≈ 128 MB.
 constexpr std::size_t kNamMaxDepth = 32;
@@ -186,6 +191,20 @@ std::string displayName(std::string_view raw) {
         i += n;
     }
     return out.empty() ? "untitled" : out;
+}
+
+std::string irMetadataJson(const ImpulseResponseData& ir) {
+    const double maxHz = std::min(kResponseMaxHz, 0.45 * ir.sampleRate);
+    std::vector<double> power(kResponsePoints, 0.0);
+    std::vector<float> hz;
+    for (const auto& ch : ir.channels) { // mean power of the channels: one curve
+        const auto r = dsp::impulseMagnitudeResponse(ch.data(), ch.size(), ir.sampleRate, kResponsePoints, kResponseMinHz, maxHz);
+        hz = r.frequencies;
+        for (std::size_t i = 0; i < kResponsePoints; ++i) power[i] += std::pow(10.0, static_cast<double>(r.magnitudeDb[i]) / 10.0) / static_cast<double>(ir.channels.size());
+    }
+    json db = json::array();
+    for (const double p : power) db.push_back(std::round(10.0 * std::log10(std::max(p, 1e-12)) * 10.0) / 10.0); // 0.1 dB
+    return json{{"response", {{"minHz", kResponseMinHz}, {"maxHz", maxHz}, {"db", std::move(db)}}}}.dump();
 }
 
 Decoded decodeAsset(AssetKind kind, std::span<const std::uint8_t> bytes, double maxIrSeconds) {

@@ -123,3 +123,19 @@ test('amp response: normalised to 0 dB at its peak; presence lifts the highs, de
   assert.equal(V.ampStages('High Gain'), 4);
   assert.equal(V.ampStages('unknown'), 3, 'unknown models fall back to Crunch');
 });
+
+test('irResponse follows the stored curve, with the cuts and mix of the block', () => {
+  const p = (vals) => (id, fallback) => (id in vals ? vals[id] : fallback);
+  // Stored curve: −0.4 dB per point from 20 Hz upwards (a dark cab), 0 dB at 20 Hz.
+  const response = { minHz: 20, maxHz: 20000, db: Array.from({ length: 96 }, (_, i) => -0.4 * i) };
+  const flat = V.irResponse(response, p({}), 64);
+  assert.equal(flat.length, 65);
+  assert.ok(Math.abs(Math.max(...flat.map((r) => r.db))) < 1e-9, 'top at 0 dB');
+  assert.ok(Math.abs(flat[0].db - flat[64].db - 38) < 0.5, 'falls like the IR');
+  const cut = V.irResponse(response, p({ low_cut: 400 }), 64);
+  assert.ok(cut[0].db < flat[0].db - 20, 'low cut removes the lows');
+  const dry = V.irResponse(response, p({ mix: 0 }), 64);
+  assert.ok(dry.every((r) => Math.abs(r.db) < 1e-6), 'mix 0 is flat');
+  const none = V.irResponse(null, p({}), 64);
+  assert.ok(none.every((r) => Math.abs(r.db) < 1e-6), 'no IR: flat');
+});

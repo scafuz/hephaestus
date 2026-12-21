@@ -135,6 +135,13 @@
           footFree: 'free → {hz} Hz',
         },
         drive: { title: 'Transfer curve · harmonics H1–H8', foot: '{model} · H3 {h3} dB below the fundamental' },
+        ir: {
+          title: 'Impulse response as heard · low/high cut and mix · 0 dB at the loudest band',
+          foot: '{name} · {info} · mix {mix}%',
+          empty: 'No IR chosen: the signal passes through (choose or import one in the inspector)',
+          lowCut: 'low cut {f}',
+          highCut: 'high cut {f}',
+        },
         amp: { title: 'Tone stack · presence and depth · 0 dB at the loudest band', foot: '{model} · {stages} triode stages · gain {gain} · master {master} · sag {sag} dB' },
         reverb: {
           title: 'Decay envelope · lows/mids (amber) and highs (blue) · early reflections',
