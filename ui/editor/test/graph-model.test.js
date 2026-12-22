@@ -251,3 +251,11 @@ test('a stereo block fed the same signal on both inputs is mono in, stereo out',
   };
   assert.equal(G.channelMode(g, cat, 'st').mode, 'monoToStereo');
 });
+
+test('a block on a mono source fanned out to both sides stays mono and feeds both', () => {
+  const g = { version: 1, io: { inputs: 1, outputs: 2 }, nodes: [],
+    connections: [{ from: 'in:0', to: 'out:0' }, { from: 'in:0', to: 'out:1' }] };
+  const key = G.cables(g)[0].key;
+  const next = G.insertNode(g, catalog, key, 'hep.drive', 'drive');
+  assert.deepEqual(next.connections.map((c) => c.from + '>' + c.to).sort(), ['drive:0>out:0', 'drive:0>out:1', 'in:0>drive:0']);
+});

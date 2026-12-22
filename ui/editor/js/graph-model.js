@@ -270,7 +270,8 @@
       throw Object.assign(new Error(`${d.name || type} has no ${d.inputs === 0 ? 'inputs' : 'outputs'}: it cannot go on a cable`), { i18n: key, vars: { name: d.name || type } });
     }
     const edges = cable.edges;
-    const stereoIn = edges.length >= 2 && canTakeStereo(d);
+    // Two sides of one mono source (a mono signal fanned out to L and R) are still mono.
+    const stereoIn = edges.length >= 2 && edges[0].from !== edges[1].from && canTakeStereo(d);
     const inputs = stereoIn ? 2 : d.inputs;
     const outputs = stereoIn ? Math.max(2, d.outputs) : d.outputs;
     const inside = new Set(edges);
