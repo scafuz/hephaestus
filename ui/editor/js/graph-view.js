@@ -10,6 +10,7 @@
 
   const { el, levelBar, grBar, fmtDb, channelBadge, fixedWidth, dbSamples } = global.HepWidgets;
   const G = global.HepGraph;
+  const L = global.HepGraphLayout;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
   const DRAG_TYPE = 'text/x-hep-type';   // a library block being dragged
@@ -38,46 +39,6 @@
     }
     if (row.length) rows.push(row);
     return rows;
-  }
-
-  const SLOT_SEP = '~'; // id of an empty branch's placeholder: "<split>~<branch>"
-
-  /**
-   * Empty branches (split → mix directly) get a placeholder in the layout, so
-   * parallel branches stack in columns instead of running behind other blocks.
-   * @returns {{layoutGraph: object, slots: Map<string, {id: string, split: string, branch: number, key: string}>}}
-   */
-  function withSlots(graph) {
-    const slots = new Map();
-    const extra = [];
-    for (const c of G.cables(graph)) {
-      const from = graph.nodes.find((n) => n.id === c.from);
-      if (!from || from.type !== G.SPLIT || G.pairOf(graph, c.from) !== c.to) continue;
-      const id = c.from + SLOT_SEP + c.fromBranch;
-      slots.set(c.key, { id, split: c.from, branch: c.fromBranch, key: c.key });
-      extra.push({ from: G.endOf(c.from, 0), to: G.endOf(id, 0) }, { from: G.endOf(id, 0), to: G.endOf(c.to, 0) });
-    }
-    const layoutGraph = Object.assign({}, graph, {
-      nodes: graph.nodes.concat([...slots.values()].map((s) => ({ id: s.id, type: 'slot' }))),
-      connections: graph.connections.concat(extra),
-    });
-    return { layoutGraph, slots };
-  }
-
-  /** Branch a block sits in (walking back to the nearest split), to stack branches in order. */
-  function branchRank(graph, id) {
-    if (id.includes(SLOT_SEP)) return Number(id.split(SLOT_SEP)[1]);
-    let cur = id;
-    for (let guard = 0; guard <= graph.nodes.length; guard++) {
-      const c = graph.connections.find((x) => G.parseEnd(x.to).node === cur);
-      if (!c) return 0;
-      const f = G.parseEnd(c.from);
-      const node = graph.nodes.find((n) => n.id === f.node);
-      if (!node) return 0;
-      if (node.type === G.SPLIT) return G.branchOf(node, f.port);
-      cur = f.node;
-    }
-    return 0;
   }
 
   /**
@@ -161,16 +122,27 @@
       return root;
     }
 
-    function cablePath(a, b, lane) {
+    /**
+     * Cable between two anchors. Going back to the next row, parallel branches
+     * take nested lanes so they never cross: the lowest branch turns down
+     * first, runs back highest and comes down furthest left.
+     */
+    function cablePath(a, b, lane, lanes) {
       if (b.x < a.x) {
-        // Next row: out to the right, down into the gap under a's row, back left, down into b.
-        // Each parallel branch takes its own lane so the returns do not overlap.
-        const off = lane * LANE;
-        const midY = a.rowBottom + ROW_GAP / 2 - LANE + off;
-        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET + off} V ${midY} H ${b.x - RETURN_INSET - off} V ${b.y} H ${b.x}`;
+        const step = lanes > 1 ? Math.min(LANE, (ROW_GAP - 10) / (lanes - 1)) : 0;
+        const inv = lanes - 1 - lane;
+        const midY = a.rowBottom + 5 + inv * step;
+        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET + inv * step} V ${midY} H ${b.x - RETURN_INSET - lane * step} V ${b.y} H ${b.x}`;
       }
       const dx = Math.max(24, (b.x - a.x) / 2);
       return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+    }
+
+    /** Branch of a cable and how many branches share its routing node. */
+    function laneOf(graph, c) {
+      const routing = [c.from, c.to].map((id) => graph.nodes.find((n) => n.id === id)).filter((n) => G.isRouting(n));
+      const lanes = Math.max(1, ...routing.map((n) => G.branchCount(n)));
+      return [Math.min(lanes - 1, Math.max(c.fromBranch, c.toBranch)), lanes];
     }
 
     function drawCables(graph) {
@@ -191,17 +163,33 @@
       svg.setAttribute('width', String(grid.scrollWidth));
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
-      const { slots } = withSlots(graph);
+      const lay = L.placeholders(graph);
       for (const c of G.cables(graph)) {
         const a = anchor(c.from, 'out', c.fromBranch);
         const b = anchor(c.to, 'in', c.toBranch);
         if (!a || !b) continue;
-        const lane = Math.max(c.fromBranch, c.toBranch);
-        const slot = slots.get(c.key);
-        // An empty branch runs through its placeholder: two segments, one cable.
-        const segments = slot && anchor(slot.id, 'in') ? [[a, anchor(slot.id, 'in')], [anchor(slot.id, 'out'), b]] : [[a, b]];
-        for (const [p, q] of segments) drawSegment(c, cablePath(p, q, lane));
+        const [lane, lanes] = laneOf(graph, c);
+        for (const [p, q] of segmentsOf(L.route(c, lay), a, b, anchor)) drawSegment(c, cablePath(p, q, lane, lanes));
       }
+    }
+
+    /**
+     * Pieces of a cable along its waypoints: around a slot (a visible box),
+     * straight through a pass (invisible), so a short branch stays on its row.
+     */
+    function segmentsOf(stops, a, b, anchor) {
+      const segments = [];
+      let from = a;
+      for (const stop of stops.slice(1, -1)) {
+        const pin = anchor(stop.id, 'in');
+        const pout = anchor(stop.id, 'out');
+        if (!pin || !pout) continue;
+        segments.push([from, pin]);
+        if (stop.kind === 'pass') segments.push([pin, pout]);
+        from = pout;
+      }
+      segments.push([from, b]);
+      return segments;
     }
 
     function drawSegment(c, d) {
@@ -251,13 +239,12 @@
       const inLabel = usedIn.map((i) => portName(setup && setup.inputPorts, i, 'IN ')).join(' · ') || 'IN';
       const outLabel = usedOut.map((i) => portName(setup && setup.outputPorts, i, 'OUT ')).join(' · ') || 'OUT';
 
-      const { layoutGraph, slots } = withSlots(graph);
-      const slotById = new Map([...slots.values()].map((s) => [s.id, s]));
-      const cols = G.layout(layoutGraph).columns.map((ids) => el('div', { class: 'graph-col' }, ...ids
-        .map((id, i) => ({ id, i, rank: branchRank(layoutGraph, id) }))
-        .sort((x, y) => x.rank - y.rank || x.i - y.i)
-        .map(({ id }) => {
+      const lay = L.placeholders(graph);
+      const slotById = new Map([...lay.slots.values()].map((s) => [s.id, s]));
+      const passById = new Map([...lay.passes.values()].flatMap((p) => p.ids.map((id) => [id, p])));
+      const cols = lay.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
         if (slotById.has(id)) return slotEl(slotById.get(id));
+        if (passById.has(id)) return el('div', { class: 'branch-pass' + (passById.get(id).small ? ' small' : ''), 'data-node': id, 'aria-hidden': 'true' });
         const node = graph.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
         const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id));
