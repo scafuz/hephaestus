@@ -52,9 +52,10 @@
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     if (n >= MAX_BRANCHES) throw fail(`at most ${MAX_BRANCHES} branches`, 'graph.maxBranches', { max: MAX_BRANCHES });
-    const ch = G.routeChannels(split);
+    const sCh = G.routeChannels(split);
+    const mCh = G.routeChannels(nodeOf(graph, mixId)); // a mono split can feed a stereo mix (a branch turned stereo)
     const added = [];
-    for (let c = 0; c < ch; c++) added.push({ from: endOf(splitId, n * ch + c), to: endOf(mixId, n * ch + c) });
+    for (let c = 0; c < mCh; c++) added.push({ from: endOf(splitId, n * sCh + Math.min(c, sCh - 1)), to: endOf(mixId, n * mCh + c) });
     return Object.assign({}, graph, {
       nodes: graph.nodes.map((x) => (x.id === splitId || x.id === mixId ? withConfig(x, { branches: n + 1 }) : x)),
       connections: graph.connections.concat(added),
@@ -102,24 +103,26 @@
     const [splitId, mixId] = endsOf(graph, id);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
-    const ch = G.routeChannels(split);
+    const sCh = G.routeChannels(split);
+    const mCh = G.routeChannels(nodeOf(graph, mixId));
     if (b < 0 || b >= n) throw new Error('no branch ' + b);
     const gone = branchNodes(graph, splitId, mixId, b);
-    const inBranch = (end, nodeId) => {
+    const inBranch = (end, nodeId, ch) => {
       const e = parseEnd(end);
       return e.node === nodeId && Math.floor(e.port / ch) === b;
     };
     const kept = graph.connections.filter((c) => !gone.has(parseEnd(c.from).node) && !gone.has(parseEnd(c.to).node) &&
-      !inBranch(c.from, splitId) && !inBranch(c.to, mixId));
+      !inBranch(c.from, splitId, sCh) && !inBranch(c.to, mixId, mCh));
     const next = Object.assign({}, graph, {
       nodes: graph.nodes.filter((x) => !gone.has(x.id)).map((x) => {
         if (x.id === splitId) return withConfig(x, { branches: n - 1 });
         if (x.id === mixId) return Object.assign(withConfig(x, { branches: n - 1 }), { params: shiftLevels(x.params || {}, b, n - 1) });
         return x;
       }),
-      connections: kept.map((c) => ({ from: shiftEnd(c.from, splitId, b, ch), to: shiftEnd(c.to, mixId, b, ch) })),
+      connections: kept.map((c) => ({ from: shiftEnd(c.from, splitId, b, sCh), to: shiftEnd(c.to, mixId, b, mCh) })),
     });
-    return n - 1 < 2 ? dissolve(next, catalog, splitId) : next;
+    const narrowed = G.narrowStereo(next, catalog, [mixId]); // the branch that made the mix stereo may be gone
+    return n - 1 < 2 ? dissolve(narrowed, catalog, splitId) : narrowed;
   }
 
   /**
@@ -130,23 +133,41 @@
     const [splitId, mixId] = endsOf(graph, id);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
-    const ch = G.routeChannels(split);
+    const sCh = G.routeChannels(split);
+    const mCh = G.routeChannels(nodeOf(graph, mixId));
+    const sides = (k) => [...Array(k).keys()];
     const from = (nodeId, port) => graph.connections.filter((c) => c.to === endOf(nodeId, port)).map((c) => c.from);
     const to = (nodeId, port) => graph.connections.filter((c) => c.from === endOf(nodeId, port)).map((c) => c.to);
+    const side = (list, c) => list[Math.min(c, list.length - 1)]; // a mono source feeds both sides
     const added = [];
-    let current = [...Array(ch).keys()].map((c) => from(splitId, c)); // sources per side
+    let current = sides(sCh).map((c) => from(splitId, c)); // sources per side
     for (let b = 0; b < n; b++) {
-      const heads = [...Array(ch).keys()].map((c) => to(splitId, b * ch + c).filter((e) => parseEnd(e).node !== mixId));
+      const heads = sides(sCh).map((c) => to(splitId, b * sCh + c).filter((e) => parseEnd(e).node !== mixId));
       if (heads.every((h) => h.length === 0)) continue; // empty branch
-      heads.forEach((list, c) => list.forEach((head) => current[c].forEach((src) => added.push({ from: src, to: head }))));
-      current = [...Array(ch).keys()].map((c) => from(mixId, b * ch + c));
+      heads.forEach((list, c) => list.forEach((head) => side(current, c).forEach((src) => added.push({ from: src, to: head }))));
+      current = sides(mCh).map((c) => from(mixId, b * mCh + c));
     }
-    for (let c = 0; c < ch; c++) to(mixId, c).forEach((dest) => current[c].forEach((src) => added.push({ from: src, to: dest })));
+    for (let c = 0; c < mCh; c++) to(mixId, c).forEach((dest) => side(current, c).forEach((src) => added.push({ from: src, to: dest })));
     const touches = (c) => [c.from, c.to].some((e) => [splitId, mixId].includes(parseEnd(e).node));
-    return Object.assign({}, graph, {
+    const series = Object.assign({}, graph, {
       nodes: graph.nodes.filter((x) => x.id !== splitId && x.id !== mixId),
       connections: G.dedupe(graph.connections.filter((c) => !touches(c)).concat(added)),
     });
+    return carryStereo(series, catalog);
+  }
+
+  /**
+   * After the branches go in series, a stereo-out block whose right output
+   * now leads nowhere carries it on, like a block just inserted there.
+   */
+  function carryStereo(graph, catalog) {
+    let next = graph;
+    for (const node of graph.nodes) {
+      const d = catalog.get(node.type);
+      const feeds = (port) => next.connections.some((c) => c.from === endOf(node.id, port));
+      if (!G.isRouting(node) && d && d.outputs >= 2 && feeds(0) && !feeds(1)) next = G.propagateStereo(next, catalog, node.id);
+    }
+    return next;
   }
 
   /** Deleting a block: a split or mix dissolves its parallel, anything else is bridged. */

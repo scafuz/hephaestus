@@ -211,6 +211,46 @@
   }
 
   /**
+   * A mono mix becomes stereo on its own (a branch turned stereo, the split
+   * stays mono): input b moves to 2b and also feeds 2b+1 until that branch's
+   * right side arrives.
+   */
+  function stereoMix(nodes, connections, mixId) {
+    const remapped = connections.map((c) => {
+      const t = parseEnd(c.to);
+      return t.node === mixId ? { from: c.from, to: endOf(mixId, t.port * 2) } : c;
+    });
+    const copies = remapped.filter((c) => parseEnd(c.to).node === mixId).map((c) => ({ from: c.from, to: endOf(mixId, parseEnd(c.to).port + 1) }));
+    return {
+      nodes: nodes.map((n) => (n.id === mixId ? withConfig(n, { channels: 2 }) : n)),
+      connections: remapped.concat(copies),
+    };
+  }
+
+  /** Inverse of stereoMix: keeps the left input of each pair, at port b. */
+  function monoMix(nodes, connections, mixId) {
+    const kept = connections.filter((c) => {
+      const t = parseEnd(c.to);
+      return t.node !== mixId || t.port % 2 === 0;
+    });
+    return {
+      nodes: nodes.map((n) => (n.id === mixId ? withConfig(n, { channels: 1 }) : n)),
+      connections: kept.map((c) => {
+        const t = parseEnd(c.to);
+        return t.node === mixId ? { from: c.from, to: endOf(mixId, t.port / 2) } : c;
+      }),
+    };
+  }
+
+  /** True when every branch pair of a stereo mix gets the same signal on both sides. */
+  function mixPairsAreMono(connections, mix) {
+    for (let b = 0; b < branchCount(mix); b++) {
+      if (sourcesOf(connections, endOf(mix.id, 2 * b)) !== sourcesOf(connections, endOf(mix.id, 2 * b + 1))) return false;
+    }
+    return true;
+  }
+
+  /**
    * Inserts a new node of `type` on a cable. Edge k of the cable (by source
    * port) feeds input min(k, inputs−1), extra inputs take the last source;
    * output min(k, outputs−1) goes where edge k went. With `base` (an existing
@@ -278,8 +318,15 @@
           if (t.port % 2 === 0 && t.port + 1 < graph.io.outputs) connections = feedRight(connections, left, right, endOf('out', t.port + 1));
           continue;
         }
-        if (target && target.type === MIX) { // a branch reaching its mix: its right side, if the mix is stereo
-          if (routeChannels(target) === 2 && t.port % 2 === 0) connections = feedRight(connections, left, right, endOf(t.node, t.port + 1));
+        if (target && target.type === MIX) { // a branch reaching its mix: its right side; a mono mix turns stereo
+          const live = nodes.find((n) => n.id === t.node);
+          if (routeChannels(live) === 2) {
+            if (t.port % 2 === 0) connections = feedRight(connections, left, right, endOf(t.node, t.port + 1));
+            continue;
+          }
+          ({ nodes, connections } = stereoMix(nodes, connections, t.node));
+          connections = feedRight(connections, left, right, endOf(t.node, t.port * 2 + 1));
+          queue.push({ left: endOf(t.node, 0), right: endOf(t.node, 1) });
           continue;
         }
         if (connections.some((c) => c.from === right && parseEnd(c.to).node === t.node)) continue; // already stereo
@@ -368,6 +415,16 @@
       done.add(id);
       const node = nodes.find((n) => n.id === id);
       const d = node && catalog.get(node.type);
+      if (node && node.type === MIX) {
+        const splitId = pairOf(Object.assign({}, graph, { nodes, connections }), id);
+        const split = splitId && nodes.find((n) => n.id === splitId);
+        if (routeChannels(node) !== 2 || (split && routeChannels(split) === 2) || !mixPairsAreMono(connections, node)) continue;
+        ({ nodes, connections } = monoMix(nodes, connections, id));
+        const right = endOf(id, 1); // what the right output fed takes the left output again
+        for (const c of connections) if (c.from === right && parseEnd(c.to).node !== 'out') queue.push(parseEnd(c.to).node);
+        connections = connections.map((c) => (c.from === right ? { from: endOf(id, 0), to: c.to } : c));
+        continue;
+      }
       if (!node || isRouting(node) || !canTakeStereo(d) || !connections.some((c) => c.to === endOf(id, 1))) continue;
       const leftIn = sourcesOf(connections, endOf(id, 0));
       if (leftIn !== sourcesOf(connections, endOf(id, 1))) continue; // still two different sides

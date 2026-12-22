@@ -97,7 +97,8 @@ test('removeBranch deletes its blocks and renumbers the later branches', () => {
   const h = P.removeBranch(g, catalog, 'split', 1);
   assert.equal(h.nodes.some((n) => n.id === 'comp'), false);
   assert.equal(h.nodes.find((n) => n.id === 'mix').config.branches, 2);
-  assert.deepEqual(conns(h).filter((c) => c.includes('chorus')), ['chorus:0>mix:1', 'split:1>chorus:0']);
+  // the chorus keeps the mix stereo: its branch (now 1) sits on mix ports 2/3
+  assert.deepEqual(conns(h).filter((c) => c.includes('chorus')), ['chorus:0>mix:2', 'chorus:1>mix:3', 'split:1>chorus:0']);
 });
 
 test('the mix level of later branches follows them when one is removed', () => {
@@ -152,4 +153,57 @@ test('stereo reaching a mono parallel makes split and mix stereo, branches inclu
     ['chorus:0>split:0', 'chorus:1>split:1', 'split:0>comp:0', 'split:1>comp:1', 'split:2>mix:2', 'split:3>mix:3'].sort());
   assert.deepEqual(conns(h).filter((c) => c.startsWith('comp') || c.startsWith('mix')).sort(),
     ['comp:0>mix:0', 'comp:1>mix:1', 'mix:0>out:0'].sort());
+});
+
+// --- a branch turning stereo after the parallel was placed ------------------------
+
+const configOf = (g, id) => g.nodes.find((n) => n.id === id).config;
+
+test('a mono→stereo block put on a branch makes the mix stereo (the split stays mono)', () => {
+  const g = G.insertNode(withParallel(), catalog, 'split#1>mix#1', 'hep.chorus', 'chorus');
+  assert.equal(configOf(g, 'split').channels, 1);
+  assert.equal(configOf(g, 'mix').channels, 2);
+  assert.deepEqual(conns(g), ['chorus:0>mix:2', 'chorus:1>mix:3', 'drive:0>split:0', 'in:0>drive:0', 'mix:0>out:0',
+    'split:0>mix:0', 'split:0>mix:1', 'split:1>chorus:0'].sort(), 'the mono branch feeds both sides of its pair');
+});
+
+test('the stereo mix carries its right side on downstream', () => {
+  const g0 = P.insertParallel(mono(), catalog, 'in>drive'); // split → {∅, ∅} → mix → drive → out
+  const g = G.insertNode(g0, catalog, 'split#0>mix#0', 'hep.chorus', 'chorus');
+  assert.ok(conns(g).includes('mix:1>drive:1'), 'drive now runs on two channels');
+});
+
+test('removing the block that made the mix stereo makes it mono again, downstream too', () => {
+  const g0 = P.insertParallel(mono(), catalog, 'in>drive');
+  const g = P.remove(G.insertNode(g0, catalog, 'split#1>mix#1', 'hep.chorus', 'chorus'), catalog, 'chorus');
+  assert.equal(configOf(g, 'mix').channels, 1);
+  assert.deepEqual(conns(g), conns(g0));
+});
+
+test('the mix stays stereo while another branch is still stereo', () => {
+  let g = G.insertNode(withParallel(), catalog, 'split#0>mix#0', 'hep.chorus', 'c0');
+  g = G.insertNode(g, catalog, 'split#1>mix#1', 'hep.chorus', 'c1');
+  g = P.remove(g, catalog, 'c1');
+  assert.equal(configOf(g, 'mix').channels, 2);
+  assert.ok(conns(g).includes('c0:1>mix:1'));
+});
+
+test('moving a stereo block out of a branch narrows the mix back', () => {
+  const g0 = G.insertNode(withParallel(), catalog, 'split#1>mix#1', 'hep.chorus', 'chorus');
+  const g = P.moveNode(g0, catalog, 'chorus', 'mix#0>out'); // after the parallel: the branches are mono again
+  assert.equal(configOf(g, 'mix').channels, 1);
+  assert.ok(!conns(g).some((c) => c.startsWith('split') && c.endsWith('mix:2')));
+});
+
+test('a new branch on a stereo mix fed by a mono split feeds both sides of its pair', () => {
+  const g = P.addBranch(G.insertNode(withParallel(), catalog, 'split#1>mix#1', 'hep.chorus', 'chorus'), catalog, 'split');
+  assert.ok(conns(g).includes('split:2>mix:4') && conns(g).includes('split:2>mix:5'));
+});
+
+test('removing the stereo branch narrows the mix; later branches move down by the mix width', () => {
+  let g = P.addBranch(withParallel(), catalog, 'split');
+  g = G.insertNode(g, catalog, 'split#1>mix#1', 'hep.chorus', 'chorus');
+  const h = P.removeBranch(g, catalog, 'split', 1);
+  assert.equal(configOf(h, 'mix').channels, 1);
+  assert.deepEqual(conns(h).filter((c) => c.includes('mix:')).sort(), ['mix:0>out:0', 'split:0>mix:0', 'split:1>mix:1']);
 });
