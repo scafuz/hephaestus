@@ -58,6 +58,7 @@
         title: 'Block library',
         search: 'Search',
         searchPlaceholder: 'e.g. delay, chorus…',
+        howTo: 'How to use',
         hint: 'Drag a block onto a cable to insert it; drag a block of the graph onto another cable to move it. Parallel makes parallel branches (split and mix). Click: adds it after the selected block. Double click a block to open its editor. Delete removes the selected block. T = tap tempo.',
         empty: 'No blocks',
       },

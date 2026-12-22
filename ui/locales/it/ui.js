@@ -57,6 +57,7 @@
         title: 'Libreria blocchi',
         search: 'Cerca',
         searchPlaceholder: 'es. delay, chorus…',
+        howTo: 'Come si usa',
         hint: 'Trascina un blocco su un cavo per inserirlo; trascina un blocco del grafo su un altro cavo per spostarlo. Parallelo crea rami paralleli (split e mix). Clic: lo aggiunge dopo il blocco selezionato. Doppio clic su un blocco apre il suo editor. Canc rimuove il blocco selezionato. T = tap tempo.',
         empty: 'Nessun blocco',
       },

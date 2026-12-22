@@ -61,6 +61,19 @@ header { border-radius: 12px; border: 1px solid #060708; padding: 12px 16px; dis
 .inspector { flex: 1 1 320px; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
 
 /* --- library -------------------------------------------------------------- */
+/* The list never sets the page height: `contain: size` keeps its content out of the
+   row's height, so it takes the height the graph and inspector give the row and scrolls. */
+.lib-list { flex: 1 1 0; min-height: 260px; contain: size; overflow-y: auto; overscroll-behavior: contain;
+            display: flex; flex-direction: column; gap: 6px; padding-right: 4px; margin-right: -4px;
+            scrollbar-width: thin; scrollbar-color: #4a5058 transparent; }
+.lib-list > * { flex: none; }
+.lib-list::-webkit-scrollbar { width: 8px; }
+.lib-list::-webkit-scrollbar-thumb { background: #4a5058; border-radius: 4px; }
+.lib-list::-webkit-scrollbar-track { background: transparent; }
+.lib-help { flex: none; }
+.lib-help > summary { cursor: pointer; font-size: 10px; color: var(--dim); list-style-position: inside; }
+.lib-help > summary:hover { color: var(--label); }
+.lib-help[open] > summary { margin-bottom: 6px; }
 .library input { border: 0; height: 36px; padding: 0 10px; font-size: 13px; width: 100%; }
 .lib-cat { font-size: 10px; color: var(--dim); margin-top: 4px; }
 .lib-item { display: flex; align-items: center; justify-content: space-between; text-align: left; height: 34px; min-height: 34px; width: 100%; cursor: grab; }
