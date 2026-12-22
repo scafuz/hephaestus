@@ -23,6 +23,7 @@
 namespace hep::control {
 
 inline constexpr int kGraphFormatVersion = 1;
+inline constexpr std::size_t kMaxGraphNameBytes = 64; // optional display name of a graph (a rig)
 
 struct GraphParseResult {
     std::optional<GraphDesc> graph; // empty when errors is non-empty

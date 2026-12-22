@@ -49,7 +49,7 @@ Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`,
 | `preset.remove` | `nodeType`, `name` | Cancella un preset utente (`not_found` se non c'è). Tutti ricevono `presets`. |
 | `preset.list` | | Rinvia `presets`. |
 | `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
-| `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). |
+| `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). Il grafo ha anche un `"name"` facoltativo (stringa, al massimo 64 byte senza caratteri di controllo, spazi ai lati tolti) che torna nel messaggio `graph`. |
 | `ping` | | `pong` |
 
 Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al massimo uno ogni 16 ms): basta chiamare `setParam` a ogni movimento.

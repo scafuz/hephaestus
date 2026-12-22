@@ -85,3 +85,14 @@ dialog #toast { z-index: 10; }
 .t3k-queue .mbtn { font-size: 10px; padding: 3px 8px; }
 .t3k-model .t3k-tick { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
 .am-row.t3k-model { grid-template-columns: 16px 72px 1fr auto; }
+
+/* Rig library (rig-browser.js): reuses the file manager's frame. */
+.rig-row { grid-template-columns: minmax(150px, 220px) 1fr auto; padding: 8px 10px; }
+.rig-text { display: flex; flex-direction: column; min-width: 0; }
+.rig-name { color: var(--bright); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-cat { font-size: 10px; color: var(--dim); }
+.rig-chain { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.rig-chip { font: 10px 'JetBrains Mono', monospace; color: var(--label); padding: 2px 6px; border-radius: 4px; background: #0c0e10; border: 1px solid #262a2f; }
+.rig-chip.par { border-style: dashed; color: #7fd0ff; }
+.rig-load { font-size: 11px; padding: 4px 12px; }
+.rig-load.armed { background: var(--red); color: #fff; }

@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <stdexcept>
@@ -30,6 +31,7 @@ public:
         readVersion(doc);
         readIo(doc, g);
         readTempo(doc, g);
+        readName(doc, g);
         readNodes(doc, g);
         readConnections(doc, g);
         return finish(std::move(g));
@@ -81,6 +83,25 @@ private:
         }
         g.numInputs = readUint(*it, "inputs", "/io");
         g.numOutputs = readUint(*it, "outputs", "/io");
+    }
+
+    // Optional display name: a string of at most kMaxGraphNameBytes once trimmed, no control characters.
+    void readName(const json& doc, GraphDesc& g) {
+        const auto it = doc.find("name");
+        if (it == doc.end()) return;
+        if (!it->is_string()) {
+            error("/name", "'name' must be a string");
+            return;
+        }
+        const auto& raw = it->get_ref<const std::string&>();
+        const auto first = raw.find_first_not_of(" \t\r\n");
+        const std::string name = first == std::string::npos ? std::string() : raw.substr(first, raw.find_last_not_of(" \t\r\n") - first + 1);
+        const bool control = std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7f; });
+        if (name.size() > kMaxGraphNameBytes || control) {
+            error("/name", "'name' must be at most " + std::to_string(kMaxGraphNameBytes) + " bytes, without control characters");
+            return;
+        }
+        g.name = name;
     }
 
     // Optional global tempo; absent = kDefaultTempoBpm.
@@ -344,6 +365,7 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
                 {"nodes", std::move(nodes)},
                 {"connections", std::move(connections)}};
     if (graph.tempoBpm != kDefaultTempoBpm) doc["tempo"] = graph.tempoBpm;
+    if (!graph.name.empty()) doc["name"] = graph.name;
     return doc.dump(indent);
 }
 

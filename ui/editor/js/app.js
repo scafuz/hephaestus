@@ -176,6 +176,7 @@
   }
 
   const files = window.HepAssetManager.create({ client, toast, describeError });
+  const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast });
   function browseAssets(nodeId, slot) {
     files.open({ kind: slot.kind, slotName: slot.name, current: Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === nodeId), slot.id),
       onPick: (id) => setAsset(nodeId, slot.id, id) });
@@ -411,6 +412,7 @@
   };
   $('btn-open').onclick = () => $('file-open').click();
   $('btn-files').onclick = () => files.open();
+  $('btn-rigs').onclick = () => rigs.open();
   $('file-open').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';

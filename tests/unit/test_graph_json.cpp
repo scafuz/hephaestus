@@ -161,3 +161,28 @@ TEST(GraphJson, CatalogDescribesAssetSlots) {
     EXPECT_EQ(j["assets"][0]["name"], "IR");
     EXPECT_EQ(j["assets"][0]["description"], "Cabinet impulse response");
 }
+
+TEST(GraphJson, NameIsOptionalTrimmedAndRoundTrips) {
+    auto plain = parseGraphJson(kValid);
+    ASSERT_TRUE(plain.graph);
+    EXPECT_TRUE(plain.graph->name.empty());
+    EXPECT_EQ(graphToJson(*plain.graph).find("\"name\""), std::string::npos);
+
+    auto doc = nlohmann::json::parse(kValid);
+    doc["name"] = "  Clean Sparkle  ";
+    auto named = parseGraphJson(doc.dump());
+    ASSERT_TRUE(named.graph);
+    EXPECT_EQ(named.graph->name, "Clean Sparkle");
+    EXPECT_EQ(nlohmann::json::parse(graphToJson(*named.graph))["name"], "Clean Sparkle");
+}
+
+TEST(GraphJson, RejectsABadName) {
+    for (const nlohmann::json& bad : {nlohmann::json(42), nlohmann::json(std::string(kMaxGraphNameBytes + 1, 'x')),
+                                      nlohmann::json("tab\there")}) {
+        auto doc = nlohmann::json::parse(kValid);
+        doc["name"] = bad;
+        const auto r = parseGraphJson(doc.dump());
+        EXPECT_FALSE(r.graph);
+        EXPECT_TRUE(hasPath(r.errors, "/name"));
+    }
+}

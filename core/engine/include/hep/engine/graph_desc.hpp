@@ -48,6 +48,7 @@ struct GraphDesc {
     std::vector<NodeSpec> nodes;
     std::vector<Connection> connections;
     double tempoBpm = 120.0; // global tempo saved with the graph (kMinTempoBpm..kMaxTempoBpm)
+    std::string name;        // optional display name (a rig's), trimmed; empty = untitled
 };
 
 struct Diagnostic {

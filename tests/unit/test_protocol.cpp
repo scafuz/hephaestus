@@ -104,6 +104,13 @@ TEST_F(Fixture, GraphLoadValidatesThenBroadcasts) {
     EXPECT_EQ(json::parse(good.broadcast[0])["type"], "graph");
 }
 
+TEST_F(Fixture, GraphNameTravelsWithTheGraph) {
+    const auto named = handler.handle(R"({"type":"graph.load","id":5,"graph":{"version":1,"name":"Clean Sparkle",
+        "io":{"inputs":1,"outputs":1},"nodes":[],"connections":[{"from":"in:0","to":"out:0"}]}})");
+    ASSERT_EQ(named.broadcast.size(), 1u);
+    EXPECT_EQ(json::parse(named.broadcast[0])["graph"]["name"], "Clean Sparkle");
+}
+
 TEST_F(Fixture, PingAndGet) {
     EXPECT_EQ(only(handler.handle(R"({"type":"ping","id":3})"))["type"], "pong");
     EXPECT_EQ(only(handler.handle(R"({"type":"get","what":"catalog"})"))["type"], "catalog");
