@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const { el, levelBar, grBar, fmtDb, channelBadge } = global.HepWidgets;
+  const { el, levelBar, grBar, fmtDb, channelBadge, fixedWidth, dbSamples } = global.HepWidgets;
   const G = global.HepGraph;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
@@ -95,10 +95,10 @@
     const ioBox = (label, ports, kind) => {
       const meters = ports.slice(0, MAX_IO_METERS).map((p) => ({ port: p, bar: levelBar(10, 64, false) }));
       ioMeters[kind] = meters;
-      const db = el('span', { class: 'mono', style: 'font-size:10px;color:var(--amber)', text: '−∞' });
+      const db = fixedWidth(el('span', { class: 'mono', style: 'font-size:10px;color:var(--amber);text-align:center', text: '−∞' }), dbSamples());
       meters.db = db;
       return el('div', { class: 'io-box brushed', 'data-node': kind },
-        el('span', { class: 'etch', style: 'font-size:10px;color:var(--bright);text-align:center', text: label }),
+        el('span', { class: 'etch pp', style: 'font-size:10px;color:var(--bright);text-align:center', text: label }),
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
@@ -107,8 +107,8 @@
       const outM = levelBar(6, 46, false);
       const grMeter = d && d.meters.find((m) => m.kind === 'gainReduction');
       const gr = grMeter ? grBar(6, 46, grMeter.min) : null;
-      const cpu = el('span', { class: 'd', text: 'CPU —' });
-      const read = el('span', { text: readout });
+      const cpu = el('span', { class: 'd pp', text: 'CPU —' });
+      const read = el('span', { class: 'pp', text: readout });
       const routing = G.isRouting(node);
       const root = el('button', {
         class: 'block' + (selected ? ' sel' : '') + (routing ? ' junction' : ''), type: 'button', 'data-node': node.id,
@@ -128,8 +128,8 @@
           if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
         },
       },
-      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id', text: node.id }), d ? channelBadge(ch) : null),
-      el('span', { class: 'kind', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
+      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), d ? channelBadge(ch) : null),
+      el('span', { class: 'kind pp', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
         : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),

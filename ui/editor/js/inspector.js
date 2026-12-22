@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const { el, levelBar, grBar, fmtDb, control, channelBadge, channelText } = global.HepWidgets;
+  const { el, levelBar, grBar, fmtDb, control, channelBadge, channelText, fixedWidth, dbSamples } = global.HepWidgets;
   const I18n = global.HepI18n;
   const { t } = I18n;
 
@@ -90,17 +90,18 @@
 
       const inM = levelBar(12, 90, true);
       const outM = levelBar(12, 90, true);
-      const inDb = el('span', { text: '−∞' });
-      const outDb = el('span', { text: '−∞' });
+      const inDb = fixedWidth(el('span', { text: '−∞' }), dbSamples());
+      const outDb = fixedWidth(el('span', { text: '−∞' }), dbSamples());
       const own = d.meters.map((m) => {
         if (m.kind === 'gainReduction') {
           const bar = grBar(12, 90, m.min);
-          const txt = el('span', { text: I18n.num(0, 1) });
-          return { m, root: el('div', { class: 'mcol' }, bar.root, el('span', { class: 'lab', text: m.name }), txt),
+          const txt = fixedWidth(el('span', { text: I18n.num(0, 1) }), [I18n.num(m.min, 1), I18n.num(-99.9, 1)]);
+          return { m, root: el('div', { class: 'mcol' }, bar.root, el('span', { class: 'lab pp', text: m.name }), txt),
             set(v) { bar.set(v); txt.textContent = I18n.num(v, 1); } };
         }
-        const txt = el('span', { class: 'lcd value-meter', text: '—' });
-        return { m, root: el('div', { class: 'mcol' }, el('span', { class: 'lab', text: m.name }), txt),
+        const txt = fixedWidth(el('span', { class: 'lcd value-meter', text: '—' }),
+          m.id === 'midi' ? ['C#-1', 'C#10', '—'] : [formatMeter(m, -9999.9), formatMeter(m, 99999.9)]);
+        return { m, root: el('div', { class: 'mcol' }, el('span', { class: 'lab pp', text: m.name }), txt),
           set(v) { txt.textContent = formatMeter(m, v); } };
       });
       const cpu = el('span', { text: 'CPU —' });
@@ -119,11 +120,12 @@
       host.replaceChildren(
         el('div', { class: 'insp-head' },
           el('div', { class: 'screw' }),
-          el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono', text: `${node.id} · ${d.categoryName || d.category}` })),
+          el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono pp', text: `${node.id} · ${d.categoryName || d.category}` })),
           el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
-        branchBox(node),
+        // branchBox is null for blocks that are not split/mix: never print it.
+        ...[branchBox(node)].filter(Boolean),
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);

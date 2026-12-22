@@ -10,6 +10,8 @@
   const I18n = window.HepI18n;
   I18n.init();
   I18n.applyDom();
+  // Labels never wrap: too long ones scroll back and forth (lib/marquee.js).
+  window.HepMarquee.watch(document.body, ['.etch', '.cname', '.branch-slot .sub', '.insp-meters .info > *']);
   const { t } = I18n;
   window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
   const { el, portMeter } = window.HepWidgets;
@@ -271,7 +273,7 @@
           class: 'mbtn lib-item', type: 'button', draggable: 'true', title: d.description,
           onclick: () => insert((g) => G.cableAfter(g, selected), d.type),
           ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, d.type); e.dataTransfer.effectAllowed = 'copy'; },
-        }, el('span', { text: d.name }), window.HepWidgets.channelBadge(G.capability(d)));
+        }, el('span', { class: 'pp', text: d.name }), window.HepWidgets.channelBadge(G.capability(d)));
         items.push(b);
       }
     }

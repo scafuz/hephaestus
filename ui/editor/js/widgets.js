@@ -26,6 +26,18 @@
   const pct = (db) => Math.max(0, Math.min(100, ((db - FLOOR_DB) / -FLOOR_DB) * 100));
   const fmtDb = (db) => (db <= FLOOR_DB + 0.5 ? '−∞' : (db > 0 ? '+' : '') + I18n.num(db, 1));
 
+  /**
+   * A live number keeps one width, the widest of the texts it can show, so the
+   * layout around it never jumps as it changes.
+   */
+  function fixedWidth(e, samples) {
+    e.style.minWidth = global.HepMarquee.widthCh(samples) + 'ch';
+    e.classList.add('num');
+    return e;
+  }
+  /** Every text a dB meter can show. */
+  const dbSamples = () => [fmtDb(FLOOR_DB + 1), fmtDb(-Infinity), fmtDb(24.9), fmtDb(-0.1)];
+
   /** Segmented level bar: peak cover, optional peak-hold line. */
   function levelBar(width, height, withHold) {
     const cover = el('div', { class: 'cover' });
@@ -51,8 +63,8 @@
   function portMeter(name, onResetClip) {
     const bar = levelBar(14, 150, true);
     const clip = el('button', { class: 'clip', title: I18n.t('meters.clipTitle'), 'aria-label': I18n.t('meters.clipReset', { name }), onclick: onResetClip });
-    const db = el('span', { class: 'lcd db', text: '−∞' });
-    const root = el('div', { class: 'port' }, clip, bar.root, db, el('span', { class: 'pname etch', text: name }));
+    const db = fixedWidth(el('span', { class: 'lcd db', text: '−∞' }), dbSamples());
+    const root = el('div', { class: 'port' }, clip, bar.root, db, el('span', { class: 'pname etch pp', text: name }));
     return {
       root,
       set(level) {
@@ -77,8 +89,11 @@
       class: 'knob-wrap', role: 'slider', tabindex: '0', 'aria-label': p.name,
       'aria-valuemin': '0', 'aria-valuemax': '100', title: p.description || p.name,
     }, el('div', { class: 'knob' }, cap));
-    const val = el('span', { class: 'lcd cval' });
-    const root = el('div', { class: 'ctl' }, wrap, el('span', { class: 'cname etch', text: p.name }), val);
+    // The value box fits the widest text of the range: ends, default and points between.
+    const samples = [p.minValue, p.maxValue, p.defaultValue, ...[...Array(21).keys()].map((i) => Hep.param.fromNormalized(p, i / 20))]
+      .map((v) => Hep.param.format(p, v));
+    const val = fixedWidth(el('span', { class: 'lcd cval' }), samples);
+    const root = el('div', { class: 'ctl' }, wrap, el('span', { class: 'cname etch pp', text: p.name }), val);
     let norm = 0;
 
     function draw(value) {
@@ -181,5 +196,5 @@
     });
   }
 
-  global.HepWidgets = { el, pct, fmtDb, levelBar, grBar, portMeter, knob, control, channelBadge, channelText, FLOOR_DB };
+  global.HepWidgets = { el, pct, fmtDb, fixedWidth, dbSamples, levelBar, grBar, portMeter, knob, control, channelBadge, channelText, FLOOR_DB };
 })(typeof window !== 'undefined' ? window : globalThis);

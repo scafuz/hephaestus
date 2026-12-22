@@ -179,3 +179,23 @@ footer { display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch; }
 .branch-slot .etch { font-size: 10px; color: var(--label); }
 .branch-slot .sub { font-size: 10px; }
 .branch-slot.drop, .moving .branch-slot { border-color: var(--amber); color: var(--amber); }
+
+/* Labels never wrap: a text wider than its box scrolls back and forth (lib/marquee.js sets
+   --pp-shift and --pp-time and toggles .pp-on). With reduced motion it is cut with an ellipsis. */
+.pp, .etch, .cname, .branch-slot .sub, .insp-meters .info > * {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span { display: block; }
+.pp-on { text-overflow: clip !important; /* beats per-place ellipsis rules */ animation: pp var(--pp-time, 4s) ease-in-out infinite alternate; }
+@keyframes pp { 0%, 15% { text-indent: 0; } 85%, 100% { text-indent: var(--pp-shift, 0); } }
+@media (prefers-reduced-motion: reduce) { .pp-on { animation: none; text-overflow: ellipsis; } }
+.lib-item > .pp { flex: 1 1 auto; }
+
+/* Live numbers keep the width of their widest value (widgets.fixedWidth); digits are equal width. */
+.num, .lcd, .mono { font-variant-numeric: tabular-nums; }
+.num { display: inline-block; text-align: center; box-sizing: content-box; }
+#load-txt { min-width: 11ch; text-align: right; }
+#st-xrun { display: inline-block; min-width: 3ch; }
+/* Lines in boxes sized by the panel, not by their text: they scroll instead of widening it. */
+.insp-meters .info { flex: 1 1 0; min-width: 0; }
+.insp-meters .info > * { contain: inline-size; }
+.block .read .d { font-variant-numeric: tabular-nums; }
