@@ -2,7 +2,7 @@
 
 // Circular delay line, power-of-two size. Allocates only in prepare().
 // read(0) is the most recently written sample; fractional delays use linear
-// interpolation.
+// (readFractional) or Hermite (readHermite) interpolation.
 
 #include <cmath>
 #include <cstdint>
@@ -37,6 +37,21 @@ public:
         const float a = read(i);
         const float b = read(i + 1);
         return a + frac * (b - a);
+    }
+    // Four-point, third-order Hermite: flat response further up than linear
+    // interpolation (repeats stay bright, modulation adds no dulling). delay ≥ 1.
+    float readHermite(double delay) const noexcept {
+        const double d = std::fmin(std::fmax(delay, 1.0), static_cast<double>(maxDelay()) - 1.0);
+        const auto i = static_cast<std::uint32_t>(d);
+        const auto f = static_cast<float>(d - i);
+        const float ym1 = read(i - 1);
+        const float y0 = read(i);
+        const float y1 = read(i + 1);
+        const float y2 = read(i + 2);
+        const float c1 = 0.5f * (y1 - ym1);
+        const float c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+        const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+        return ((c3 * f + c2) * f + c1) * f + y0;
     }
 
 private:

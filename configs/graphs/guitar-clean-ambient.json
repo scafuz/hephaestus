@@ -29,7 +29,7 @@
       "params": {
         "time_ms": 380,
         "feedback": 40,
-        "mix": 32,
+        "mix": 24,
         "ping_pong": 1
       }
     },
@@ -38,14 +38,14 @@
       "type": "hep.reverb",
       "params": {
         "decay": 2.8,
-        "mix": 35
+        "mix": 27
       }
     },
     {
       "id": "master",
       "type": "hep.gain",
       "params": {
-        "gain_db": 12
+        "gain_db": 6
       }
     }
   ],

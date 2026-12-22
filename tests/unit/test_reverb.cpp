@@ -11,6 +11,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -164,10 +165,11 @@ TEST(Reverb, DescriptorStartsWithModelAndUsesSeconds) {
     ASSERT_TRUE(decay.has_value());
     EXPECT_EQ(d.params[*decay].unit, "s");
     for (const char* id : {"predelay_ms", "damping", "mix", "width", "size", "diffusion", "modulation", "low_cut",
-                           "high_cut", "shimmer", "sync", "division"}) {
+                           "high_cut", "shimmer", "sync", "division", "kill_dry", "bass", "crossover", "ducking"}) {
         EXPECT_TRUE(d.findParam(id).has_value()) << id;
     }
-    EXPECT_GE(d.version, 2u);
+    EXPECT_EQ(d.version, 3u);
+    EXPECT_EQ(d.params[*d.findParam("low_cut")].defaultValue, 150.0); // guitar reverbs: keep the low end clean
 }
 
 TEST(Reverb, HallRt60MatchesDecay) {
@@ -288,7 +290,7 @@ TEST(Reverb, ModelSwitchDoesNotClickTheDry) {
     EXPECT_LT(during, 1.3f * before);
     // Mid-switch (wet silent) the dry half is still there.
     const auto quiet = static_cast<std::size_t>(0.015 * kSr);
-    EXPECT_NEAR(b.l[quiet] - 0.5f * second[quiet], 0.0f, 0.02f);
+    EXPECT_NEAR(b.l[quiet] - second[quiet], 0.0f, 0.02f); // mix 50 %: dry at unity
 }
 
 TEST(Reverb, OutputDoesNotDependOnBlockSize) {
@@ -368,4 +370,50 @@ TEST(Reverb, ParamSweepsNeverAllocateOrBlowUp) {
     }
     EXPECT_TRUE(finite);
     EXPECT_EQ(allocations, 0u);
+}
+
+// --- v3: mix law, kill dry, bass decay, ducking --------------------------------------
+
+TEST(ReverbMix, DryStaysAtUnityUpToHalfAndKillDryRemovesIt) {
+    for (const auto& [mix, kill, dry] : {std::tuple{50.0, 0.0, 1.0f}, std::tuple{75.0, 0.0, 0.5f}, std::tuple{30.0, 1.0, 0.0f}}) {
+        auto node = makeReverb({{"mix", mix}, {"kill_dry", kill}, {"predelay_ms", 20.0}});
+        const auto out = render(*node, impulse(0.05));
+        EXPECT_EQ(out.l[0], dry) << mix; // the reverb has not started yet
+    }
+}
+
+namespace {
+// RT60 of one band of the impulse response: low-pass (lowpass) or band-pass.
+double bandRt60(const Params& params, double hz, bool lowpass) {
+    auto node = makeReverb(params);
+    const Stereo ir = render(*node, impulse(5.0));
+    Stereo band{ir.l, ir.r};
+    for (auto* ch : {&band.l, &band.r}) {
+        hep::dsp::Svf f;
+        f.setCoeffs(kSr, hz, lowpass ? 0.707 : 2.0);
+        for (auto& v : *ch) v = lowpass ? f.process(v).low : f.process(v).band;
+    }
+    return measureRt60(band);
+}
+} // namespace
+
+TEST(ReverbBass, BassMultiplierStretchesOnlyTheLowDecay) {
+    const Params base{{"model", kHall}, {"decay", 1.0}, {"damping", 0.0}, {"crossover", 400.0}};
+    Params longBass = base;
+    longBass.emplace_back("bass", 2.0);
+    const double low = bandRt60(longBass, 80.0, true) / bandRt60(base, 80.0, true);
+    const double high = bandRt60(longBass, 4000.0, false) / bandRt60(base, 4000.0, false);
+    EXPECT_NEAR(low, 2.0, 0.4);
+    EXPECT_NEAR(high, 1.0, 0.15);
+}
+
+TEST(ReverbDucking, TailComesDownWhileYouPlay) {
+    const auto tail = [](double duckDb) {
+        auto node = makeReverb({{"ducking", duckDb}});
+        const auto out = render(*node, sine(220.0, 1.5));
+        double e = 0.0;
+        for (std::size_t i = out.l.size() / 2; i < out.l.size(); ++i) e += d(out.l[i]) * d(out.l[i]);
+        return e;
+    };
+    EXPECT_LT(tail(-18.0), 0.05 * tail(0.0));
 }

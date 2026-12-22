@@ -10,6 +10,7 @@
 #include <cmath>
 #include <memory>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 using namespace hep;
@@ -97,9 +98,10 @@ TEST(DelayNode, DescriptorStartsWithModelAndKeepsIds) {
     const auto& d = node->descriptor();
     EXPECT_EQ(d.params.front().id, "model");
     EXPECT_EQ(d.params.front().enumLabels.front(), "Digital");
-    EXPECT_GE(d.version, 2u);
+    EXPECT_EQ(d.version, 3u);
     for (const char* id : {"time_ms", "feedback", "tone", "mix", "ping_pong", "hpf", "wow", "flutter", "saturation",
-                           "ducking", "width", "ratio", "sync", "division"})
+                           "ducking", "width", "ratio", "sync", "division", "kill_dry", "modulation",
+                           "duck_threshold", "duck_release"})
         EXPECT_TRUE(d.findParam(id).has_value()) << id;
     EXPECT_EQ(d.params[*d.findParam("tone")].name, "LPF");
     EXPECT_EQ(d.params[*d.findParam("sync")].group, "Tempo");
@@ -206,7 +208,7 @@ TEST(DelayNode, DuckingLowersWetWhileInputIsLoud) {
         const Stereo out = run(*node, sine(220.0, 48000, 0.5));
         std::vector<float> wet(out.l.size());
         const std::vector<float> in = sine(220.0, 48000, 0.5);
-        for (std::size_t i = 0; i < wet.size(); ++i) wet[i] = out.l[i] - 0.5f * in[i];
+        for (std::size_t i = 0; i < wet.size(); ++i) wet[i] = out.l[i] - in[i]; // dry at unity up to mix 50 %
         return energy(wet, 24000, 48000);
     };
     const double off = wetWhilePlaying(0.0);
@@ -229,7 +231,7 @@ TEST(DelayNode, EveryModelFiniteWithHighFeedback) {
     for (double model = 0; model <= 5; ++model) {
         auto node = makeDelay();
         set(*node, "model", model);
-        set(*node, "feedback", 95.0);
+        set(*node, "feedback", 110.0); // self-oscillation: bounded by the loop limiter
         set(*node, "time_ms", 30.0);
         set(*node, "saturation", 100.0);
         set(*node, "mix", 100.0);
@@ -286,4 +288,101 @@ TEST(DelayNode, OutputIndependentOfBlockSize) {
             ASSERT_EQ(x.r[i], y.r[i]) << model << " @" << i;
         }
     }
+}
+
+// --- v3: mix law, kill dry, crossfade, feedback > 100 %, modulation, BBD, ducking
+
+namespace {
+// Zero crossings per second over [from, to): a pitch measure for a sine.
+double crossingsHz(const std::vector<float>& x, std::size_t from, std::size_t to) {
+    std::size_t n = 0;
+    for (std::size_t i = from + 1; i < to; ++i) n += (x[i - 1] < 0.0f) != (x[i] < 0.0f) ? 1 : 0;
+    return 0.5 * static_cast<double>(n) * kSr / static_cast<double>(to - from);
+}
+} // namespace
+
+TEST(DelayMix, DryStaysAtUnityUpToHalfAndTheWetComesUp) {
+    for (const auto [mix, dry, wet] : {std::tuple{25.0, 1.0f, 0.5f}, std::tuple{50.0, 1.0f, 1.0f}, std::tuple{75.0, 0.5f, 1.0f}}) {
+        auto node = makeWet(DelayNode::kDigital, 100.0);
+        set(*node, "mix", mix);
+        node->reset();
+        const Stereo out = run(*node, impulse(9600));
+        EXPECT_NEAR(out.l[0], dry, 1e-4f) << mix;
+        EXPECT_NEAR(out.l[4800], wet, 1e-4f) << mix;
+    }
+}
+
+TEST(DelayMix, KillDryLeavesOnlyTheRepeats) {
+    auto node = makeWet(DelayNode::kDigital, 100.0);
+    set(*node, "mix", 30.0);
+    set(*node, "kill_dry", 1.0);
+    node->reset();
+    const Stereo out = run(*node, impulse(9600));
+    EXPECT_EQ(out.l[0], 0.0f);
+    EXPECT_NEAR(out.l[4800], 0.6f, 1e-4f);
+}
+
+TEST(DelayTime, DigitalCrossfadesToANewTimeWithoutAPitchSweep) {
+    auto pitchDuringChange = [](double model) {
+        auto node = makeWet(model, 400.0);
+        const std::vector<float> in = sine(1000.0, 48000, 0.5);
+        run(*node, in);
+        set(*node, "time_ms", 150.0);
+        const Stereo out = run(*node, in);
+        return crossingsHz(out.l, 0, 4800);
+    };
+    EXPECT_NEAR(pitchDuringChange(DelayNode::kDigital), 1000.0, 30.0);
+    EXPECT_GT(pitchDuringChange(DelayNode::kTape), 1200.0); // tape glides: the pitch bends
+}
+
+TEST(DelayFeedback, OverHundredPercentSelfOscillatesButStaysBounded) {
+    auto node = makeWet(DelayNode::kDigital, 50.0);
+    set(*node, "feedback", 110.0);
+    node->reset();
+    std::vector<float> in = sine(440.0, 48000 * 6, 0.3);
+    std::fill(in.begin() + 2400, in.end(), 0.0f);
+    const Stereo out = run(*node, in);
+    float late = 0.0f;
+    for (std::size_t i = out.l.size() - 48000; i < out.l.size(); ++i) late = std::max(late, std::fabs(out.l[i]));
+    EXPECT_GT(late, 0.2f); // still building, not dying
+    EXPECT_LT(late, 2.5f);
+    EXPECT_GT(node->tailSamples(), 48000u);
+}
+
+TEST(DelayModulation, LeftAndRightMoveIndependently) {
+    auto node = makeWet(DelayNode::kDigital, 200.0);
+    set(*node, "modulation", 100.0);
+    node->reset();
+    const Stereo out = run(*node, sine(1000.0, 96000, 0.5));
+    double diff = 0.0;
+    for (std::size_t i = 48000; i < 96000; ++i) diff += std::fabs(static_cast<double>(out.l[i] - out.r[i]));
+    EXPECT_GT(diff / 48000.0, 0.02);
+    auto still = makeWet(DelayNode::kDigital, 200.0); // modulation 0: identical sides
+    const Stereo flat = run(*still, sine(1000.0, 48000, 0.5));
+    for (std::size_t i = 0; i < flat.l.size(); ++i) ASSERT_EQ(flat.l[i], flat.r[i]) << i;
+}
+
+TEST(DelayAnalog, LongerTimesAreDarkerLikeABucketBrigade) {
+    auto hf = [](double timeMs) {
+        auto node = makeWet(DelayNode::kAnalog, timeMs);
+        const auto n = static_cast<std::size_t>(timeMs * 0.001 * kSr) + 4800;
+        const Stereo hi = run(*node, sine(3000.0, n, 0.1));
+        node->reset();
+        const Stereo lo = run(*node, sine(300.0, n, 0.1));
+        return energy(hi.l, n - 2400, n) / energy(lo.l, n - 2400, n);
+    };
+    EXPECT_LT(hf(1200.0), 0.5 * hf(150.0));
+}
+
+TEST(DelayDucking, ThresholdDecidesWhatCountsAsPlaying) {
+    auto ducked = [](double thresholdDb) {
+        auto node = makeWet(DelayNode::kDigital, 50.0);
+        set(*node, "feedback", 50.0);
+        set(*node, "ducking", -24.0);
+        set(*node, "duck_threshold", thresholdDb);
+        node->reset();
+        const Stereo out = run(*node, sine(220.0, 48000, 0.03)); // ≈ −30 dBFS
+        return energy(out.l, 24000, 48000);
+    };
+    EXPECT_LT(ducked(-50.0), 0.1 * ducked(-20.0));
 }

@@ -303,7 +303,7 @@
    */
   function delayTaps({ model, timeS, feedback, pingPong, ratio, maxS }) {
     const m = String(model || 'Digital').toLowerCase();
-    const fb = clamp(feedback, 0, 0.95);
+    const fb = clamp(feedback, 0, 1); // ≥ 100 %: self-oscillation, the repeats stop falling
     const taps = [];
     if (m === 'multitap') {
       [0.25, 0.75, 1, 1.5].forEach((k, i) => taps.push({ t: k * timeS, amp: [0.9, 0.6, 0.8, 0.5][i], side: i % 2 ? 'R' : 'L' }));

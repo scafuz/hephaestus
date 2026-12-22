@@ -7,6 +7,7 @@
 
 #include "hep/dsp/delay_line.hpp"
 #include "hep/dsp/one_pole.hpp"
+#include "hep/dsp/smooth_random.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,9 +36,10 @@ public:
         if (written_ < line_.maxDelay() + 2) ++written_;
     }
     // Sample written `delay + 1` samples ago (read before write: a delay of
-    // d samples reads d − 1), linear interpolation.
+    // d samples reads d − 1); Hermite interpolation where four samples exist.
     float read(double delay) const noexcept {
         const auto written = static_cast<double>(written_);
+        if (delay >= 1.0 && delay + 3.0 < written) return line_.readHermite(delay);
         if (delay + 1.0 < written) return line_.readFractional(delay);
         if (delay >= written || delay < 0.0) return 0.0f;
         // Only the newer of the two interpolated samples is valid.
@@ -142,6 +144,37 @@ public:
 
 private:
     double pos_ = 0.0; // samples into the current window
+};
+
+// Time changes as a crossfade between two read heads (digital delays): the
+// pitch never bends. A change that arrives mid-fade waits for it to finish.
+class TimeCrossfade {
+public:
+    struct Heads {
+        double from; // samples
+        double to;
+        float mix;   // 0 = from, 1 = to
+    };
+    void prepare(double fadeSamples) noexcept { step_ = 1.0f / static_cast<float>(std::max(fadeSamples, 1.0)); }
+    void snap(double samples) noexcept {
+        from_ = to_ = pending_ = samples;
+        mix_ = 1.0f;
+    }
+    void setTarget(double samples) noexcept { pending_ = samples; }
+    Heads next() noexcept {
+        if (mix_ >= 1.0f && std::fabs(pending_ - to_) > 0.5) {
+            from_ = to_;
+            to_ = pending_;
+            mix_ = 0.0f;
+        }
+        const Heads h{from_, to_, mix_};
+        if (mix_ < 1.0f) mix_ = std::min(1.0f, mix_ + step_);
+        return h;
+    }
+
+private:
+    double from_ = 0.0, to_ = 0.0, pending_ = 0.0;
+    float mix_ = 1.0f, step_ = 1.0f;
 };
 
 } // namespace hep::dsp

@@ -1,7 +1,9 @@
 #include "hep/engine/nodes/reverb_node.hpp"
 #include "hep/engine/node_registry.hpp"
 
+#include "hep/dsp/gain.hpp"
 #include "hep/dsp/tempo.hpp"
+#include "hep/dsp/wet_mix.hpp"
 #include "reverb_models.hpp"
 
 #include <algorithm>
@@ -16,6 +18,12 @@ constexpr double kSmoothingMs = 30.0;
 constexpr double kModelFadeMs = 15.0;
 constexpr double kMinDecay = 0.2;
 constexpr double kMaxDecay = 20.0;
+constexpr float kRandomModShare = 0.5f; // tank modulation: half sine, half smooth random (never repeats)
+// Ducking, as on the delay at its default threshold: from −40 dBFS (none) to −20 dBFS (full depth).
+constexpr double kDuckAttackMs = 2.0;
+constexpr double kDuckReleaseMs = 250.0;
+constexpr float kDuckFloor = 0.01f;
+constexpr float kDuckFull = 0.1f;
 constexpr double kHfRatioAtFullDamping = 0.08; // highs decay 12.5× faster at damping 100 %
 constexpr double kSpringToneHz = 6500.0;
 constexpr double kSpringToneAtFullDamping = 0.3;
@@ -33,7 +41,7 @@ NodeDescriptor makeDescriptor(std::uint32_t inputs) {
     d.typeId = ReverbNode::kTypeId;
     d.name = "Reverb";
     d.category = "reverb";
-    d.version = 2; // v2: models; decay is an RT60 in seconds (was 0–100 %)
+    d.version = 3; // v2: models, decay as RT60 in seconds; v3: mix law (dry at unity to 50 %), kill dry, bass, ducking
     d.description = "Stereo reverb: room, hall, plate, spring, ambient, shimmer";
     d.numInputs = inputs; // 2: stereo in, the dry path keeps the image
     d.numOutputs = 2;
@@ -55,7 +63,7 @@ NodeDescriptor makeDescriptor(std::uint32_t inputs) {
             .withDescription("Shimmer model: how much of the tail climbs an octave"),
         continuousParam("damping", "Damping", "%", 0.0, 100.0, 45.0, kSmoothingMs).withDecimals(0)
             .withGroup("Tone").withDescription("High-frequency decay: at 100 % highs die 12× faster than lows"),
-        continuousParam("low_cut", "Low Cut", "Hz", 20.0, 1000.0, 80.0, kSmoothingMs)
+        continuousParam("low_cut", "Low Cut", "Hz", 20.0, 1000.0, 150.0, kSmoothingMs)
             .withTaper(ParamTaper::Logarithmic).withDecimals(0).withGroup("Tone")
             .withDescription("High-pass on the reverb only"),
         continuousParam("high_cut", "High Cut", "Hz", 1000.0, 20000.0, 9000.0, kSmoothingMs)
@@ -68,6 +76,14 @@ NodeDescriptor makeDescriptor(std::uint32_t inputs) {
         continuousParam("width", "Width", "%", 0.0, 100.0, 100.0, kSmoothingMs).withDecimals(0).withGroup("Stereo"),
         boolParam("sync", "Sync", false, 0.0).withGroup("Tempo").withDescription("Pre-delay follows the tempo"),
         enumParam("division", "Division", dsp::divisionLabels(), dsp::kDivisionQuarter).withGroup("Tempo"),
+        boolParam("kill_dry", "Kill Dry", false, 0.0).withDescription("Reverb only, no dry: for parallel loops and wet sends"),
+        continuousParam("bass", "Bass Decay", "×", 0.5, 2.5, 1.0, kSmoothingMs).withDecimals(2).withGroup("Tone")
+            .withDescription("Low frequencies decay this many times as long (Spring: no effect)"),
+        continuousParam("crossover", "Crossover", "Hz", 100.0, 1000.0, 300.0, kSmoothingMs)
+            .withTaper(ParamTaper::Logarithmic).withDecimals(0).withGroup("Tone")
+            .withDescription("Where Bass Decay takes over"),
+        continuousParam("ducking", "Ducking", "dB", -24.0, 0.0, 0.0, kSmoothingMs).withDecimals(1)
+            .withDescription("Reverb attenuation while you play; 0 = off"),
     };
     return d;
 }
@@ -102,18 +118,21 @@ void ReverbNode::prepare(const PrepareSpec& spec) {
     switch_.snap(model_);
     for (auto* s : {&preDelaySamples_, &mix_, &width_}) s->prepare(sampleRate_, kSmoothingMs);
     const double controlRate = sampleRate_ / static_cast<double>(dsp::kControlInterval);
-    for (auto* s : {&decay_, &size_, &damping_, &diffusion_, &modulation_, &shimmer_, &lowCutHz_, &highCutHz_}) {
+    for (auto* s : {&decay_, &size_, &damping_, &diffusion_, &modulation_, &shimmer_, &lowCutHz_, &highCutHz_, &bass_,
+                    &crossoverHz_}) {
         s->prepare(controlRate, kSmoothingMs);
     }
+    ducker_.prepare(sampleRate_, kDuckAttackMs, kDuckReleaseMs);
     updatePreDelayTarget(tempoBpm_);
 }
 
 void ReverbNode::reset() noexcept {
     for (auto* s : {&preDelaySamples_, &mix_, &width_, &decay_, &size_, &damping_, &diffusion_, &modulation_,
-                    &shimmer_, &lowCutHz_, &highCutHz_}) {
+                    &shimmer_, &lowCutHz_, &highCutHz_, &bass_, &crossoverHz_}) {
         s->snapTo(s->target());
     }
     preLine_.reset();
+    ducker_.reset();
     switch_.snap(model_);
     clearTanks();
     control_.reset();
@@ -155,6 +174,10 @@ void ReverbNode::setParam(std::uint32_t paramIndex, double value) noexcept {
                                             static_cast<std::uint32_t>(dsp::kDivisionCount - 1));
         updatePreDelayTarget(tempoBpm_);
         break;
+    case kKillDry: killDry_ = value >= 0.5; break;
+    case kBass: bass_.setTarget(std::clamp(value, 0.5, 2.5)); break;
+    case kCrossover: crossoverHz_.setTarget(std::clamp(value, 100.0, 1000.0)); break;
+    case kDucking: duckDepth_ = static_cast<float>(hep::dsp::dbToGain(std::clamp(value, -24.0, 0.0))); break;
     default: break;
     }
 }
@@ -169,8 +192,8 @@ void ReverbNode::updatePreDelayTarget(double tempoBpm) noexcept {
 }
 
 void ReverbNode::updateControls(bool snap) noexcept {
-    const Controls c{decay_.next(),     size_.next(),       damping_.next(),
-                     diffusion_.next(), modulation_.next(), shimmer_.next()};
+    const Controls c{decay_.next(),      size_.next(), damping_.next(), diffusion_.next(),
+                     modulation_.next(), shimmer_.next(), bass_.next(),  crossoverHz_.next()};
     const std::uint32_t model = switch_.current();
     if (model == kSpring) {
         configureSpring(c, snap);
@@ -199,8 +222,13 @@ void ReverbNode::configureFdn(const Controls& c, bool snap) noexcept {
     s.rt60 = c.decay;
     const double hf = std::pow(kHfRatioAtFullDamping, c.damping) * static_cast<double>(t.hfBias);
     s.hfRatio = std::min(hf, 1.0);
+    s.bassRatio = c.bass;
+    s.crossoverHz = c.crossover;
     s.modDepth = msToSamples(c.modulation * static_cast<double>(t.modDepthMs), sampleRate_);
     s.shimmer = switch_.current() == kShimmer ? static_cast<float>(c.shimmer) : 0.0f;
+    // Shimmer keeps a pure sine wobble: the octave shifter in its loop would
+    // double random jitter on every pass and smear the octave.
+    s.randomShare = switch_.current() == kShimmer ? 0.0f : kRandomModShare;
     fdn_.configure(s, dsp::kControlInterval, snap);
 
     const auto diffusion = static_cast<float>(c.diffusion);
@@ -307,10 +335,12 @@ void ReverbNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus o
         const float side = 0.5f * (l - r) * w;
         l = mid + side;
         r = mid - side;
-        const auto mix = static_cast<float>(mix_.next());
-        const float wet = mix * fade;
-        outL[i] = inL[i] * (1.0f - mix) + wet * l;
-        outR[i] = inR[i] * (1.0f - mix) + wet * r;
+        const auto gains = dsp::mixGains(static_cast<float>(mix_.next()), killDry_);
+        const float env = ducker_.process(std::max(std::fabs(inL[i]), std::fabs(inR[i])));
+        const float duck = std::clamp((env - kDuckFloor) / (kDuckFull - kDuckFloor), 0.0f, 1.0f);
+        const float wet = gains.wet * fade * (1.0f - duck * (1.0f - duckDepth_));
+        outL[i] = inL[i] * gains.dry + wet * l;
+        outR[i] = inR[i] * gains.dry + wet * r;
     }
 }
 

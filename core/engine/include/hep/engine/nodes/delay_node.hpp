@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hep/dsp/control_rate.hpp"
 #include "hep/dsp/delay_parts.hpp"
 #include "hep/dsp/lfo.hpp"
 #include "hep/dsp/model_switch.hpp"
@@ -12,9 +13,15 @@ namespace hep::nodes {
 // "hep.delay" — mono (or stereo) in, stereo out. Models: Digital (clean,
 // damped repeats), Tape (saturation, wow/flutter, head loss), Analog (BBD:
 // dark, gritty, subtle modulation), Multitap (four taps), Reverse (backwards
-// windows), Dual (two lines, R at time × ratio). Feedback loop with LPF/HPF,
-// ducking, wet width, ping-pong, tempo sync. Time changes glide instead of
-// clicking; model changes fade out / swap / fade in. Tail: until repeats die.
+// windows), Dual (two lines, R at time × ratio). Feedback loop with LPF/HPF
+// and a soft limiter (feedback up to 110 %: self-oscillation that stays
+// bounded), ducking with threshold and release, wet width, ping-pong, tempo
+// sync. Time changes crossfade on Digital, Multitap and Dual (no pitch bend)
+// and glide on Tape, Analog and Reverse (the tape-warp sound). Wow, flutter
+// and Modulation mix sine and smooth random motion, independently on L and R.
+// The Analog (BBD) bandwidth falls as the time grows. Mix keeps the dry at
+// unity up to 50 % (dsp::mixGains); Kill Dry removes it. Model changes fade
+// out / swap / fade in. Tail: until repeats die.
 class DelayNode final : public Node {
 public:
     static constexpr const char* kTypeId = "hep.delay";
@@ -34,6 +41,10 @@ public:
         kRatio,
         kSync,
         kDivision,
+        kKillDry,
+        kModulation,
+        kDuckThreshold,
+        kDuckRelease,
     };
     enum Model : std::uint32_t { kDigital = 0, kTape, kAnalog, kMultitap, kReverse, kDual };
     static constexpr double kMaxTimeMs = 2000.0;
@@ -51,10 +62,18 @@ public:
 
 private:
     struct Frame {
-        double t;  // delay in samples
-        float fb;  // feedback gain
-        float xl;  // input left
-        float xr;  // input right
+        double from; // delay time in samples, outgoing head (crossfade)
+        double to;   // delay time in samples, current head
+        float fade;  // 0 = from, 1 = to
+        double modL; // modulation offsets, samples
+        double modR;
+        float fb;    // feedback gain
+        float xl;    // input left
+        float xr;    // input right
+    };
+    struct Mod {
+        double l;
+        double r;
     };
     struct Wet {
         float l;
@@ -64,7 +83,10 @@ private:
     void updateFilters() noexcept;
     void updateTimeTarget() noexcept;
     void clearModelState() noexcept;
-    double modulation() noexcept;
+    Mod modulation() noexcept;
+    Frame nextFrame(std::uint32_t model, float xl, float xr) noexcept;
+    float duckGain(float xl, float xr) noexcept;
+    static float tap(const dsp::ClearableDelay& line, const Frame& f, double scale, double mod) noexcept;
     Wet processModel(std::uint32_t model, const Frame& f) noexcept;
     Wet processLine(std::uint32_t model, const Frame& f) noexcept; // Digital, Tape, Analog
     Wet processMultitap(const Frame& f) noexcept;
@@ -85,6 +107,10 @@ private:
     dsp::EnvelopeFollower ducker_;
     dsp::Lfo wowLfo_;
     dsp::Lfo flutterLfo_;
+    dsp::Lfo modLfoL_, modLfoR_;
+    dsp::SmoothRandom wowRandomL_, wowRandomR_, flutterRandomL_, flutterRandomR_, modRandomL_, modRandomR_;
+    dsp::TimeCrossfade crossfade_;
+    dsp::ControlRate control_;
     dsp::ModelSwitch switch_;
     dsp::LinearSmoother timeSamples_;
     dsp::LinearSmoother feedback_;
@@ -93,12 +119,16 @@ private:
     dsp::LinearSmoother width_;
     dsp::LinearSmoother wow_;
     dsp::LinearSmoother flutter_;
+    dsp::LinearSmoother modulation_;
     double toneHz_ = 3500.0;
     double hpfHz_ = 20.0;
     double timeMs_ = 380.0;
     double tempoBpm_ = 120.0;
     float saturation_ = 0.0f;  // 0..1
     float duckDepth_ = 1.0f;   // wet gain at full ducking (1 = off)
+    float duckFloor_ = 0.01f;  // input level where ducking starts...
+    double duckReleaseMs_ = 250.0;
+    bool killDry_ = false;
     std::uint32_t division_ = 3;
     bool sync_ = false;
     bool pingPong_ = false;

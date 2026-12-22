@@ -2,6 +2,7 @@
 
 #include "hep/dsp/control_rate.hpp"
 #include "hep/dsp/delay_line.hpp"
+#include "hep/dsp/delay_parts.hpp" // EnvelopeFollower (ducking)
 #include "hep/dsp/model_switch.hpp"
 #include "hep/dsp/reverb_blocks.hpp"
 #include "hep/dsp/reverb_fdn.hpp"
@@ -20,13 +21,16 @@ namespace hep::nodes {
 // (dsp::FdnTank) behind series all-pass diffusers, with tapped early
 // reflections for Room and Hall and an octave-up shifter in the loop for
 // Shimmer; Spring is a dispersive delay loop (dsp::SpringTank). `decay` is the
-// RT60 in seconds. The dry path keeps the input's stereo image.
+// RT60 in seconds; `bass` multiplies it under `crossover` (FDN models). Mix
+// keeps the dry at unity up to 50 % (dsp::mixGains), Kill Dry removes it;
+// ducking lowers the reverb while you play. The dry path keeps the input's
+// stereo image.
 class ReverbNode final : public Node {
 public:
     static constexpr const char* kTypeId = "hep.reverb";
     enum Param : std::uint32_t {
         kModel = 0, kDecay, kSize, kPreDelayMs, kMix, kShimmer, kDamping, kLowCut, kHighCut,
-        kDiffusion, kModulation, kWidth, kSync, kDivision
+        kDiffusion, kModulation, kWidth, kSync, kDivision, kKillDry, kBass, kCrossover, kDucking
     };
     static constexpr double kMaxPreDelayMs = 500.0;
     static constexpr std::size_t kDiffusers = 4;
@@ -50,6 +54,8 @@ private:
         double diffusion;
         double modulation;
         double shimmer;
+        double bass;
+        double crossover;
     };
 
     void updateControls(bool snap) noexcept;
@@ -85,6 +91,9 @@ private:
     float erLevel_ = 0.0f;
     float onsetLevel_ = 0.0f;
     float wetGain_ = 1.0f;
+    dsp::EnvelopeFollower ducker_;
+    float duckDepth_ = 1.0f; // wet gain at full ducking (1 = off)
+    bool killDry_ = false;
 
     std::uint32_t model_ = 1;
     bool sync_ = false;
@@ -105,6 +114,8 @@ private:
     dsp::LinearSmoother shimmer_;
     dsp::LinearSmoother lowCutHz_;
     dsp::LinearSmoother highCutHz_;
+    dsp::LinearSmoother bass_;
+    dsp::LinearSmoother crossoverHz_;
 };
 
 } // namespace hep::nodes
