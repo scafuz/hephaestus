@@ -1,9 +1,14 @@
 #pragma once
 
 // Synth building blocks: band-limited oscillators (PolyBLEP), an ADSR
-// envelope and a white-noise source. Real-time safe, header-only.
+// envelope, a white-noise source, a delay-line pitch-shift head and a stereo
+// string-machine ensemble. Real-time safe once prepared, header-only.
+
+#include "hep/dsp/delay_line.hpp"
+#include "hep/dsp/lfo.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -137,6 +142,73 @@ public:
 
 private:
     std::uint32_t state_ = 0x9E3779B9u;
+};
+
+// One pitch-shift voice over a shared delay line: two read heads sweep a
+// window at the speed that gives `ratio`, cross-faded with raised-cosine gains
+// (the classic delay-line shifter of hep.pitch: polyphonic, low CPU).
+class ShiftHead {
+public:
+    void set(double ratio, double windowSamples) noexcept {
+        window_ = windowSamples;
+        step_ = (1.0 - ratio) / windowSamples;
+    }
+    void reset() noexcept { phase_ = 0.0; }
+    float read(const DelayLine& line) noexcept {
+        phase_ += step_;
+        phase_ -= std::floor(phase_);
+        const double other = phase_ + 0.5 - (phase_ >= 0.5 ? 1.0 : 0.0);
+        const auto gainA = static_cast<float>(0.5 - 0.5 * std::cos(6.283185307179586 * phase_));
+        return gainA * line.readFractional(phase_ * window_) + (1.0f - gainA) * line.readFractional(other * window_);
+    }
+
+private:
+    double window_ = 2400.0;
+    double step_ = 0.0;
+    double phase_ = 0.0;
+};
+
+// String-machine ensemble: three slowly modulated delay taps of a mono voice,
+// left / centre / right. `amount` crossfades from the dry voice to the
+// ensemble, `width` spreads the outer taps from the centre to hard L/R.
+class Ensemble {
+public:
+    void prepare(double sampleRate) {
+        sampleRate_ = sampleRate;
+        line_.prepare(static_cast<std::uint32_t>((kBaseMs + kDepthMs) * 0.001 * sampleRate) + 4);
+        for (std::size_t k = 0; k < kTaps; ++k) lfos_[k].setRate(sampleRate, kRatesHz[k]);
+        reset();
+    }
+    void reset() noexcept {
+        line_.reset();
+        for (std::size_t k = 0; k < kTaps; ++k) lfos_[k].reset(kPhases[k]);
+    }
+    struct Out {
+        float left;
+        float right;
+    };
+    Out process(float x, float amount, float width) noexcept {
+        line_.write(x);
+        std::array<float, kTaps> t{};
+        for (std::size_t k = 0; k < kTaps; ++k) {
+            const double ms = kBaseMs + kDepthMs * 0.5 * (1.0 + static_cast<double>(lfos_[k].next(LfoShape::Sine)));
+            t[k] = line_.readFractional(ms * 0.001 * sampleRate_);
+        }
+        const float side = 0.5f * (t[0] - t[2]) * width;
+        const float mid = (t[0] + t[1] + t[2]) / 3.0f;
+        return {x + amount * (mid + side - x), x + amount * (mid - side - x)};
+    }
+    static double tailMs() noexcept { return kBaseMs + kDepthMs; }
+
+private:
+    static constexpr std::size_t kTaps = 3;
+    static constexpr double kBaseMs = 8.0;
+    static constexpr double kDepthMs = 5.0;
+    static constexpr std::array<double, kTaps> kRatesHz{0.53, 0.71, 0.89};
+    static constexpr std::array<double, kTaps> kPhases{0.0, 0.33, 0.67};
+    double sampleRate_ = 48000.0;
+    DelayLine line_;
+    std::array<Lfo, kTaps> lfos_;
 };
 
 } // namespace hep::dsp

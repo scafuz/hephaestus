@@ -48,6 +48,8 @@
       Filter: 'Filtro',
       Envelope: 'Inviluppo',
       Tracking: 'Rilevamento',
+      Guitar: 'Chitarra',
+      Modulation: 'Modulazione',
     },
     nodes: {
       'hep.amp': {
@@ -292,8 +294,23 @@
       },
       'hep.synth': {
         name: 'Synth',
-        description: 'Synth monofonico per chitarra: segue la nota che suoni, oscillatori in un filtro risonante',
+        description: 'Synth per chitarra: oscillatori che seguono la tua nota, o la tua chitarra trasformata in pad',
         params: {
+          source: {
+            name: 'Sorgente',
+            description: 'Oscillatori seguono la nota che suoni (note singole); Chitarra trasforma il tuo segnale (accordi, pad)',
+            labels: { Oscillators: 'Oscillatori', Guitar: 'Chitarra', Both: 'Entrambi' },
+          },
+          direct: { name: 'Diretto', description: 'La tua chitarra, livellata (sostiene come un pad)' },
+          octave_down: { name: 'Ottava sotto' },
+          octave_up: { name: 'Ottava sopra' },
+          square: { name: 'Quadra', description: 'La tua chitarra squadrata: un\'onda synth fuzz' },
+          dynamics: { name: 'Dinamica corda', description: 'Il livello segue la corda mentre si smorza invece di un sustain fisso' },
+          lfo_rate: { name: 'Velocità LFO' },
+          vibrato: { name: 'Vibrato', description: 'Profondità del vibrato; cresce dopo ogni pennata' },
+          wobble: { name: 'Wobble', description: 'L\'LFO muove il filtro (fino a ±2 ottave)' },
+          ensemble: { name: 'Ensemble', description: 'Chorus da string machine: ricco e stereo' },
+          width: { name: 'Ampiezza' },
           cutoff: { name: 'Taglio' },
           resonance: { name: 'Risonanza' },
           filter_env: { name: 'Inv. filtro', description: 'Quanto ogni nota apre il filtro (negativo lo chiude)' },
@@ -315,7 +332,7 @@
           decay: { name: 'Decay' },
           sustain: { name: 'Sustain' },
           release: { name: 'Rilascio' },
-          velocity: { name: 'Dinamica', description: 'Quanto la forza della pennata regola livello e filtro' },
+          velocity: { name: 'Pennata', description: 'Quanto la forza della pennata regola livello e filtro' },
           sensitivity: { name: 'Soglia', description: 'Livello d\'ingresso che fa partire una nota: più basso per un tocco leggero, più alto per ignorare il rumore' },
         },
         meters: { midi: { name: 'Nota' }, env: { name: 'Inv' } },

@@ -244,7 +244,9 @@
       grid: boxGrid(0), line, fill: `${line} L${x(span).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z`,
       dot: midi >= 0 ? [x(pts[1].t), y(env)] : null,
       title: T('synth.title', { note }),
-      foot: T('synth.foot', { wave1: c.text('wave1', 'Saw'), wave2: c.text('wave2', 'Saw'), filter: c.text('filter', 'LP 24'), cutoff: fmtHz(c.p('cutoff', 1500)) }),
+      foot: T(c.label('source', 'Oscillators') === 'Guitar' ? 'synth.footGuitar' : 'synth.foot', {
+        source: c.text('source', 'Oscillators'), wave1: c.text('wave1', 'Saw'), wave2: c.text('wave2', 'Saw'), filter: c.text('filter', 'LP 24'), cutoff: fmtHz(c.p('cutoff', 1500)),
+      }),
     };
   }
 
