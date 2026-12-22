@@ -43,7 +43,7 @@ struct Fixture : ::testing::Test {
 
 TEST_F(Fixture, WelcomeSendsHelloCatalogSetupGraph) {
     const auto w = handler.welcome();
-    ASSERT_EQ(w.size(), 5u); // hello, catalog, setup, graph, assets
+    ASSERT_EQ(w.size(), 6u); // hello, catalog, setup, graph, assets, presets
     const json hello = json::parse(w[0]);
     EXPECT_EQ(hello["protocol"], 1);
     EXPECT_EQ(hello["mode"], "sim");
@@ -218,7 +218,7 @@ TEST(Encoding, Base64RoundTrips) {
 
 TEST_F(AssetFixture, WelcomeListsAssets) {
     const auto w = handler.welcome();
-    ASSERT_EQ(w.size(), 5u);
+    ASSERT_EQ(w.size(), 6u); // … assets, presets
     const json assets = json::parse(w[4]);
     EXPECT_EQ(assets["type"], "assets");
     EXPECT_TRUE(assets["assets"].empty());

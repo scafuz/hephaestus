@@ -140,6 +140,8 @@
   const group = (g) => (g ? find(['groups', g]) || g : g);
   /** One-line description of a block model (keyed by the engine's English label), or ''. */
   const modelText = (type, label) => nodeText(type, 'models', label) || '';
+  /** Name of a factory preset (ui/locales/<lang>/presets-*.js), or its id. */
+  const presetName = (type, id) => find(['presets', type, id]) || id;
 
   function localizeParam(type, p) {
     const tr = (field) => nodeText(type, 'params', p.id, field);
@@ -172,7 +174,7 @@
 
   const api = {
     FALLBACK, register, languages, choose, setLang, init, save, lang: () => current,
-    t, has, errorText, num, applyDom, category, group, modelText, localizeDescriptor,
+    t, has, errorText, num, applyDom, category, group, modelText, presetName, localizeDescriptor,
     /** Raw merged messages of a language (tools and tests). */
     messages: (lang) => catalogs.get(lang),
   };

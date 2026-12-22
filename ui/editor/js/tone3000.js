@@ -195,7 +195,28 @@
 
   const licenseText = (id) => LICENSES[id] || String(id || '').toUpperCase();
 
-  const api = { create, ApiError, SESSION_KEY, CLIENT_KEY, SITE, kindOf, categoryOf, collectionOf, originOf, fileNameOf, licenseText, trustedUrl };
+  // --- several models at once: only those the user ticks, downloaded one after the other ---
+  const MAX_BATCH = 20;
+  const queueKey = (model, tone) => String(tone.id) + '/' + String(model.id !== undefined ? model.id : model.name);
+  const isQueued = (queue, model, tone) => queue.some((q) => q.key === queueKey(model, tone));
+
+  /** The queue with this model added or taken out (a new array); full queues refuse more. */
+  function toggleQueued(queue, model, tone) {
+    const key = queueKey(model, tone);
+    if (queue.some((q) => q.key === key)) return queue.filter((q) => q.key !== key);
+    if (queue.length >= MAX_BATCH) return queue;
+    return queue.concat([{ key, model, tone }]);
+  }
+
+  /** Every model of a tone in the queue, or (when all are already there) none of them. */
+  function toggleAll(queue, models, tone) {
+    const all = models.every((m) => isQueued(queue, m, tone));
+    if (all) return queue.filter((q) => !models.some((m) => q.key === queueKey(m, tone)));
+    return models.reduce((q, m) => (isQueued(q, m, tone) ? q : toggleQueued(q, m, tone)), queue);
+  }
+
+  const api = { create, ApiError, SESSION_KEY, CLIENT_KEY, SITE, kindOf, categoryOf, collectionOf, originOf, fileNameOf, licenseText, trustedUrl,
+    MAX_BATCH, isQueued, toggleQueued, toggleAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepTone3000 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

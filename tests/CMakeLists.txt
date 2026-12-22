@@ -22,6 +22,7 @@ add_executable(hep_tests
     unit/test_gate.cpp
     unit/test_tuner.cpp
     unit/test_synth.cpp
+    unit/test_block_presets.cpp
     unit/test_pitch.cpp
     unit/test_rotary.cpp
     unit/test_tremolo.cpp

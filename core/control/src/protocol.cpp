@@ -85,9 +85,9 @@ double ControlPlane::setTempo(double bpm) {
 // --------------------------------------------------------- ProtocolHandler --
 
 ProtocolHandler::ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
-                                 ServerInfo info, std::string setupJson)
+                                 ServerInfo info, std::string setupJson, BlockPresetStore* presets)
     : plane_(plane), registry_(registry), telemetry_(telemetry), info_(std::move(info)),
-      setupJson_(std::move(setupJson)) {}
+      setupJson_(std::move(setupJson)), presets_(presets) {}
 
 std::string ProtocolHandler::graphMessage() const {
     return dumpSafe(json{{"type", "graph"},
@@ -106,16 +106,16 @@ std::vector<std::string> ProtocolHandler::welcome() const {
     json catalog = json::parse(catalogToJson(registry_, -1));
     catalog["type"] = "catalog";
     const json setup = {{"type", "setup"}, {"setup", json::parse(setupJson_)}};
-    return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage(), assetsMessage()};
+    return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage(), assetsMessage(), presetsMessage()};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleGet(const std::string& what, const std::string& idJson) const {
     const auto all = welcome();
-    const char* names[] = {"hello", "catalog", "setup", "graph", "assets"};
+    const char* names[] = {"hello", "catalog", "setup", "graph", "assets", "presets"};
     for (std::size_t i = 0; i < all.size(); ++i) {
         if (what == names[i]) return {{all[i]}, {}};
     }
-    return {{errorMessage(idJson, "bad_request", "get: 'what' must be hello, catalog, setup, graph or assets")}, {}};
+    return {{errorMessage(idJson, "bad_request", "get: 'what' must be hello, catalog, setup, graph, assets or presets")}, {}};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleParam(const std::string& text, const std::string& idJson) {
@@ -201,6 +201,9 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "asset.import") return handleAssetImport(text, idJson);
     if (t == "asset.update") return handleAssetUpdate(text, idJson);
     if (t == "asset.remove") return handleAssetRemove(text, idJson);
+    if (t == "preset.list") return {{presetsMessage()}, {}};
+    if (t == "preset.save") return handlePresetSave(text, idJson);
+    if (t == "preset.remove") return handlePresetRemove(text, idJson);
     if (t == "telemetry.reset") {
         telemetry_.resetHolds();
         return {{ack(idJson)}, {}};

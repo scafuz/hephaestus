@@ -181,7 +181,45 @@
       onPick: (id) => setAsset(nodeId, slot.id, id) });
   }
 
+  // --- block presets (preset-bar.js): factory ones ship with the page, the user's live in the engine ---
+  const PM = window.HepPresetModel;
+  /** Values (and files, when they change) of a preset onto a block: files need a graph edit, values alone do not. */
+  function applyPreset(nodeId, values, assets, setOne) {
+    if (!assets) {
+      for (const [id, v] of PM.changes(values, (id) => client.valueOf(nodeId, id))) setOne(id, v);
+      return;
+    }
+    enqueue((g) => {
+      const node = g.nodes.find((n) => n.id === nodeId);
+      if (!node) return null;
+      let doc = Object.assign({}, g, { nodes: g.nodes.map((n) => (n.id === nodeId ? Object.assign({}, n, { params: Object.assign({}, n.params, values) }) : n)) });
+      for (const [slot, id] of Object.entries(assets)) doc = Assets.withAsset(doc, nodeId, slot, id);
+      return { doc, select: nodeId };
+    });
+  }
+  /** local: the block editor's own view of the values (it shows knobs before the engine echoes them). */
+  function presetBar(nodeId, local) {
+    const node = () => graphDoc() && graphDoc().nodes.find((n) => n.id === nodeId);
+    const d = node() && catalog().get(node().type);
+    if (!d || !d.params.some((p) => p.type !== 'trigger')) return null;
+    const valueOf = local ? local.valueOf : (id) => client.valueOf(nodeId, id);
+    const setOne = local ? local.set : (id, v) => setParam(nodeId, id, v);
+    return window.HepPresetBar.create({
+      nodeId,
+      descriptor: () => d,
+      valueOf,
+      assets: () => Object.assign({}, node() && node().assets),
+      apply: (values, assets) => applyPreset(nodeId, values, assets, setOne),
+      userPresets: () => client.presets(),
+      save: (name, params, assets) => client.savePreset(d.type, name, params, assets),
+      remove: (name) => client.removePreset(d.type, name),
+      toast,
+      describeError,
+    });
+  }
+
   const inspector = window.HepInspector.create($('inspector'), {
+    presetBar: (id) => presetBar(id),
     addBranch,
     removeBranch,
     browseAssets,
@@ -203,6 +241,7 @@
     client, budgetUs, toast, channelsOf,
     bpm: () => client.tempo(),
     setParam(n, p, v) { setParam(n, p, v); inspector.refreshParams(); },
+    presetBar,
   });
   function openEditor(id) {
     const node = graphDoc() && graphDoc().nodes.find((n) => n.id === id);
@@ -325,6 +364,7 @@
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
+    .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
     .on('param', (m) => {
       inspector.refreshParams();
       blockEditor.onParam(m);

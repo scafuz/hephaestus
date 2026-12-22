@@ -30,7 +30,8 @@
    *          assets(): object[], assetOf(node: string, slot: string): (string|null),
    *          setAsset(node: string, slot: string, id: (string|null)): void,
    *          importAsset(node: string, slot: object, file: File): void,
-   *          browseAssets(node: string, slot: object): void, categoryTrail(path: string): string}} api
+   *          browseAssets(node: string, slot: object): void, categoryTrail(path: string): string,
+   *          presetBar(node: string): ({root: HTMLElement, refresh(): void}|null)}} api
    */
   function create(host, api) {
     let view = null; // { nodeId, controls: Map(paramId → control), meters }
@@ -79,6 +80,7 @@
         sections.push(grid);
       }
 
+      const presets = api.presetBar ? api.presetBar(node.id) : null;
       const pickers = (d.assets || []).map((slot) => global.HepAssetPicker.create(slot, {
         assets: () => api.assets(),
         current: () => api.assetOf(node.id, slot.id),
@@ -124,12 +126,13 @@
           el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
         el('p', { class: 'sub', style: 'margin:0', text: d.description }),
+        ...[presets && presets.root].filter(Boolean),
         // branchBox is null for blocks that are not split/mix: never print it.
         ...[branchBox(node)].filter(Boolean),
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, inM, outM, inDb, outDb, own, cpu, chEl };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl };
       showChannels();
     }
 
@@ -145,6 +148,7 @@
       showChannels();
       if (!view) return;
       for (const p of view.pickers) p.refresh();
+      if (view.presets) view.presets.refresh();
       for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(api.valueOf(view.nodeId, pid));
     }
 

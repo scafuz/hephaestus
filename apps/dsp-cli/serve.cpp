@@ -293,7 +293,9 @@ int cmdServe(const Args& args) {
         return kExitInvalid;
     }
     control::TelemetryAggregator telemetry;
-    control::ProtocolHandler handler(plane, registry, telemetry, backend->info(), backend->setupJson());
+    control::BlockPresetStore presets(args.text("presets", control::BlockPresetStore::defaultDirectory().string()));
+    std::cerr << "serve: block presets in " << args.text("presets", control::BlockPresetStore::defaultDirectory().string()) << "\n";
+    control::ProtocolHandler handler(plane, registry, telemetry, backend->info(), backend->setupJson(), &presets);
 
     const std::string host = listenHost(args);
     const std::string token = args.text("token", control::generateSessionToken());

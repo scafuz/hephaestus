@@ -77,3 +77,11 @@ a.am-origin:hover { color: var(--amber); text-decoration: underline; }
 .t3k-note { font-size: 10px; color: var(--amber-dim); }
 .t3k-note.bad { color: var(--red); white-space: normal; }
 dialog #toast { z-index: 10; }
+
+/* TONE3000: models ticked for downloading together */
+.t3k-queue { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 8px; border-radius: 6px;
+             background: var(--well); border: 1px solid var(--amber); font-size: 12px; color: var(--amber); }
+.t3k-queue span { flex: 1; min-width: 0; }
+.t3k-queue .mbtn { font-size: 10px; padding: 3px 8px; }
+.t3k-model .t3k-tick { width: 16px; height: 16px; accent-color: var(--amber); flex: none; }
+.am-row.t3k-model { grid-template-columns: 16px 72px 1fr auto; }

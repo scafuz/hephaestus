@@ -161,6 +161,7 @@ port mapping (any interface works without configuration):
 
 assets: --assets DIR selects the store (default: the user's Hephaestus assets folder);
   serve always opens it, the other commands only when the graph cites a file
+presets: --presets DIR (serve) selects the user's block presets folder (default: next to the assets)
 exit codes: 0 ok, 1 invalid graph / failed check, 2 usage or I/O error
 )";
 }

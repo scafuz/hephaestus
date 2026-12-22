@@ -133,3 +133,29 @@ test('a blocked download names the host', async () => {
   const api = T.create({ fetch, storage, now: () => 0, clientId: 'pub_1' });
   await assert.rejects(api.download({ model_url: 'https://cdn.example/m.nam' }), (e) => e.code === 'blocked' && /cdn\.example/.test(e.message));
 });
+
+test('queue: tick and untick models, across tones, never past the batch limit', () => {
+  const a = { id: 1, title: 'A' };
+  const b = { id: 2, title: 'B' };
+  let q = T.toggleQueued([], { id: 10, name: 'lo' }, a);
+  q = T.toggleQueued(q, { id: 10, name: 'lo' }, b); // same model id, another tone: another file
+  assert.equal(q.length, 2);
+  assert.equal(T.isQueued(q, { id: 10 }, a), true);
+  const before = q;
+  q = T.toggleQueued(q, { id: 10, name: 'lo' }, a);
+  assert.equal(q.length, 1);
+  assert.equal(before.length, 2); // never changed in place
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: 100 + i }));
+  q = T.toggleAll(q, many, a);
+  assert.equal(q.length, T.MAX_BATCH);
+});
+
+test('queue: all models of a tone in, then all out', () => {
+  const tone = { id: 7 };
+  const models = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  let q = T.toggleQueued([], models[1], tone);
+  q = T.toggleAll(q, models, tone);
+  assert.deepEqual(q.map((x) => x.model.id).sort(), [1, 2, 3]);
+  q = T.toggleAll(q, models, tone);
+  assert.deepEqual(q, []);
+});

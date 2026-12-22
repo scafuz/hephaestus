@@ -7,6 +7,7 @@
 // Everything here runs on the control thread. The transport only moves text.
 
 #include "hep/control/asset_store.hpp"
+#include "hep/control/block_presets.hpp"
 #include "hep/control/telemetry_json.hpp"
 #include "hep/engine/compiled_graph.hpp"
 #include "hep/engine/engine.hpp"
@@ -80,20 +81,22 @@ struct ServerInfo {
 class ProtocolHandler {
 public:
     // setupJson: the negotiated stream setup document, or "null" (simulation).
+    // presets (optional): the user's block presets; without it the list is empty and saving is refused.
     ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
-                    ServerInfo info, std::string setupJson);
+                    ServerInfo info, std::string setupJson, BlockPresetStore* presets = nullptr);
 
     struct Outgoing {
         std::vector<std::string> reply;     // to the sender only
         std::vector<std::string> broadcast; // to every client, sender included
     };
 
-    // Messages for a client that just connected: hello, catalog, setup, graph, assets.
+    // Messages for a client that just connected: hello, catalog, setup, graph, assets, presets.
     std::vector<std::string> welcome() const;
     Outgoing handle(std::string_view message);
 
     std::string graphMessage() const;
     std::string assetsMessage() const;
+    std::string presetsMessage() const;
 
 private:
     Outgoing dispatch(std::string_view message);
@@ -104,12 +107,15 @@ private:
     Outgoing handleAssetImport(const std::string& text, const std::string& idJson);
     Outgoing handleAssetUpdate(const std::string& text, const std::string& idJson);
     Outgoing handleAssetRemove(const std::string& text, const std::string& idJson);
+    Outgoing handlePresetSave(const std::string& text, const std::string& idJson);
+    Outgoing handlePresetRemove(const std::string& text, const std::string& idJson);
 
     ControlPlane& plane_;
     const NodeRegistry& registry_;
     TelemetryAggregator& telemetry_;
     ServerInfo info_;
     std::string setupJson_;
+    BlockPresetStore* presets_ = nullptr;
 };
 
 // Access control for the local transport, two layers:

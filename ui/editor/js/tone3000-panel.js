@@ -1,6 +1,7 @@
 /*
  * TONE3000 tab of the file manager: set the publishable key, sign in with a
- * device code, search tones, open one, download the models you choose into
+ * device code, search tones, open one, download the models you choose (one,
+ * or several ticked across tones, fetched one after the other) into
  * the library (filed by gear, with creator and license kept). Each result
  * shows image, title, gear, format and creator, with "Powered by TONE3000"
  * and a link to the full catalog, as the API terms ask.
@@ -23,7 +24,7 @@
   function create(api) {
     const t3k = T.create({ fetch: global.fetch.bind(global), storage: global.localStorage });
     const root = el('div', { class: 't3k' });
-    const state = { query: '', gear: '', page: 1, results: null, tone: null, models: null, busy: false, login: null };
+    const state = { query: '', gear: '', page: 1, results: null, tone: null, models: null, busy: false, login: null, queue: [], batch: null };
     let loginTimer = 0;
 
     // Data from the API: images over https only, links to TONE3000 only.
@@ -150,8 +151,8 @@
       render();
     }
 
-    async function download(model, button, note) {
-      const tone = state.tone;
+    /** One model into the library; true when it got there. */
+    async function download(model, button, note, tone = state.tone, quiet = false) {
       if (button) button.disabled = true;
       if (note) { note.textContent = t('t3k.downloading'); note.classList.remove('bad'); }
       try {
@@ -159,15 +160,52 @@
         if (bytes.length > A.MAX_BYTES) throw Object.assign(new Error('too large'), { code: 'too_large' });
         const ack = await api.client.importAsset(T.fileNameOf(model, tone), A.toBase64(bytes),
           { category: T.categoryOf(tone), collection: T.collectionOf(tone), origin: T.originOf(tone) });
-        api.toast(t(ack.existed ? 'toast.assetExisted' : 'toast.assetImported', { name: ack.asset.name }));
+        if (!quiet) api.toast(t(ack.existed ? 'toast.assetExisted' : 'toast.assetImported', { name: ack.asset.name }));
         api.onImported(ack.asset);
         if (button) button.textContent = t('t3k.inLibrary');
         if (note) note.textContent = '';
+        return true;
       } catch (e) {
         if (button) button.disabled = false;
         if (note) { note.textContent = errorText(e) + (e && e.message && e.code ? ' — ' + e.message : ''); note.classList.add('bad'); }
         api.toast(t('t3k.downloadFailed', { name: model.name || tone.title }) + '\n' + errorText(e));
+        return false;
       }
+    }
+
+    /** The ticked models, one after the other; the ones that failed stay ticked. */
+    async function downloadQueued() {
+      if (state.batch || !state.queue.length) return;
+      const items = state.queue;
+      state.batch = { done: 0, total: items.length, ok: 0 };
+      render();
+      const failed = [];
+      for (const item of items) {
+        const ok = await download(item.model, null, null, item.tone, true);
+        state.batch = Object.assign({}, state.batch, { done: state.batch.done + 1, ok: state.batch.ok + (ok ? 1 : 0) });
+        if (!ok) failed.push(item);
+        render();
+      }
+      api.toast(t('t3k.batchDone', { ok: state.batch.ok, total: items.length }));
+      state.queue = failed;
+      state.batch = null;
+      render();
+    }
+
+    function toggle(next) {
+      if (next.length >= T.MAX_BATCH && next.length >= state.queue.length) api.toast(t('t3k.batchFull', { max: T.MAX_BATCH }));
+      state.queue = next;
+      render();
+    }
+
+    /** The ticked models: how many, download them, clear. Shown in results and in a tone. */
+    function queueBar() {
+      if (!state.queue.length && !state.batch) return null;
+      const b = state.batch;
+      return el('div', { class: 't3k-queue', role: 'status' },
+        el('span', { text: b ? t('t3k.batchProgress', { done: b.done, total: b.total }) : t('t3k.selected', { n: state.queue.length, max: T.MAX_BATCH }) }),
+        el('button', { class: 'mbtn primary', type: 'button', text: t('t3k.downloadSelected', { n: state.queue.length }), disabled: !!b, onclick: downloadQueued }),
+        el('button', { class: 'mbtn', type: 'button', text: t('t3k.clearSelection'), disabled: !!b, onclick: () => toggle([]) }));
     }
 
     function toneView() {
@@ -178,12 +216,18 @@
           const b = el('button', { class: 'mbtn primary', type: 'button', text: known.has(T.fileNameOf(m, tone)) ? t('t3k.again') : t('t3k.download') });
           const note = el('span', { class: 't3k-note', role: 'status' });
           b.onclick = () => download(m, b, note);
-          return el('div', { class: 'am-row' }, el('span', { class: 'am-spark nam', text: (tone.format || '').toUpperCase() }),
+          const tick = el('input', { type: 'checkbox', class: 't3k-tick', 'aria-label': t('t3k.tick', { name: m.name || tone.title }),
+            checked: T.isQueued(state.queue, m, tone), disabled: !!state.batch, onchange: () => toggle(T.toggleQueued(state.queue, m, tone)) });
+          return el('div', { class: 'am-row t3k-model' }, tick, el('span', { class: 'am-spark nam', text: (tone.format || '').toUpperCase() }),
             el('div', { class: 'am-name' }, el('span', { class: 'nm', text: m.name || tone.title }),
               el('span', { class: 'mono sub', text: [m.size, m.architecture_version ? 'A' + m.architecture_version : ''].filter(Boolean).join(' · ') }), note),
             el('div', { class: 'am-actions' }, b));
         }) : [el('div', { class: 'empty', text: t('files.empty') })];
       const img = imageOf(tone);
+      const models = state.models || [];
+      const allIn = models.length > 0 && models.every((m) => T.isQueued(state.queue, m, tone));
+      const tickAll = models.length > 1 ? el('button', { class: 'mbtn', type: 'button', disabled: !!state.batch,
+        text: allIn ? t('t3k.untickAll') : t('t3k.tickAll', { n: models.length }), onclick: () => toggle(T.toggleAll(state.queue, models, tone)) }) : null;
       return el('div', { class: 't3k-detail' },
         el('div', { class: 't3k-row' }, el('button', { class: 'mbtn', type: 'button', text: t('t3k.back'), onclick: () => { state.tone = null; render(); } }),
           el('strong', { text: tone.title }), ext(T.trustedUrl(tone.url) ? tone.url : T.SITE, t('t3k.openPage'))),
@@ -191,6 +235,7 @@
           el('div', {}, el('p', { class: 'sub', text: t('t3k.by', { creator: T.originOf(tone).creator || '—' }) + ' · ' + T.licenseText(tone.license) + ' · ' + gearText(tone.gear) }),
             el('p', { class: 'sub', text: t('t3k.filedIn', { category: global.HepAssetManager.categoryTrail(T.categoryOf(tone)) }) }),
             el('p', { class: 't3k-desc', text: (tone.description || '').slice(0, 400) }))),
+        tickAll ? el('div', { class: 't3k-row' }, tickAll) : null,
         el('div', { class: 'am-list' }, ...rows));
     }
 
@@ -199,7 +244,7 @@
       if (!t3k.hasClientId()) body = keyView();
       else if (!t3k.isLinked()) body = loginView();
       else body = state.tone ? toneView() : searchView();
-      root.replaceChildren(body, footer());
+      root.replaceChildren(...[t3k.isLinked() ? queueBar() : null, body, footer()].filter(Boolean));
     }
 
     return {

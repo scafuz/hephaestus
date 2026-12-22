@@ -89,6 +89,8 @@
       } else if (msg.type === 'assets') {
         state.assets = Array.isArray(msg.assets) ? msg.assets : [];
         if (msg.categories) state.assetCategories = msg.categories;
+      } else if (msg.type === 'presets') {
+        state.presets = msg.presets && typeof msg.presets === 'object' ? msg.presets : {};
       } else if (msg.type === 'param') {
         applyParam(msg);
       } else if (msg.type === 'tempo' && state.graph) {
@@ -173,6 +175,15 @@
       // Refused ('in_use') while the current graph uses the file.
       removeAsset(id) { return request({ type: 'asset.remove', asset: id }); },
       assets() { return state.assets; },
+      // The user's block presets, saved by the engine: { type: [{ name, params, assets? }] }.
+      // Saving a name again replaces it; every client then gets 'presets'.
+      presets() { return state.presets || {}; },
+      savePreset(nodeType, name, params, assets) {
+        const msg = { type: 'preset.save', nodeType, name, params };
+        if (assets && Object.keys(assets).length) msg.assets = assets;
+        return request(msg);
+      },
+      removePreset(nodeType, name) { return request({ type: 'preset.remove', nodeType, name }); },
       assetCategories(kind) { return (state.assetCategories && state.assetCategories[kind]) || []; },
       close() { closed = true; if (ws) ws.close(); },
     };

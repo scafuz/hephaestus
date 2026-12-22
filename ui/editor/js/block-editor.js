@@ -19,7 +19,8 @@
 
   /**
    * @param {{client: object, setParam(node: string, p: string, v: number): void, budgetUs(): number,
-   *          bpm(): number, toast(text: string): void}} api
+   *          bpm(): number, toast(text: string): void,
+   *          presetBar(node: string, local: {valueOf(id: string): number, set(id: string, v: number): void}): ({root: HTMLElement, refresh(): void}|null)}} api
    */
   function create(api) {
     const dlg = el('dialog', { class: 'block-editor plate', 'aria-label': t('editor.dialogLabel', { name: '' }) });
@@ -115,6 +116,11 @@
       const vizHost = el('div', { class: 'lcd be-viz' });
       const sub = el('span', { class: 'mono sub' });
       const foot = el('span', { class: 'mono be-foot' });
+      const presets = api.presetBar ? api.presetBar(node.id, {
+        // Built before the view of this block exists: until then the engine's values.
+        valueOf: (id) => (view && view.nodeId === node.id ? valueOf(id) : api.client.valueOf(node.id, id)),
+        set: (id, v) => set(id, v),
+      }) : null;
       const abBtn = el('button', { class: 'mbtn', type: 'button', text: t('editor.compare', { slot: 'A' }), onclick: toggleAB });
       dlg.replaceChildren(
         el('div', { class: 'brushed be-head' },
@@ -123,6 +129,7 @@
           el('div', { class: 'spacer' }),
           el('div', { class: 'screw' })),
         el('div', { class: 'be-body' },
+          presets ? presets.root : '',
           model ? model.root : el('span', { class: 'model-text', text: d.description }),
           el('div', { class: 'be-row' }, vizHost, m.root),
           ctl.knobs,
@@ -132,7 +139,7 @@
           el('button', { class: 'mbtn', type: 'button', text: t('editor.reset'), title: t('editor.resetTitle'), onclick: resetModel }),
           el('button', { class: 'mbtn primary', type: 'button', text: t('editor.close'), onclick: close })));
       view = {
-        nodeId: node.id, node, d, model, m, ctl, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
+        nodeId: node.id, node, d, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
         live: new Map(), history: { gr: [] }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
       };
       dlg.setAttribute('aria-label', t('editor.dialogLabel', { name: d.name }));
@@ -150,6 +157,7 @@
     function refresh() {
       if (!view) return;
       if (view.model) view.model.refresh();
+      if (view.presets) view.presets.refresh();
       for (const [id, c] of view.ctl.controls) if (!c.isActive()) c.refresh(valueOf(id));
       const synced = p('sync', 0) >= 0.5;
       // The knob that sync replaces: LFO rate, delay time or reverb pre-delay.
@@ -219,7 +227,7 @@
       raf = requestAnimationFrame(frame);
     }
 
-    return { open, close, onParam, onGraph, onTelemetry, isOpen: () => !!view };
+    return { open, close, onParam, onGraph, onTelemetry, refresh, isOpen: () => !!view };
   }
 
   global.HepBlockEditor = { create };

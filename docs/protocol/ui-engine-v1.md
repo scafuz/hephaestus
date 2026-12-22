@@ -40,11 +40,14 @@ Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`,
 |---|---|---|
 | `param.set` | `node`, `param`, `value` (numero, unità reali) | Il valore viene limitato al range e quantizzato (`step`, bool, enum); `ack.value` riporta quello applicato. Tutti i client ricevono `param`. |
 | `graph.load` | `graph` (documento grafo v1) | Validazione e compilazione fuori dal thread audio, poi sostituzione atomica. Se fallisce non cambia nulla e si riceve `error` con `diagnostics`. Se riesce, tutti i client ricevono `graph`. |
-| `get` | `what`: `hello`, `catalog`, `setup`, `graph` o `assets` | Rinvia il documento. |
+| `get` | `what`: `hello`, `catalog`, `setup`, `graph`, `assets` o `presets` | Rinvia il documento. |
 | `asset.import` | `name` (nome del file, decide il tipo: `.wav` = IR, `.nam` = modello NAM), `data` (il file in base64), opzionali `category` (un percorso dell'albero, es. `cabinets/guitar/4x12`) e `collection` (la raccolta, es. il pacchetto d'origine), `origin` (oggetto di stringhe per l'attribuzione: `source`, `url` solo https, `creator`, `license`, `title`; altre chiavi scartate) | Il file viene validato prima di essere scritto: IR mono o stereo fino a 10 s, NAM con architettura e pesi; al massimo 32 MB. L'`ack` porta `asset` ed `existed` (lo stesso file c'era già: stesso id). Se il file c'era già, `category`/`collection` riempiono solo i campi vuoti. Categoria sconosciuta: `invalid_category`. Tutti i client ricevono `assets`. |
 | `asset.update` | `asset` (id), opzionali `name`, `category` (`""` = da archiviare), `collection` | Rinomina o sposta: il file non cambia, quindi i preset che lo citano restano validi. Errori: `not_found`, `invalid_category`, `invalid_name`. L'`ack` porta `asset`; tutti ricevono `assets`. |
 | `asset.remove` | `asset` (id) | Cancella file e voce. Rifiutato con `in_use` se il grafo corrente lo usa (i preset salvati che lo citano non si caricheranno più). Tutti ricevono `assets`. |
 | `asset.list` | | Rinvia `assets`. |
+| `preset.save` | `nodeType`, `name` (1–64 caratteri, spazi ai bordi tolti), `params` (oggetto id → numero, unità reali; enum = indice), opzionale `assets` (slot → `sha256:…`) | Salva un preset utente di un blocco, cioè un punto di partenza al posto dei default. Lo stesso nome lo sostituisce. Controllato col descrittore del tipo: `unknown_type`, `unknown_param`, `invalid_value` (slot inesistente o id non sha256), `invalid_name`, `too_many` (oltre 256 per tipo), `io_error`; `unsupported` se il server non tiene preset. Tutti ricevono `presets`. |
+| `preset.remove` | `nodeType`, `name` | Cancella un preset utente (`not_found` se non c'è). Tutti ricevono `presets`. |
+| `preset.list` | | Rinvia `presets`. |
 | `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
 | `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). |
 | `ping` | | `pong` |
@@ -56,6 +59,8 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 **`hello`**: `protocol`, `server`, `mode` (`live` o `sim`), `device`, `sampleRate`, `bufferFrames`.
 
 **`assets`**: `assets[]`, i file dell'archivio: `id` (`sha256:…`), `kind` (`ir` o `nam`), `name`, `bytes`, `sampleRate`, per le IR `channels` e `seconds`, per i NAM `metadata` (`architecture`, `version`, `name`, `modeled_by`, `gear_make`, `gear_model`, `gear_type`, `tone_type`, `loudness`, `gain`, `input_level_dbu`, `output_level_dbu`, quando presenti). Arriva nel benvenuto e dopo ogni import.
+
+**`presets`**: `presets`, i preset utente dei blocchi per tipo: `{ "hep.delay": [ { "name", "params", "assets"? } ] }`, ordinati per nome. Arriva nel benvenuto (dopo `assets`) e dopo ogni modifica. Sul disco: un file `<tipo>.json` per tipo nella cartella dei preset (`--presets DIR`, di default `presets/blocks` accanto all'archivio dei file). I preset di fabbrica non passano dal motore: sono nella UI (`ui/presets/`, nomi in `ui/locales/<lingua>/presets-*.js`), e contengono solo i valori diversi dai default, con gli enum per etichetta inglese.
 
 **`catalog`**: `nodeTypes[]`, i descrittori di tutti i tipi disponibili.
 
@@ -119,4 +124,4 @@ $CLI serve configs/graphs/b0-gain-8x8.json                # con il device (vedi 
 
 ## Previsto nelle prossime versioni
 
-Messaggi aggiuntivi, che non rompono la v1: preset (`preset.save` / `load` / `list`), scene, bypass per nodo con crossfade, mapping e learn MIDI, `setup.select` / `profile.save` per la pagina Setup audio, alias delle porte, telemetria di analisi (LUFS, spettro).
+Messaggi aggiuntivi, che non rompono la v1: preset dell'intero grafo, scene, bypass per nodo con crossfade, mapping e learn MIDI, `setup.select` / `profile.save` per la pagina Setup audio, alias delle porte, telemetria di analisi (LUFS, spettro).

@@ -1,4 +1,5 @@
 #include "hep/control/asset_store.hpp"
+#include "file_util.hpp"
 
 #include "asset_decode.hpp"
 #include "hep/control/asset_categories.hpp"
@@ -109,32 +110,6 @@ bool hasSize(const fs::path& p, std::uintmax_t size) {
     return fs::is_regular_file(fs::symlink_status(p, ec)) && fs::file_size(p, ec) == size && !ec;
 }
 
-// A temporary name no other writer (thread or process) uses.
-fs::path temporaryNameFor(const fs::path& target) {
-    static std::atomic<std::uint64_t> counter{0};
-    std::random_device rd;
-    const std::uint64_t r = (std::uint64_t{rd()} << 32) ^ rd() ^ counter.fetch_add(1);
-    return target.string() + "." + std::to_string(r) + ".tmp";
-}
-
-// Writes a fresh file next to the target (created exclusively: an existing
-// file or link there is never followed), flushes it to disk, then renames it:
-// a reader never sees half a file, even after a crash.
-bool writeAtomically(const fs::path& target, std::span<const std::uint8_t> bytes) {
-    const fs::path tmp = temporaryNameFor(target);
-    std::FILE* f = std::fopen(tmp.string().c_str(), "wbx");
-    if (!f) return false;
-    bool ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size() && std::fflush(f) == 0;
-#ifndef _WIN32
-    ok = ok && ::fsync(::fileno(f)) == 0;
-#endif
-    ok = std::fclose(f) == 0 && ok;
-    std::error_code ec;
-    if (ok) fs::rename(tmp, target, ec);
-    if (!ok || ec) fs::remove(tmp, ec);
-    return ok && !ec;
-}
-
 } // namespace
 
 AssetStore::AssetStore(fs::path dir) : AssetStore(std::move(dir), Limits{}) {}
@@ -162,7 +137,7 @@ bool AssetStore::saveIndex(std::string& error) const {
     for (const auto& [id, info] : index_) assets.push_back(toJson(info));
     const std::string text =
         json{{"version", kIndexVersion}, {"assets", std::move(assets)}}.dump(2, ' ', false, json::error_handler_t::replace);
-    if (writeAtomically(dir_ / "index.json", {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) return true;
+    if (detail::writeAtomically(dir_ / "index.json", {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) return true;
     error = "cannot write the asset index"; // no paths: this text reaches clients
     return false;
 }
@@ -196,7 +171,7 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
     const std::lock_guard lock(mutex_);
     if (const auto it = index_.find(info.id); it != index_.end()) {
         // Known: repair the file if it went missing or was cut short.
-        if (!hasSize(fileOf(it->second), bytes.size()) && !writeAtomically(fileOf(it->second), bytes)) {
+        if (!hasSize(fileOf(it->second), bytes.size()) && !detail::writeAtomically(fileOf(it->second), bytes)) {
             return fail("io_error", "cannot write the file to the asset store");
         }
         AssetInfo& known = it->second;
@@ -216,7 +191,7 @@ AssetStore::ImportResult AssetStore::import(std::string_view fileName, std::span
         r.info = known;
         return r;
     }
-    if (!writeAtomically(fileOf(info), bytes)) return fail("io_error", "cannot write the file to the asset store");
+    if (!detail::writeAtomically(fileOf(info), bytes)) return fail("io_error", "cannot write the file to the asset store");
     index_.emplace(info.id, info);
     std::string error;
     if (!saveIndex(error)) {

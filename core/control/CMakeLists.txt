@@ -5,10 +5,13 @@ add_library(hep_control STATIC
     src/telemetry_json.cpp
     src/protocol.cpp
     src/protocol_assets.cpp
+    src/protocol_presets.cpp
     src/encoding.cpp
     src/json_limits.cpp
     src/asset_decode.cpp
     src/asset_store.cpp
+    src/block_presets.cpp
+    src/file_util.cpp
     src/asset_categories.cpp
 )
 add_library(hep::control ALIAS hep_control)

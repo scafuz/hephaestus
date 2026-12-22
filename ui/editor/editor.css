@@ -199,3 +199,14 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 .insp-meters .info { flex: 1 1 0; min-width: 0; }
 .insp-meters .info > * { contain: inline-size; }
 .block .read .d { font-variant-numeric: tabular-nums; }
+
+/* Block presets (preset-bar.js) */
+.preset-bar { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border-radius: 6px; background: var(--well); }
+.preset-row, .preset-save { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.preset-row .lab { font-size: 10px; color: var(--label); }
+.preset-select { flex: 1; min-width: 0; }
+.preset-bar .mbtn { font-size: 10px; padding: 3px 8px; }
+.preset-save[hidden], .preset-bar .mbtn[hidden] { display: none; }
+.preset-name { flex: 1; min-width: 0; font: 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber); background: #090b0a;
+               border: 1px solid #070809; border-radius: 4px; padding: 3px 6px; }
+.block-editor .preset-bar { margin-bottom: 8px; }
