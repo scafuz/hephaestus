@@ -1,4 +1,4 @@
-/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.wah. */
+/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -48,6 +48,29 @@
         'bass-4x10-tweeter': 'Basso 4x10 + tweeter',
         'bass-vintage-1x15': 'Basso vintage 1x15',
         'bass-modern-2x12': 'Basso moderno 2x12',
+      },
+      'hep.preamp': {
+        'tweed-clean': 'Pulito tweed',
+        'jazz-warm': 'Jazz caldo',
+        'glassy-clean': 'Pulito cristallino',
+        'edge-of-breakup': 'Ai limiti del crunch',
+        'blues-cascade': 'Cascata blues',
+        'brit-crunch': 'Crunch britannico',
+        'high-gain-cascade': 'Cascata high gain',
+        'saturated-lead': 'Lead saturo',
+        'pentode-chime': 'Pentodo cristallino',
+        'pentode-grind': 'Pentodo graffiante',
+        'fet-boost': 'Boost FET',
+        'fet-crunch': 'Crunch FET',
+        'treble-booster': 'Treble booster',
+        'silicon-distortion': 'Distorsione al silicio',
+        'germanium-boost': 'Boost al germanio',
+        'germanium-fuzz': 'Fuzz al germanio',
+        'green-overdrive': 'Overdrive verde',
+        'led-distortion': 'Distorsione LED',
+        'asymmetric-drive': 'Drive asimmetrico',
+        'bass-di-grit': 'Basso DI graffiante',
+        'bass-fuzz': 'Fuzz per basso',
       },
       'hep.drive': {
         'clean-boost': 'Boost pulito',

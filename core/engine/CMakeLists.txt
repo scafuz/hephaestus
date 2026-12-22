@@ -13,6 +13,7 @@ add_library(hep_engine STATIC
     src/nodes/mix_node.cpp
     src/nodes/drive_node.cpp
     src/nodes/amp_node.cpp
+    src/nodes/preamp_node.cpp
     src/nodes/dual_mono_node.cpp
     src/nodes/cabsim_node.cpp
     src/nodes/ir_node.cpp

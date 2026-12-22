@@ -21,6 +21,7 @@
 #include "hep/engine/nodes/limiter_node.hpp"
 #include "hep/engine/nodes/mix_node.hpp"
 #include "hep/engine/nodes/pan_node.hpp"
+#include "hep/engine/nodes/preamp_node.hpp"
 #include "hep/engine/nodes/reverb_node.hpp"
 #include "hep/engine/nodes/split_node.hpp"
 #include "hep/engine/nodes/synth_node.hpp"
@@ -42,6 +43,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::GateNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::GateNode::create));
     r.add(nodes::CompNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CompNode::create));
     r.add(nodes::DriveNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::DriveNode::create));
+    r.add(nodes::PreampNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::PreampNode::create));
     r.add(nodes::AmpNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::AmpNode::create));
     r.add(nodes::CabSimNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::CabSimNode::create));
     r.add(nodes::IrNode::kTypeId, AssetNodeFactory(&nodes::IrNode::create));

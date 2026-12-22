@@ -59,6 +59,17 @@
           Dual: 'Dual: two independent lines, the right one at time × ratio.',
         },
       },
+      'hep.preamp': {
+        models: {
+          '12AX7': '12AX7: the high-gain triode of most guitar amps; warm, rounded clipping that cleans up with the guitar volume.',
+          '12AT7': '12AT7: a lower-gain triode with more headroom; sparkly cleans and a gentle edge of breakup.',
+          EF86: 'EF86: a pentode, hot and articulate; chimey cleans and a raw, open crunch.',
+          JFET: 'JFET: soft, valve-like square-law clipping with plenty of even harmonics.',
+          Silicon: 'Silicon: a tight, bright transistor stage with a firmer knee.',
+          Germanium: 'Germanium: soft, warm and asymmetric, with a slightly dark top end; bias changes it a lot.',
+          'Op-amp': 'Op-amp: clean and wide until the rails, then hard and symmetric (odd harmonics).',
+        },
+      },
       'hep.drive': {
         models: {
           Boost: 'Boost: clean gain with a tone control, barely saturates.',

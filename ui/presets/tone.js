@@ -1,5 +1,5 @@
 /*
- * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.wah. Each preset
+ * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. Each preset
  * lists only what differs from the block's defaults; enums by the engine's
  * English label, bools true/false.
  * Names: ui/locales/<lang>/presets-tone.js.
@@ -59,6 +59,31 @@
   ];
 
   // Boosts → overdrives → distortions → fuzzes → bass.
+  // Valve cleans → cascaded valve gain → pentode, FET, transistors → diode pedals → bass.
+  P['hep.preamp'] = [
+    { id: 'tweed-clean', params: { model: '12AX7', stages: '1', drive: 2, bass: 1, treble: 2, bright: true } },
+    { id: 'jazz-warm', params: { model: '12AT7', stages: '1', drive: 1.5, bass: 3, mid: 0, treble: -4 } },
+    { id: 'glassy-clean', params: { model: '12AT7', stages: '1', drive: 3, mid: -2, treble: 3, bright: true } },
+    { id: 'edge-of-breakup', params: { model: '12AX7', stages: '2', drive: 3.5, mid: 1 } },
+    { id: 'blues-cascade', params: { model: '12AX7', stages: '2', drive: 5.5, mid: 3, treble: 1 } },
+    { id: 'brit-crunch', params: { model: '12AX7', stages: '2', drive: 7, bass: -2, mid: 4, treble: 2 } },
+    { id: 'high-gain-cascade', params: { model: '12AX7', stages: '3', drive: 7, bass: -3, mid: -2, treble: 3 } },
+    { id: 'saturated-lead', params: { model: '12AX7', stages: '3', drive: 9, bass: -2, mid: 4, treble: 0, level: -3 } },
+    { id: 'pentode-chime', params: { model: 'EF86', stages: '1', drive: 3, treble: 2, bright: true } },
+    { id: 'pentode-grind', params: { model: 'EF86', stages: '2', drive: 6, mid: 2, level: -1.5 } },
+    { id: 'fet-boost', params: { model: 'JFET', stages: '1', drive: 2.5, level: 3 } },
+    { id: 'fet-crunch', params: { model: 'JFET', stages: '2', drive: 6, mid: 2, treble: 1 } },
+    { id: 'treble-booster', params: { model: 'Silicon', stages: '1', drive: 4, bass: -6, treble: 4 } },
+    { id: 'silicon-distortion', params: { model: 'Silicon', stages: '2', drive: 6, clip: 'Silicon', mid: 2, level: -3 } },
+    { id: 'germanium-boost', params: { model: 'Germanium', stages: '1', drive: 3, bias: -20 } },
+    { id: 'germanium-fuzz', params: { model: 'Germanium', stages: '3', drive: 8, clip: 'Germanium', bias: -40, treble: -2, level: -2 } },
+    { id: 'green-overdrive', params: { model: 'Op-amp', stages: '1', drive: 4, clip: 'Silicon', bass: -4, mid: 4, level: -1 } },
+    { id: 'led-distortion', params: { model: 'Op-amp', stages: '2', drive: 6, clip: 'LED', treble: 1, level: -4 } },
+    { id: 'asymmetric-drive', params: { model: 'JFET', stages: '2', drive: 5, clip: 'Asymmetric' } },
+    { id: 'bass-di-grit', params: { model: '12AT7', stages: '2', drive: 4, bass: 2, blend: 50 } },
+    { id: 'bass-fuzz', params: { model: 'Germanium', stages: '2', drive: 7, clip: 'Germanium', blend: 40 } },
+  ];
+
   P['hep.drive'] = [
     { id: 'clean-boost', params: { model: 'Boost', drive: 3, tone: 10000, bass: 0, treble: 0 } },
     { id: 'treble-booster', params: { model: 'Boost', drive: 6, tone: 12000, bass: -8, treble: 4, level: -9 } },

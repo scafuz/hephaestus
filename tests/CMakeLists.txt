@@ -41,6 +41,7 @@ add_executable(hep_tests
     unit/test_convolver.cpp
     unit/test_impulse.cpp
     unit/test_amp.cpp
+    unit/test_preamp.cpp
     unit/test_nam.cpp
     unit/test_routing_nodes.cpp
 )

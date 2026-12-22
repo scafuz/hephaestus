@@ -1,4 +1,4 @@
-/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.wah. */
+/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -48,6 +48,29 @@
         'bass-4x10-tweeter': 'Bass 4x10 + Tweeter',
         'bass-vintage-1x15': 'Bass Vintage 1x15',
         'bass-modern-2x12': 'Bass Modern 2x12',
+      },
+      'hep.preamp': {
+        'tweed-clean': 'Tweed Clean',
+        'jazz-warm': 'Warm Jazz',
+        'glassy-clean': 'Glassy Clean',
+        'edge-of-breakup': 'Edge of Breakup',
+        'blues-cascade': 'Blues Cascade',
+        'brit-crunch': 'British Crunch',
+        'high-gain-cascade': 'High-Gain Cascade',
+        'saturated-lead': 'Saturated Lead',
+        'pentode-chime': 'Pentode Chime',
+        'pentode-grind': 'Pentode Grind',
+        'fet-boost': 'FET Boost',
+        'fet-crunch': 'FET Crunch',
+        'treble-booster': 'Treble Booster',
+        'silicon-distortion': 'Silicon Distortion',
+        'germanium-boost': 'Germanium Boost',
+        'germanium-fuzz': 'Germanium Fuzz',
+        'green-overdrive': 'Green Overdrive',
+        'led-distortion': 'LED Distortion',
+        'asymmetric-drive': 'Asymmetric Drive',
+        'bass-di-grit': 'Bass DI Grit',
+        'bass-fuzz': 'Bass Fuzz',
       },
       'hep.drive': {
         'clean-boost': 'Clean Boost',
