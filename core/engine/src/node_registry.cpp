@@ -23,6 +23,7 @@
 #include "hep/engine/nodes/pan_node.hpp"
 #include "hep/engine/nodes/reverb_node.hpp"
 #include "hep/engine/nodes/split_node.hpp"
+#include "hep/engine/nodes/synth_node.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -57,6 +58,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::RotaryNode::kTypeId, &nodes::RotaryNode::create);
     r.add(nodes::PitchNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::PitchNode::create));
     r.add(nodes::TunerNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::TunerNode::create));
+    r.add(nodes::SynthNode::kTypeId, &nodes::SynthNode::create);
     return r;
 }
 

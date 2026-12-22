@@ -169,6 +169,7 @@
         },
         tuner: { title: 'Accordatore · nota e scostamento in cent', foot: '{hz} Hz · {cents} cent', noSignal: 'nessun segnale stabile' },
         pitch: { title: 'Intervallo · trasposizione', foot: 'detune {detune} cent · mix {mix} %' },
+        synth: { title: 'Synth · inviluppo · nota {note}', foot: '{wave1} + {wave2} · {filter} {cutoff}' },
       },
       toast: {
         addressIgnored: 'Indirizzo ws ignorato (solo 127.0.0.1/localhost): uso {address}',

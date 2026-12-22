@@ -337,7 +337,30 @@
     return range(9, (i) => ({ t: preS + 0.004 + i * i * spread * 0.25, amp: Math.pow(0.82, i) }));
   }
 
+  /**
+   * Synth ADSR as a drawable curve: [{t, level}] with t in seconds. Attack is
+   * linear, decay and release exponential (−60 dB of their distance in their
+   * time, as the engine's dsp::Adsr), with the note held for `holdS`.
+   */
+  function adsrPoints({ attackMs, decayMs, sustain, releaseMs, holdS }, n = 24) {
+    const a = attackMs / 1000, d = decayMs / 1000, r = releaseMs / 1000;
+    const k = Math.log(1000);
+    const pts = [{ t: 0, level: 0 }, { t: a, level: 1 }];
+    for (let i = 1; i <= n; i++) {
+      const t = (i / n) * d;
+      pts.push({ t: a + t, level: sustain + (1 - sustain) * Math.exp(-k * t / d) });
+    }
+    const off = a + Math.max(d, holdS);
+    pts.push({ t: off, level: sustain });
+    for (let i = 1; i <= n; i++) {
+      const t = (i / n) * r;
+      pts.push({ t: off + t, level: sustain * Math.exp(-k * t / r) });
+    }
+    return pts;
+  }
+
   const api = {
+    adsrPoints,
     SR, DB_FLOOR, compOut, gateOut, limiterOut, staticCurve, rbj, biquadMag, freqs, eqResponse, bandpassResponse,
     phaserResponse, combResponse, lfo, divisionSeconds, lfoHz, driveCurve, harmonics, delayTaps, reverbEnvelope,
     earlyReflections, toneStackDb, ampResponse, ampStages, irResponse,

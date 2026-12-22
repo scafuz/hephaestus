@@ -60,7 +60,7 @@ double energy(const std::vector<float>& x) {
 }
 
 const char* const kMonoInput[] = {"hep.gate",  "hep.comp",   "hep.drive",  "hep.amp", "hep.cabsim", "hep.eq",  "hep.wah",  "hep.pitch",
-                                  "hep.tuner", "hep.chorus", "hep.delay", "hep.reverb", "hep.rotary", "hep.pan"};
+                                  "hep.tuner", "hep.chorus", "hep.delay", "hep.reverb", "hep.rotary", "hep.pan", "hep.synth"};
 
 } // namespace
 

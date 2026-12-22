@@ -170,6 +170,7 @@
         },
         tuner: { title: 'Tuner · note and deviation in cents', foot: '{hz} Hz · {cents} cents', noSignal: 'no stable signal' },
         pitch: { title: 'Interval · transposition', foot: 'detune {detune} cents · mix {mix} %' },
+        synth: { title: 'Synth · envelope · note {note}', foot: '{wave1} + {wave2} · {filter} {cutoff}' },
       },
       toast: {
         addressIgnored: 'ws address ignored (127.0.0.1/localhost only): using {address}',

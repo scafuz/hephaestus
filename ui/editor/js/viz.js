@@ -31,7 +31,7 @@
   const kindOf = (type) => ({
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
     'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.nam': 'nam', 'hep.reverb': 'reverb',
-    'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch',
+    'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch', 'hep.synth': 'synth',
   })[type] || 'none';
 
   function responseGrid() {
@@ -229,7 +229,26 @@
     return { big: (st > 0 ? '+' : st < 0 ? '−' : '') + Math.abs(st) + ' st', title: T('pitch.title'), foot: T('pitch.foot', { detune: fmt(c.p('detune', 0)), mix: Math.round(c.p('mix', 50)) }) };
   }
 
-  const SCENES = { dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  /** Synth: the amplitude envelope (a 0.3 s note), a dot at the live level; the note in the title. */
+  function synthScene(c) {
+    const pts = M.adsrPoints({ attackMs: c.p('attack', 5), decayMs: c.p('decay', 300), sustain: c.p('sustain', 80) / 100, releaseMs: c.p('release', 300), holdS: 0.3 });
+    const span = pts[pts.length - 1].t;
+    // Square-root time axis: short attacks stay visible next to long releases.
+    const x = (t) => Math.sqrt(t / span) * (W - 20) + 10;
+    const y = (v) => H - 14 - v * (H - 40);
+    const line = path(pts.map((p) => [x(p.t), y(p.level)]));
+    const midi = c.tele ? c.tele.meters.midi : -1;
+    const env = c.tele ? c.tele.meters.env || 0 : 0;
+    const note = midi >= 0 ? global.HepInspector.noteName(midi) : '—';
+    return {
+      grid: boxGrid(0), line, fill: `${line} L${x(span).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z`,
+      dot: midi >= 0 ? [x(pts[1].t), y(env)] : null,
+      title: T('synth.title', { note }),
+      foot: T('synth.foot', { wave1: c.text('wave1', 'Saw'), wave2: c.text('wave2', 'Saw'), filter: c.text('filter', 'LP 24'), cutoff: fmtHz(c.p('cutoff', 1500)) }),
+    };
+  }
+
+  const SCENES = { synth: synthScene, dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

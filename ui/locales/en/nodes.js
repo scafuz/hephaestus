@@ -19,6 +19,7 @@
       reverb: 'Reverb',
       utility: 'Utility',
       routing: 'Routing',
+      synth: 'Synth',
     },
     nodes: {
       'hep.amp': {

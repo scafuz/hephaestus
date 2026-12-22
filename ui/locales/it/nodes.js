@@ -11,6 +11,7 @@
   };
   const SYNC_RATE = { name: 'Sync', description: 'La velocità segue il tempo' };
   const DIVISION_LFO = { name: 'Divisione', description: 'Un ciclo di LFO per divisione', labels: DIVISIONS };
+  const WAVES = { Saw: 'Dente di sega', Square: 'Quadra', Triangle: 'Triangolo', Sine: 'Sinusoide' };
   const messages = {
     categories: {
       amp: 'Ampli',
@@ -24,6 +25,7 @@
       reverb: 'Riverbero',
       utility: 'Utilità',
       routing: 'Instradamento',
+      synth: 'Synth',
     },
     groups: {
       Advanced: 'Avanzate',
@@ -42,6 +44,10 @@
       Stereo: 'Stereo',
       Tempo: 'Tempo',
       Tone: 'Tono',
+      Oscillators: 'Oscillatori',
+      Filter: 'Filtro',
+      Envelope: 'Inviluppo',
+      Tracking: 'Rilevamento',
     },
     nodes: {
       'hep.amp': {
@@ -283,6 +289,36 @@
       'hep.split': {
         name: 'Split',
         description: 'Manda il segnale a rami paralleli',
+      },
+      'hep.synth': {
+        name: 'Synth',
+        description: 'Synth monofonico per chitarra: segue la nota che suoni, oscillatori in un filtro risonante',
+        params: {
+          cutoff: { name: 'Taglio' },
+          resonance: { name: 'Risonanza' },
+          filter_env: { name: 'Inv. filtro', description: 'Quanto ogni nota apre il filtro (negativo lo chiude)' },
+          glide: { name: 'Glide', description: 'Tempo di scivolamento tra note legate' },
+          level: { name: 'Synth', description: 'Livello del synth; al minimo è spento' },
+          dry: { name: 'Pulito', description: 'Livello della chitarra mixata; al minimo è spenta' },
+          wave1: { name: 'Onda 1', labels: WAVES },
+          wave2: { name: 'Onda 2', labels: WAVES },
+          interval: { name: 'Intervallo', description: 'Intonazione dell\'oscillatore 2, in semitoni' },
+          detune: { name: 'Detune' },
+          osc_mix: { name: 'Mix osc', description: 'Bilanciamento tra oscillatore 1 e 2' },
+          sub: { name: 'Sub', description: 'Onda quadra un\'ottava sotto' },
+          noise: { name: 'Rumore' },
+          octave: { name: 'Ottava' },
+          filter: { name: 'Filtro', labels: { 'LP 24': 'PB 24', 'LP 12': 'PB 12', BP: 'PBanda', HP: 'PA' } },
+          filter_decay: { name: 'Decay filtro' },
+          keytrack: { name: 'Key track', description: 'Il taglio segue la nota' },
+          attack: { name: 'Attacco' },
+          decay: { name: 'Decay' },
+          sustain: { name: 'Sustain' },
+          release: { name: 'Rilascio' },
+          velocity: { name: 'Dinamica', description: 'Quanto la forza della pennata regola livello e filtro' },
+          sensitivity: { name: 'Soglia', description: 'Livello d\'ingresso che fa partire una nota: più basso per un tocco leggero, più alto per ignorare il rumore' },
+        },
+        meters: { midi: { name: 'Nota' }, env: { name: 'Inv' } },
       },
       'hep.mix': {
         name: 'Mix',

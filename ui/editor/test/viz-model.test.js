@@ -139,3 +139,15 @@ test('irResponse follows the stored curve, with the cuts and mix of the block', 
   const none = V.irResponse(null, p({}), 64);
   assert.ok(none.every((r) => Math.abs(r.db) < 1e-6), 'no IR: flat');
 });
+
+test('synth ADSR: rises to 1 in the attack, settles on the sustain, ends silent', () => {
+  const pts = V.adsrPoints({ attackMs: 10, decayMs: 100, sustain: 0.5, releaseMs: 200, holdS: 0.3 });
+  near(pts[1].t, 0.01, 1e-12, 'attack end');
+  assert.equal(pts[1].level, 1);
+  const held = pts.find((p) => Math.abs(p.t - 0.31) < 1e-9);
+  near(held.level, 0.5, 1e-9, 'sustain');
+  const last = pts[pts.length - 1];
+  near(last.t, 0.51, 1e-9, 'release end');
+  assert.ok(last.level < 0.5 * 0.002, 'release reaches -60 dB');
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i].t >= pts[i - 1].t, 'time only moves forward');
+});
