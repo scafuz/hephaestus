@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Hephaestus · editor</title>
+<title>Hephaestus Rig · editor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
   Editor (browser / Mac) from the Claude Design canvas "Multieffetto DSP — UI titanio", Main artboard,
@@ -15,13 +15,19 @@
 <link rel="stylesheet" href="editor.css">
 <link rel="stylesheet" href="block-editor.css">
 <link rel="stylesheet" href="asset-manager.css">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="../brand/hephaestus-rig-mono.svg">
 </head>
 <body>
 <div class="app">
   <header class="brushed">
-    <div class="screw"></div>
-    <div class="brand etch"><b>DSP·8×8</b><span data-i18n="header.tagline">Multieffetto chitarra / basso</span></div>
+    <div class="brand">
+      <img class="brand-mark" src="../brand/hephaestus-rig.svg" width="50" height="50" alt="">
+      <div class="brand-text">
+        <span class="wordmark">Hephaestus</span>
+        <span class="edition"><span class="ed-pill etch">Rig</span><span class="etch tagline" data-i18n="header.tagline">Multieffetto chitarra / basso</span></span>
+      </div>
+    </div>
+    <div class="brand-rule" aria-hidden="true"></div>
     <div class="lcd preset">
       <small id="preset-sub">—</small>
       <strong id="preset-name">—</strong>
