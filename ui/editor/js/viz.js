@@ -29,7 +29,7 @@
   const fmtHz = (f) => (f >= 1000 ? fmt(f / 1000, 1) + ' kHz' : Math.round(f) + ' Hz');
 
   const kindOf = (type) => ({
-    'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
+    'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.geq': 'geq', 'hep.geq_bass': 'geq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
     'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.nam': 'nam', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch', 'hep.synth': 'synth',
   })[type] || 'none';
@@ -83,6 +83,12 @@
   function eqScene(c) {
     const s = responseScene(M.eqResponse(c.p, RESPONSE_POINTS));
     return Object.assign(s, { title: T('eq.title'), foot: T('eq.foot') });
+  }
+
+  function geqScene(c) {
+    const s = responseScene(global.HepGraphicEq.response(c.type, c.p, RESPONSE_POINTS));
+    const n = global.HepGraphicEq.bandCount(c.p('bands', 1));
+    return Object.assign(s, { title: T('geq.title', { n }), foot: T('geq.foot', { level: fmt(c.p('level', 0)) }) });
   }
 
   function wahScene(c) {
@@ -250,7 +256,7 @@
     };
   }
 
-  const SCENES = { synth: synthScene, dyn: dynScene, eq: eqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  const SCENES = { synth: synthScene, dyn: dynScene, eq: eqScene, geq: geqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

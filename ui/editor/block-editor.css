@@ -119,3 +119,30 @@ button.sc-badge { cursor: pointer; }
 .sc-now { font-size: 11px; color: var(--lcd-text); }
 .sc-err { font-size: 11px; color: var(--red); }
 @media (max-width: 700px) { .sc-grid { grid-template-columns: 1fr; } }
+
+/* --- graphic EQ faders (widgets.fader) ------------------------------------- */
+.faders, .be-faders { display: flex; gap: 4px; justify-content: space-between; padding: 10px 8px 8px; border-radius: 10px;
+  background: var(--bg); box-shadow: inset 0 2px 6px rgba(0,0,0,.9); }
+.fader { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fader-track { position: relative; height: 132px; width: 26px; display: flex; justify-content: center; }
+.fader-zero { position: absolute; top: 50%; left: 1px; right: 1px; height: 1px; background: rgba(255,176,32,.45); }
+.fader-input { writing-mode: vertical-lr; direction: rtl; appearance: none; -webkit-appearance: none; width: 26px; height: 132px; margin: 0; background: transparent; cursor: ns-resize; position: relative; }
+.fader-input::-webkit-slider-runnable-track { width: 26px; background: linear-gradient(90deg, transparent 11px, #07080a 11px 15px, transparent 15px); }
+.fader-input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 12px; border-radius: 3px; border: 1px solid #000;
+  background: linear-gradient(180deg, #d8dbe0 0 40%, var(--amber) 40% 60%, #8d9299 60%); box-shadow: 0 2px 4px rgba(0,0,0,.7); }
+.fader-input::-moz-range-thumb { width: 24px; height: 12px; border-radius: 3px; border: 1px solid #000; background: #c8ccd2; }
+.fader-input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+.fader .fval { font-size: 10px; padding: 1px 3px; border-radius: 3px; white-space: nowrap; }
+.fader .cname { font-size: 9.5px; color: var(--label); white-space: nowrap; text-align: center; }
+.be-faders .fader-track, .be-faders .fader-input { height: 170px; }
+/* The inspector is narrow: up to 11 faders side by side. */
+.faders { gap: 2px; padding: 8px 4px 6px; }
+.faders .fader-track, .faders .fader-input { width: 20px; }
+.faders .fader-input::-webkit-slider-runnable-track { width: 20px; background: linear-gradient(90deg, transparent 8px, #07080a 8px 12px, transparent 12px); }
+.faders .fader-input::-webkit-slider-thumb { width: 18px; height: 10px; }
+.faders .fader .fval { font-size: 9px; padding: 1px 2px; }
+.faders .fader .cname { font-size: 9px; }
+.fader > .sc-badge { position: absolute; top: -6px; right: 0; z-index: 1; }
+.fader.sc-on .fader-input::-webkit-slider-runnable-track { background: linear-gradient(90deg, transparent 9px, #7fd4f0 9px 17px, transparent 17px); }
+.block-editor.sc-assign .be-faders [data-param] { cursor: crosshair; outline: 1px dashed #7fd4f0; outline-offset: 2px; border-radius: 6px; }
+.block-editor.sc-assign .be-faders [data-param] * { cursor: crosshair; }

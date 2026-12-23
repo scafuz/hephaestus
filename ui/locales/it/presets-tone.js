@@ -1,4 +1,4 @@
-/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. */
+/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -94,6 +94,21 @@
         'bass-grind': 'Basso graffiante',
         'bass-parallel-dirt': 'Basso sporco parallelo',
         'bass-fuzz-blend': 'Basso fuzz miscelato',
+      },
+      'hep.geq': {
+        'solo-mid-push': 'Assolo, medi avanti',
+        'metal-scoop': 'Metal, medi scavati',
+        'clean-sparkle': 'Pulito brillante',
+        'de-mud': 'Via il fango',
+        'simple-mid-boost': 'Spinta sui medi (5 bande)',
+        'smile-11': 'Sorriso (11 bande)',
+      },
+      'hep.geq_bass': {
+        slap: 'Slap',
+        growl: 'Ringhio',
+        'vintage-thump': 'Botta vintage',
+        'tight-lows': 'Bassi asciutti',
+        'sub-and-click': 'Sub e attacco (11 bande)',
       },
       'hep.eq': {
         'mid-scoop': 'Medi scavati',

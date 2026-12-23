@@ -219,6 +219,7 @@
           foot: 'GR {gr} dB · threshold {threshold} dB',
         },
         eq: { title: 'Response 20 Hz–20 kHz · ±12 dB', foot: 'minimum phase · no latency' },
+        geq: { title: 'Response 20 Hz–20 kHz · {n} bands · ±12 dB', foot: 'level {level} dB · minimum phase · no latency' },
         wah: { title: 'Band-pass filter · {mode}', foot: 'centre {centre} · Q {q}' },
         phaser: {
           title: 'Moving notches · {stages} stages · {notches} notches',

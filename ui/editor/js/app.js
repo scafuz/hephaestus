@@ -388,6 +388,7 @@
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
     .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
     .on('param', (m) => {
+      if (m.param === 'bands') renderGraph(); // a graphic EQ's band count rebuilds its faders
       inspector.refreshParams();
       blockEditor.onParam(m);
       const node = graphDoc() && graphDoc().nodes.find((n) => n.id === m.node);

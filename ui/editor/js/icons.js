@@ -78,7 +78,7 @@
   /** Engine node type → icon. */
   const KIND_BY_TYPE = Object.freeze({
     'hep.amp': 'amp', 'hep.autotune': 'autotune', 'hep.cabsim': 'cab', 'hep.chorus': 'chorus', 'hep.comp': 'comp', 'hep.delay': 'delay',
-    'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
+    'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.geq': 'eq', 'hep.geq_bass': 'eq', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
     'hep.ir': 'ir', 'hep.limiter': 'limiter', 'hep.mix': 'mixer', 'hep.nam': 'nam', 'hep.pan': 'pan',
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
     'hep.split': 'split', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.tuner': 'tuner', 'hep.wah': 'wah',

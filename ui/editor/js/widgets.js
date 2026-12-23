@@ -171,8 +171,41 @@
     return { root, refresh() {}, isActive: () => false };
   }
 
+  const FADER_STEPS = 1000;
+
+  /**
+   * Vertical fader (graphic EQ bands): a native range input turned upright, so
+   * arrows, Page Up/Down, Home/End and screen readers work; double click restores
+   * the default. Same interface as the knob.
+   */
+  function fader(p, onChange) {
+    const Hep = global.Hep;
+    const input = el('input', { class: 'fader-input', type: 'range', min: '0', max: String(FADER_STEPS), step: '1',
+      'aria-label': p.name, title: p.description || p.name });
+    const val = el('span', { class: 'lcd fval mono' });
+    const root = el('div', { class: 'fader' }, el('div', { class: 'fader-track' }, el('span', { class: 'fader-zero' }), input),
+      val, el('span', { class: 'cname etch pp', text: p.short || p.name, title: p.name }));
+    let active = false;
+    function draw(value) {
+      input.value = String(Math.round(Hep.param.toNormalized(p, value) * FADER_STEPS));
+      val.textContent = Hep.param.format(p, value).replace(/ dB$/, '');
+      input.setAttribute('aria-valuetext', Hep.param.format(p, value));
+    }
+    input.addEventListener('input', () => {
+      const v = Hep.param.fromNormalized(p, Number(input.value) / FADER_STEPS);
+      draw(v);
+      onChange(v);
+    });
+    input.addEventListener('pointerdown', () => { active = true; });
+    input.addEventListener('pointerup', () => { active = false; });
+    input.addEventListener('pointercancel', () => { active = false; });
+    input.addEventListener('dblclick', () => { draw(p.default); onChange(p.default); });
+    return { root, refresh: draw, isActive: () => active };
+  }
+
   /** Control for any descriptor parameter. */
   function control(p, onChange) {
+    if (p.widget === 'fader') return fader(p, onChange);
     if (p.type === 'continuous') return knob(p, onChange);
     if (p.type === 'trigger') return trigger(p, onChange);
     return choice(p, onChange);
@@ -199,5 +232,5 @@
     });
   }
 
-  global.HepWidgets = { el, pct, fmtDb, fixedWidth, dbSamples, levelBar, grBar, portMeter, knob, control, channelBadge, channelText, FLOOR_DB };
+  global.HepWidgets = { el, pct, fmtDb, fixedWidth, dbSamples, levelBar, grBar, portMeter, knob, fader, control, channelBadge, channelText, FLOOR_DB };
 })(typeof window !== 'undefined' ? window : globalThis);

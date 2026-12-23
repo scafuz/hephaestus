@@ -28,6 +28,7 @@ add_executable(hep_tests
     unit/test_pitch.cpp
     unit/test_autotune.cpp
     unit/test_sidechain.cpp
+    unit/test_geq.cpp
     unit/test_rotary.cpp
     unit/test_tremolo.cpp
     unit/test_phaser.cpp

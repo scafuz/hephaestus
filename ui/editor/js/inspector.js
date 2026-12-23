@@ -43,6 +43,8 @@
 
     /** A mix declares eight branch levels: only those of its branches are shown. */
     function visible(node, d) {
+      // A graphic EQ shows the bands of its count, as faders named by frequency.
+      if (global.HepGraphicEq.isGeq(node.type)) return global.HepGraphicEq.present(d, api.valueOf(node.id, 'bands'), I18n.num);
       if (node.type !== global.HepGraph.MIX) return d;
       const n = global.HepGraph.branchCount(node);
       return Object.assign({}, d, { params: d.params.filter((p) => {
@@ -71,13 +73,15 @@
       for (const [group, params] of global.Hep.param.groups(d)) {
         if (group) sections.push(el('div', { class: 'insp-group etch', text: group }));
         const grid = el('div', { class: 'knobs' });
+        const faders = el('div', { class: 'faders' });
         for (const p of params) {
           const c = control(p, (v) => api.setParam(node.id, p.id, v));
           c.refresh(api.valueOf(node.id, p.id));
           markDriven(c, node, p.id);
           controls.set(p.id, c);
-          grid.append(c.root);
+          (p.widget === 'fader' ? faders : grid).append(c.root);
         }
+        if (faders.childElementCount) sections.push(faders);
         sections.push(grid);
       }
 
@@ -182,7 +186,9 @@
 
     showEmpty();
     // Branches change the controls, hooks their badges.
-    const shapeOf = (node) => JSON.stringify([(node && node.config) || {}, Object.keys((node && node.sidechain) || {})]);
+    // A graphic EQ's band count too: it changes the faders.
+    const shapeOf = (node) => JSON.stringify([(node && node.config) || {}, Object.keys((node && node.sidechain) || {}),
+      node && global.HepGraphicEq.isGeq(node.type) ? api.valueOf(node.id, 'bands') : null]);
     const isShowing = (id, d, node) => !!view && view.nodeId === id && view.descriptor === d && (!node || view.shape === shapeOf(node));
     return { show, showEmpty, refreshParams, update, isShowing, current: () => view && view.nodeId };
   }

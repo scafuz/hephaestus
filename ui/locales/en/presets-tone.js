@@ -1,4 +1,4 @@
-/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. */
+/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -94,6 +94,21 @@
         'bass-grind': 'Bass Grind',
         'bass-parallel-dirt': 'Bass Parallel Dirt',
         'bass-fuzz-blend': 'Bass Fuzz Blend',
+      },
+      'hep.geq': {
+        'solo-mid-push': 'Solo Mid Push',
+        'metal-scoop': 'Metal Scoop',
+        'clean-sparkle': 'Clean Sparkle',
+        'de-mud': 'De-mud',
+        'simple-mid-boost': 'Simple Mid Boost (5 bands)',
+        'smile-11': 'Smile (11 bands)',
+      },
+      'hep.geq_bass': {
+        slap: 'Slap',
+        growl: 'Growl',
+        'vintage-thump': 'Vintage Thump',
+        'tight-lows': 'Tight Lows',
+        'sub-and-click': 'Sub and Click (11 bands)',
       },
       'hep.eq': {
         'mid-scoop': 'Mid Scoop',

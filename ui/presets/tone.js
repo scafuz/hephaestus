@@ -1,5 +1,5 @@
 /*
- * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.preamp, hep.wah. Each preset
+ * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. Each preset
  * lists only what differs from the block's defaults; enums by the engine's
  * English label, bools true/false.
  * Names: ui/locales/<lang>/presets-tone.js.
@@ -154,6 +154,23 @@
     { id: 'medium-sweep', params: { mode: 'LFO', freq_min: 350, freq_max: 2500, q: 5, rate: 1.5 } },
     { id: 'fast-throb', params: { mode: 'LFO', freq_min: 500, freq_max: 1500, q: 3, rate: 5 } },
     { id: 'bass-slow-sweep', params: { mode: 'LFO', freq_min: 200, freq_max: 1000, q: 4, rate: 0.4, mix: 80 } },
+  ];
+
+  // Graphic EQs: guitar (bands at 100 Hz – 6.4 kHz with 7) and bass (40 Hz – 4 kHz with 7).
+  P['hep.geq'] = [
+    { id: 'solo-mid-push', params: { bands: '7', band_4: 4, band_5: 5, band_6: 2, level: 1 } },
+    { id: 'metal-scoop', params: { bands: '7', band_1: 3, band_3: -3, band_4: -6, band_5: -3, band_6: 2, band_7: 3 } },
+    { id: 'clean-sparkle', params: { bands: '7', band_1: -2, band_6: 3, band_7: 5 } },
+    { id: 'de-mud', params: { bands: '7', band_2: -4, band_3: -3 } },
+    { id: 'simple-mid-boost', params: { bands: '5', band_3: 6, level: -1 } },
+    { id: 'smile-11', params: { bands: '11', band_1: 4, band_2: 3, band_5: -3, band_6: -5, band_7: -3, band_10: 3, band_11: 4 } },
+  ];
+  P['hep.geq_bass'] = [
+    { id: 'slap', params: { bands: '7', band_1: 4, band_2: 3, band_4: -4, band_5: -5, band_6: 2, band_7: 5 } },
+    { id: 'growl', params: { bands: '7', band_3: -2, band_5: 4, band_6: 3 } },
+    { id: 'vintage-thump', params: { bands: '7', band_2: 4, band_3: 2, band_6: -4, band_7: -6 } },
+    { id: 'tight-lows', params: { bands: '7', band_1: -6, band_2: 2, band_3: -2 } },
+    { id: 'sub-and-click', params: { bands: '11', band_1: 3, band_2: 3, band_6: -4, band_7: -3, band_10: 4, band_11: 2 } },
   ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = P;

@@ -84,6 +84,7 @@
 
     function controlsFor(d) {
       const knobs = el('div', { class: 'be-knobs' });
+      const faders = el('div', { class: 'be-faders' });
       const opts = el('div', { class: 'be-opts' });
       const controls = new Map();
       for (const q of d.params) {
@@ -94,14 +95,16 @@
           c.root.append(el('button', { class: 'sc-badge', type: 'button', text: 'SC', hidden: true, onclick: () => openSidechain(q.id) }));
         }
         controls.set(q.id, c);
-        if (q.type === 'continuous') {
+        if (q.widget === 'fader') {
+          faders.append(c.root);
+        } else if (q.type === 'continuous') {
           if (q.group) c.root.append(el('span', { class: 'grp', text: q.group }));
           knobs.append(c.root);
         } else {
           opts.append(c.root);
         }
       }
-      return { knobs, opts, controls };
+      return { knobs, faders, opts, controls };
     }
 
     // --- sidechain ---------------------------------------------------------------
@@ -174,8 +177,10 @@
       for (const q of view.d.params) if (q.id !== MODEL_PARAM && q.type !== 'trigger' && valueOf(q.id) !== q.default) set(q.id, q.default);
     }
 
-    function open(node, d) {
-      if (!node || !d) return;
+    function open(node, base) {
+      if (!node || !base) return;
+      // A graphic EQ shows only the bands of its count, as faders named by frequency.
+      const d = global.HepGraphicEq.present(base, api.client.valueOf(node.id, 'bands'), I18n.num);
       const model = modelRow(d);
       const m = meters();
       const ctl = controlsFor(d);
@@ -191,7 +196,7 @@
       const scBtn = el('button', { class: 'mbtn sc-toggle', type: 'button', text: t('sidechain.button'), title: t('sidechain.buttonTitle'), 'aria-pressed': 'false',
         onclick: () => setAssign(!view.assign) });
       const scHost = el('div', { class: 'sc-host' });
-      for (const box of [ctl.knobs, ctl.opts]) {
+      for (const box of [ctl.knobs, ctl.faders, ctl.opts]) {
         box.addEventListener('pointerdown', pickControl, true);
         box.addEventListener('click', pickControl, true);
       }
@@ -206,6 +211,7 @@
           model ? model.root : el('span', { class: 'model-text', text: d.description }),
           el('div', { class: 'be-row' }, vizHost, m.root),
           scHost,
+          ctl.faders.childElementCount ? ctl.faders : '',
           ctl.knobs,
           ctl.opts.childElementCount ? ctl.opts : ''),
         el('div', { class: 'be-footer' }, foot, el('div', { class: 'spacer' }),
@@ -214,7 +220,7 @@
           el('button', { class: 'mbtn', type: 'button', text: t('editor.reset'), title: t('editor.resetTitle'), onclick: resetModel }),
           el('button', { class: 'mbtn primary', type: 'button', text: t('editor.close'), onclick: close })));
       view = {
-        nodeId: node.id, node, d, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
+        nodeId: node.id, node, d, base, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
         live: new Map(), history: { gr: [] }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
         scBtn, scHost, panel: null, assign: false,
       };
@@ -248,6 +254,7 @@
     /** Parameter changed on the engine (any client): drop our pending value once confirmed. */
     function onParam(msg) {
       if (!view || msg.node !== view.nodeId) return;
+      if (msg.param === 'bands' && global.HepGraphicEq.isGeq(view.d.type)) return open(view.node, view.base);
       if (view.live.get(msg.param) === msg.value) view.live.delete(msg.param);
       else if (!view.live.has(msg.param)) refresh();
     }
