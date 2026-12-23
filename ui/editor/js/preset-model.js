@@ -2,7 +2,8 @@
  * Block presets, the logic without the page: factory presets (ui/presets/,
  * only what differs from the defaults; enums by the engine's English label)
  * and the user's (saved by the engine: every value, as numbers) both become
- * a full set of values for the block's parameters.
+ * a full set of values for the block's parameters, but for those a factory
+ * preset lists in `keep`.
  * Plain script: window.HepPresetModel; node: module.exports.
  */
 (function (global) {
@@ -24,11 +25,16 @@
     return Math.min(p.max, Math.max(p.min, v));
   }
 
-  /** Every settable param of the block: its default, or the preset's value. */
+  /**
+   * Every settable param of the block: its default, or the preset's value. Params the
+   * preset `keep`s (e.g. an autotune's key: it belongs to the song) are left out.
+   */
   function resolve(d, preset) {
     const given = (preset && preset.params) || {};
+    const keep = new Set((preset && preset.keep) || []);
     const out = {};
     for (const p of settable(d)) {
+      if (keep.has(p.id)) continue;
       const v = Object.hasOwn(given, p.id) ? toNumber(p, given[p.id]) : undefined;
       out[p.id] = v === undefined ? p.default : v;
     }

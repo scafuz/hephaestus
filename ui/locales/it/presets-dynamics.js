@@ -50,6 +50,9 @@
         'wide-stereo': 'Stereo ampio',
         'fast-recovery': 'Recupero rapido',
       },
+      'hep.autotune': {
+        'natural': 'Naturale', 'pop': 'Voce pop', 'robot': 'Robotico', 'gentle': 'Tocco leggero', 'doubler': 'Raddoppio intonato',
+      },
       'hep.pitch': {
         'octave-up': 'Ottava sopra',
         'octave-down': 'Ottava sotto',

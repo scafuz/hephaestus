@@ -26,6 +26,7 @@ add_library(hep_engine STATIC
     src/nodes/synth_node.cpp
     src/nodes/synth_descriptor.cpp
     src/nodes/pitch_node.cpp
+    src/nodes/autotune_node.cpp
     src/nodes/rotary_node.cpp
     src/nodes/tremolo_node.cpp
     src/nodes/phaser_node.cpp

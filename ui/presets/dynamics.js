@@ -1,5 +1,5 @@
 /*
- * Factory presets: hep.comp, hep.gate, hep.limiter, hep.pitch, hep.tremolo.
+ * Factory presets: hep.autotune, hep.comp, hep.gate, hep.limiter, hep.pitch, hep.tremolo.
  * Each preset lists only what differs from the block's defaults; enums by
  * the engine's English label, bools true/false.
  * Names: ui/locales/<lang>/presets-dynamics.js.
@@ -56,6 +56,16 @@
     { id: 'headroom-6db', params: { ceiling: -6, input: 0, release: 80, link: 100 } },
     { id: 'wide-stereo', params: { ceiling: -1, input: 6, release: 80, link: 40 } },
     { id: 'fast-recovery', params: { ceiling: -5, input: 9, release: 10, link: 100 } },
+  ];
+
+  // Key, scale and A4 belong to the song: the presets choose only the style.
+  const TUNE_KEEP = ['key', 'scale', 'reference'];
+  P['hep.autotune'] = [
+    { id: 'natural', keep: TUNE_KEEP, params: { speed: 80, amount: 90, mix: 100 } },
+    { id: 'pop', keep: TUNE_KEEP, params: { speed: 40, amount: 100, mix: 100 } },
+    { id: 'robot', keep: TUNE_KEEP, params: { speed: 0, amount: 100, mix: 100 } },
+    { id: 'gentle', keep: TUNE_KEEP, params: { speed: 250, amount: 50, mix: 100 } },
+    { id: 'doubler', keep: TUNE_KEEP, params: { speed: 30, amount: 100, mix: 50 } },
   ];
 
   P['hep.pitch'] = [

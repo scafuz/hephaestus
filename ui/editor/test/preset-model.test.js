@@ -27,6 +27,13 @@ test('resolve: values are clamped and unknown params or labels ignored', () => {
   assert.deepEqual(v, { model: 0, time_ms: 2000, mix: 25, sync: 0 });
 });
 
+test('resolve: params a preset keeps are left as they are (neither sent nor compared)', () => {
+  const preset = { params: { mix: 40 }, keep: ['model', 'sync'] };
+  assert.deepEqual(M.resolve(delay, preset), { time_ms: 350, mix: 40 });
+  const values = { model: 2, time_ms: 350, mix: 40, sync: 1 };
+  assert.equal(M.matches(delay, (id) => values[id], preset), true);
+});
+
 test('capture: every value of the block, as numbers', () => {
   const now = { model: 2, time_ms: 420, mix: 30, sync: 0, clear: 1 };
   assert.deepEqual(M.capture(delay, (id) => now[id]), { model: 2, time_ms: 420, mix: 30, sync: 0 });

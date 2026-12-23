@@ -460,6 +460,23 @@
           Vibe: 'Vibe: quattro stadi sfalsati e LFO asimmetrico tipo fotocellula, senza feedback.',
         },
       },
+      'hep.autotune': {
+        name: 'Autotune',
+        description: 'Correzione dell\'intonazione su tonalità e scala, da naturale a robotica',
+        params: {
+          key: { name: 'Tonalità', description: 'Nota di base della scala',
+            labels: { C: 'Do', 'C#': 'Do♯', D: 'Re', 'D#': 'Re♯', E: 'Mi', F: 'Fa', 'F#': 'Fa♯', G: 'Sol', 'G#': 'Sol♯', A: 'La', 'A#': 'La♯', B: 'Si' } },
+          scale: { name: 'Scala', description: 'Note verso cui viene portata la voce; cromatica = tutti i semitoni',
+            labels: { Chromatic: 'Cromatica', Major: 'Maggiore', Minor: 'Minore', 'Harmonic minor': 'Minore armonica',
+              'Major pentatonic': 'Pentatonica maggiore', 'Minor pentatonic': 'Pentatonica minore', Blues: 'Blues' } },
+          speed: { name: 'Velocità', description: 'Tempo per arrivare alla nota: 0 è l\'effetto duro, robotico; 50–200 ms suona naturale' },
+          amount: { name: 'Quantità', description: 'Quota dell\'errore che viene corretta' },
+          mix: { name: 'Mix', description: 'Sotto il 100 % la voce asciutta entra qualche ms prima: un raddoppio' },
+          level: { name: 'Livello' },
+          reference: { name: 'La4' },
+        },
+        meters: { midi: { name: 'Nota' }, correction: { name: 'Correzione' } },
+      },
       'hep.pitch': {
         name: 'Pitch',
         description: 'Pitch shifter / octaver',

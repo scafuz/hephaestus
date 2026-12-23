@@ -50,6 +50,9 @@
         'wide-stereo': 'Wide Stereo',
         'fast-recovery': 'Fast Recovery',
       },
+      'hep.autotune': {
+        'natural': 'Natural', 'pop': 'Pop Vocal', 'robot': 'Robot', 'gentle': 'Gentle Touch', 'doubler': 'Tuned Double',
+      },
       'hep.pitch': {
         'octave-up': 'Octave Up',
         'octave-down': 'Octave Down',

@@ -65,6 +65,8 @@
     // Pitch
     pitch: `M9 18V5L20 3V16 ${C(6.5, 18, 2.5)} ${C(17.5, 16, 2.5)}`,
     octaver: `${C(7, 19, 2.5)} ${C(16, 9, 2.5)} M9.5 19V9 M18.5 9V2 M3 14H21`,
+    // Not in the design set: a note snapping onto the lines of a pitch grid.
+    autotune: `${C(6.5, 17, 2.5)} M9 17V4L13 6 M15 6H22 M15 12H22 M15 18H22 M18.5 7.5V10.5 M17 9L18.5 10.5L20 9`,
     harmonizer: `${C(9, 19, 2)} ${C(9, 14, 2)} ${C(9, 9, 2)} M11 19V3 M15 5H21 M15 9H20`,
     // Synth
     synth: 'M2 10H22V21H2Z M6 10V21 M10 10V21 M14 10V21 M18 10V21 M5 10V16H7V10 M13 10V16H15V10 M17 10V16H19V10 M2 6C4 2 6 2 8 6S12 10 14 6',
@@ -75,7 +77,7 @@
 
   /** Engine node type → icon. */
   const KIND_BY_TYPE = Object.freeze({
-    'hep.amp': 'amp', 'hep.cabsim': 'cab', 'hep.chorus': 'chorus', 'hep.comp': 'comp', 'hep.delay': 'delay',
+    'hep.amp': 'amp', 'hep.autotune': 'autotune', 'hep.cabsim': 'cab', 'hep.chorus': 'chorus', 'hep.comp': 'comp', 'hep.delay': 'delay',
     'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
     'hep.ir': 'ir', 'hep.limiter': 'limiter', 'hep.mix': 'mixer', 'hep.nam': 'nam', 'hep.pan': 'pan',
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
