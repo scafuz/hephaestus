@@ -63,6 +63,16 @@
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
+    /** "SC" on a block with parameters hooked to a sidechain; the title lists them. */
+    function sidechainBadge(node, d) {
+      const routes = Object.entries((node && node.sidechain) || {});
+      if (!routes.length) return null;
+      const nameOf = (id) => ((d && d.params.find((p) => p.id === id)) || { name: id }).name;
+      const list = routes.map(([id, r]) => I18n.t('sidechain.blockRoute', { param: nameOf(id), source: r.source })).join('\n');
+      return el('span', { class: 'sc-badge', text: 'SC', title: I18n.t('sidechain.blockTitle') + '\n' + list,
+        'aria-label': I18n.t('sidechain.blockTitle') });
+    }
+
     function blockEl(node, d, selected, readout, ch) {
       const inM = levelBar(6, 46, false);
       const outM = levelBar(6, 46, false);
@@ -89,7 +99,7 @@
           if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
         },
       },
-      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), d ? channelBadge(ch) : null),
+      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), sidechainBadge(node, d), d ? channelBadge(ch) : null),
       el('span', { class: 'kind' }, window.HepIcons.svg(node.type, 18), el('span', { class: 'pp', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
         : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) })),
       el('span', { class: 'body' },

@@ -91,6 +91,13 @@
         toast(t('toast.editRejected') + '\n' + describeError(e));
       }
     });
+    return editQueue;
+  }
+
+  /** Hooks a parameter to a block's level (route) or unhooks it (null). */
+  function setSidechain(nodeId, paramId, route) {
+    const S = window.HepSidechain;
+    return enqueue((g) => ({ doc: route ? S.set(g, nodeId, paramId, route) : S.remove(g, nodeId, paramId), select: nodeId }));
   }
 
   // --- parallel chains and moves (graph-parallel.js) ---
@@ -244,6 +251,9 @@
     bpm: () => client.tempo(),
     setParam(n, p, v) { setParam(n, p, v); inspector.refreshParams(); },
     presetBar,
+    graph: () => graphDoc(),
+    typeName: (type) => (catalog().get(type) ? catalog().get(type).name : type),
+    setSidechain,
   });
   function openEditor(id) {
     const node = graphDoc() && graphDoc().nodes.find((n) => n.id === id);

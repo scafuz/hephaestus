@@ -74,6 +74,7 @@
         for (const p of params) {
           const c = control(p, (v) => api.setParam(node.id, p.id, v));
           c.refresh(api.valueOf(node.id, p.id));
+          markDriven(c, node, p.id);
           controls.set(p.id, c);
           grid.append(c.root);
         }
@@ -132,8 +133,16 @@
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, mods: {} };
       showChannels();
+    }
+
+    /** A hooked parameter: SC badge, highlight. Hooks are made and removed in the block editor only. */
+    function markDriven(c, node, paramId) {
+      const route = node.sidechain && Object.hasOwn(node.sidechain, paramId) ? node.sidechain[paramId] : null;
+      if (!route) return;
+      c.root.classList.add('sc-on');
+      c.root.append(el('span', { class: 'sc-badge', text: 'SC', title: t('sidechain.inspectorTitle', { source: route.source }) }));
     }
 
     /** A parameter changed elsewhere (another client, MIDI later): redraw unless being dragged. */
@@ -149,7 +158,7 @@
       if (!view) return;
       for (const p of view.pickers) p.refresh();
       if (view.presets) view.presets.refresh();
-      for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(api.valueOf(view.nodeId, pid));
+      for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(view.mods[pid] ?? api.valueOf(view.nodeId, pid));
     }
 
     function update(tele) {
@@ -161,13 +170,19 @@
       view.inDb.textContent = fmtDb(n.in.peak);
       view.outDb.textContent = fmtDb(n.out.peak);
       for (const o of view.own) o.set(n.meters[o.m.id] ?? 0);
+      view.mods = n.mods || {};
+      for (const [pid, v] of Object.entries(view.mods)) {
+        const c = view.controls.get(pid);
+        if (c && !c.isActive()) c.refresh(v);
+      }
       const budget = api.budgetUs();
       const share = budget > 0 ? ' · ' + t('inspector.cpuShare', { pct: I18n.num((n.cpu.maxUs / budget) * 100, 1) }) : '';
       view.cpu.textContent = t('inspector.cpu', { mean: I18n.num(n.cpu.meanUs, 1), max: I18n.num(n.cpu.maxUs, 1) }) + share;
     }
 
     showEmpty();
-    const shapeOf = (node) => JSON.stringify((node && node.config) || {}); // branches change the controls
+    // Branches change the controls, hooks their badges.
+    const shapeOf = (node) => JSON.stringify([(node && node.config) || {}, Object.keys((node && node.sidechain) || {})]);
     const isShowing = (id, d, node) => !!view && view.nodeId === id && view.descriptor === d && (!node || view.shape === shapeOf(node));
     return { show, showEmpty, refreshParams, update, isShowing, current: () => view && view.nodeId };
   }

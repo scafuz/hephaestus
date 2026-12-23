@@ -73,6 +73,8 @@ struct NodeReading {
     TimingReading timing;
     std::vector<std::string> meterIds; // descriptor order
     std::vector<float> meters;
+    std::vector<std::string> modIds; // parameters following a sidechain
+    std::vector<float> mods;         // their values now, plain units
 };
 
 struct TelemetrySnapshot {

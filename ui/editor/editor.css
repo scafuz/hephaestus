@@ -291,3 +291,7 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 /* Invisible stand-in where a shorter branch has no block: keeps its cable on the branch's row (graph-layout.js) */
 .branch-pass { width: 124px; height: 124px; pointer-events: none; }
 .branch-pass.small { height: 56px; }
+/* Sidechain hook on a block (graph); controls: block-editor.css. */
+.block .sc-badge { flex: none; margin-left: auto; font: 700 9px/13px var(--mono, ui-monospace, monospace); height: 14px; padding: 0 3px; border-radius: 3px;
+  color: #06161c; background: #7fd4f0; box-shadow: 0 0 6px rgba(127,212,240,.55); }
+.block .sc-badge + .ch-badge { margin-left: 0; }

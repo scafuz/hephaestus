@@ -6,6 +6,7 @@ add_library(hep_engine STATIC
     src/node_registry.cpp
     src/asset.cpp
     src/node_descriptor.cpp
+    src/sidechain.cpp
     src/telemetry.cpp
     src/nodes/gain_node.cpp
     src/nodes/pan_node.cpp

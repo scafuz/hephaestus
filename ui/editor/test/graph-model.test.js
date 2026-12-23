@@ -259,3 +259,15 @@ test('a block on a mono source fanned out to both sides stays mono and feeds bot
   const next = G.insertNode(g, catalog, key, 'hep.drive', 'drive');
   assert.deepEqual(next.connections.map((c) => c.from + '>' + c.to).sort(), ['drive:0>out:0', 'drive:0>out:1', 'in:0>drive:0']);
 });
+
+test('removeNode drops the sidechains its block drove and keeps the others', () => {
+  const g = rig();
+  const withRoutes = Object.assign({}, g, { nodes: [
+    g.nodes[0],
+    Object.assign({}, g.nodes[1], { sidechain: { mix: { source: 'drive', in: [0, 127], out: [0, 127] }, time_ms: { source: 'delay', in: [0, 127], out: [0, 127] } } }),
+  ] });
+  const after = G.removeNode(withRoutes, catalog, 'drive');
+  assert.deepEqual(Object.keys(after.nodes[0].sidechain), ['time_ms']);
+  const lone = Object.assign({}, g, { nodes: [g.nodes[0], Object.assign({}, g.nodes[1], { sidechain: { mix: { source: 'drive', in: [0, 127], out: [0, 127] } } })] });
+  assert.equal('sidechain' in G.removeNode(lone, catalog, 'drive').nodes[0], false);
+});

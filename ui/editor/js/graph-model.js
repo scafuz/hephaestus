@@ -354,6 +354,15 @@
     return Object.assign({}, graph, { nodes, connections: dedupe(connections) });
   }
 
+  /** The node without the sidechains a removed block drove (no empty `sidechain` left). */
+  function withoutSidechainsFrom(node, sourceId) {
+    if (!node.sidechain) return node;
+    const kept = Object.fromEntries(Object.entries(node.sidechain).filter(([, r]) => r.source !== sourceId));
+    const copy = Object.assign({}, node, { sidechain: kept });
+    if (!Object.keys(kept).length) delete copy.sidechain;
+    return copy;
+  }
+
   /**
    * Removes a node and bridges it: whatever fed its input min(o, inputs−1)
    * now goes to each destination of its output o.
@@ -383,7 +392,7 @@
       }
     }
     const next = Object.assign({}, graph, {
-      nodes: graph.nodes.filter((n) => n.id !== nodeId),
+      nodes: graph.nodes.filter((n) => n.id !== nodeId).map((n) => withoutSidechainsFrom(n, nodeId)),
       connections: dedupe(kept.concat(bridged)),
     });
     return narrowStereo(next, catalog, bridged.map((c) => parseEnd(c.to).node));

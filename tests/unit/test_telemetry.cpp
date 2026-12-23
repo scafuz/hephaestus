@@ -111,3 +111,21 @@ TEST(TelemetryAggregator, SilenceIsFloorNotInfinity) {
     EXPECT_DOUBLE_EQ(t["inputs"][0]["peak"].get<double>(), -120.0);
     EXPECT_DOUBLE_EQ(t["inputs"][0]["rms"].get<double>(), -120.0);
 }
+
+TEST(TelemetryAggregator, ReportsSidechainDrivenValues) {
+    const NodeRegistry registry = NodeRegistry::withBuiltins();
+    auto engine = std::make_unique<Engine>();
+    GraphDesc g = gainGraph(0.0);
+    g.nodes[0].sidechains["gain_db"] = SidechainSpec{"g1", {0, 127, 0, 127}};
+    engine->publish(compileGraph(g, registry, {48000.0, 32}).graph);
+    run(*engine, 1.0f, 200);
+    control::TelemetryAggregator agg;
+    const json t = json::parse(agg.update(engine->readTelemetry(), {}, 0.0));
+    ASSERT_TRUE(t["nodes"]["g1"].contains("mods"));
+    EXPECT_NEAR(t["nodes"]["g1"]["mods"]["gain_db"].get<double>(), 24.0, 0.1);
+
+    engine->publish(compileGraph(gainGraph(0.0), registry, {48000.0, 32}).graph);
+    run(*engine, 1.0f, 2);
+    const json plain = json::parse(agg.update(engine->readTelemetry(), {}, 100.0));
+    EXPECT_FALSE(plain["nodes"]["g1"].contains("mods"));
+}

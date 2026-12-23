@@ -7,6 +7,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -49,9 +50,18 @@ struct ResolvedConnection {
 };
 
 // Everything validate() learns, reused by the builder.
+// A parameter that follows a node's level. Indices into desc.nodes.
+struct ResolvedSidechain {
+    std::uint32_t target = 0;
+    std::uint32_t source = 0;
+    std::uint32_t param = 0;
+    SidechainMap map;
+};
+
 struct Validated {
     std::vector<std::unique_ptr<Node>> nodes; // same order as desc.nodes
     std::vector<ResolvedConnection> connections;
+    std::vector<ResolvedSidechain> sidechains;
     std::vector<std::uint32_t> topoOrder; // indices into nodes
 };
 
@@ -63,6 +73,7 @@ public:
     std::vector<Diagnostic> run(Validated& out) {
         checkIo();
         createNodes(out);
+        resolveSidechains(out);
         resolveConnections(out);
         if (errors_.empty()) {
             sortTopologically(out);
@@ -191,6 +202,48 @@ private:
                                  std::to_string(p.maxValue) + "]");
             }
         }
+    }
+
+    // Each route: a parameter that can follow, a usable map, an existing source.
+    void resolveSidechains(Validated& out) {
+        std::size_t total = 0;
+        for (std::size_t i = 0; i < desc_.nodes.size(); ++i) {
+            total += desc_.nodes[i].sidechains.size();
+            if (!out.nodes[i]) continue; // already reported
+            for (const auto& [paramId, sc] : desc_.nodes[i].sidechains) {
+                const std::string path = "/nodes/" + std::to_string(i) + "/sidechain/" + paramId;
+                if (auto r = resolveSidechain(out.nodes[i]->descriptor(), paramId, sc, path)) {
+                    r->target = static_cast<std::uint32_t>(i);
+                    out.sidechains.push_back(*r);
+                }
+            }
+        }
+        if (total > kMaxSidechains) {
+            error("/nodes", "at most " + std::to_string(kMaxSidechains) + " sidechains are supported");
+        }
+    }
+
+    std::optional<ResolvedSidechain> resolveSidechain(const NodeDescriptor& d, const std::string& paramId,
+                                                      const SidechainSpec& sc, const std::string& path) {
+        const auto param = d.findParam(paramId);
+        if (!param) {
+            error(path, "node type '" + d.typeId + "' has no parameter '" + paramId + "'");
+            return std::nullopt;
+        }
+        if (!canSidechain(d.params[*param])) {
+            error(path, "parameter '" + paramId + "' cannot follow a sidechain");
+            return std::nullopt;
+        }
+        if (const std::string why = checkSidechainMap(sc.map); !why.empty()) {
+            error(path, why);
+            return std::nullopt;
+        }
+        const auto source = indexById_.find(sc.source);
+        if (source == indexById_.end()) {
+            error(path + "/source", "unknown node '" + sc.source + "'");
+            return std::nullopt;
+        }
+        return ResolvedSidechain{0, static_cast<std::uint32_t>(source->second), *param, sc.map};
     }
 
     // Returns false (and records an error) if the endpoint is invalid.
@@ -399,6 +452,7 @@ struct GraphBuilder {
             g->outputPlans_.push_back(plan);
         }
 
+        addSidechains(*g, v);
         g->telemetry_ = std::make_unique<NodeTelemetry[]>(g->nodes_.size());
         g->storage_.assign(static_cast<std::size_t>(nextBuffer) * spec.maxBlockFrames, 0.0f);
         g->readPtrs_.resize(nextBuffer);
@@ -408,6 +462,25 @@ struct GraphBuilder {
         g->nodeInPtrs_.assign(std::max<std::uint32_t>(maxIn, 1), nullptr);
         g->nodeOutPtrs_.assign(std::max<std::uint32_t>(maxOut, 1), nullptr);
         return g;
+    }
+
+    // Routes grouped by target slot (topological order), sources flagged.
+    static void addSidechains(CompiledGraph& g, const Validated& v) {
+        std::vector<std::uint32_t> slotOf(v.topoOrder.size(), 0);
+        for (std::uint32_t s = 0; s < v.topoOrder.size(); ++s) slotOf[v.topoOrder[s]] = s;
+        g.envelopes_.assign(g.nodes_.size(), 0.0f);
+        g.isSource_.assign(g.nodes_.size(), 0);
+        for (std::uint32_t s = 0; s < g.nodes_.size(); ++s) {
+            CompiledGraph::NodeSlot& slot = g.nodes_[s];
+            slot.firstRoute = static_cast<std::uint32_t>(g.routes_.size());
+            for (const ResolvedSidechain& sc : v.sidechains) {
+                if (slotOf[sc.target] != s) continue;
+                g.routes_.push_back({slotOf[sc.source], sc.param, sc.map});
+                g.isSource_[slotOf[sc.source]] = 1;
+            }
+            slot.numRoutes = static_cast<std::uint32_t>(g.routes_.size()) - slot.firstRoute;
+        }
+        g.routeValues_ = std::make_unique<std::atomic<float>[]>(std::max<std::size_t>(g.routes_.size(), 1));
     }
 
     static void prepareNode(Node& node, const NodeSpec& ns, const PrepareSpec& spec) {

@@ -133,6 +133,41 @@ private:
         }
     }
 
+    // "sidechain": { "<param>": { "source": "<node>", "in": [lo, hi], "out": [lo, hi] } }.
+    // Ranges are checked by the compiler; missing ones span the whole 0..127 scale.
+    void readSidechains(const json& obj, const std::string& path, NodeSpec& spec) {
+        const auto it = obj.find("sidechain");
+        if (it == obj.end()) return;
+        if (!it->is_object()) {
+            error(path + "/sidechain", "'sidechain' must be an object of parameter → route");
+            return;
+        }
+        for (const auto& [param, route] : it->items()) {
+            const std::string rpath = path + "/sidechain/" + param;
+            if (!route.is_object()) {
+                error(rpath, "a sidechain must be an object");
+                continue;
+            }
+            SidechainSpec sc;
+            sc.source = readString(route, "source", rpath);
+            const bool ok = readPair(route, "in", rpath, sc.map.inMin, sc.map.inMax) &&
+                            readPair(route, "out", rpath, sc.map.outMin, sc.map.outMax);
+            if (ok && !sc.source.empty()) spec.sidechains[param] = std::move(sc);
+        }
+    }
+
+    bool readPair(const json& obj, const char* key, const std::string& path, double& lo, double& hi) {
+        const auto it = obj.find(key);
+        if (it == obj.end()) return true;
+        if (!it->is_array() || it->size() != 2 || !(*it)[0].is_number() || !(*it)[1].is_number()) {
+            error(path + "/" + key, std::string("'") + key + "' must be [min, max]");
+            return false;
+        }
+        lo = (*it)[0].get<double>();
+        hi = (*it)[1].get<double>();
+        return true;
+    }
+
     template <typename Map>
     void readNumberMap(const json& obj, const char* key, const std::string& path, Map& out) {
         const auto it = obj.find(key);
@@ -176,6 +211,7 @@ private:
             readNumberMap(n, "config", path, spec.config);
             readNumberMap(n, "params", path, spec.params);
             readAssets(n, path, spec);
+            readSidechains(n, path, spec);
             g.nodes.push_back(std::move(spec));
         }
     }
@@ -349,6 +385,15 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
         }
         if (!n.assets.empty()) {
             jn["assets"] = json(n.assets);
+        }
+        if (!n.sidechains.empty()) {
+            json sc = json::object();
+            for (const auto& [param, s] : n.sidechains) {
+                sc[param] = {{"source", s.source},
+                             {"in", {s.map.inMin, s.map.inMax}},
+                             {"out", {s.map.outMin, s.map.outMax}}};
+            }
+            jn["sidechain"] = std::move(sc);
         }
         nodes.push_back(std::move(jn));
     }

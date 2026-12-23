@@ -97,6 +97,14 @@ std::string TelemetryAggregator::update(const TelemetrySnapshot& snap, const Hos
                        {"out", levelJson(advance(nodeOut_[n.id], n.output, nowMs))},
                        {"cpu", {{"meanUs", meanUs}, {"maxUs", maxUs}}},
                        {"meters", std::move(meters)}};
+        if (!n.modIds.empty()) {
+            json mods = json::object();
+            for (std::size_t m = 0; m < n.mods.size() && m < n.modIds.size(); ++m) {
+                // Full precision: a driven knob is drawn from it.
+                mods[n.modIds[m]] = std::isfinite(n.mods[m]) ? static_cast<double>(n.mods[m]) : 0.0;
+            }
+            nodes[n.id]["mods"] = std::move(mods);
+        }
     }
     msg["nodes"] = std::move(nodes);
     const double budgetUs = host.sampleRate > 0.0 ? host.bufferFrames / host.sampleRate * 1e6 : 0.0;

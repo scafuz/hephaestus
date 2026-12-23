@@ -7,7 +7,8 @@
 //   "version": 1,
 //   "io": { "inputs": 8, "outputs": 8 },
 //   "nodes": [ { "id": "drive-01", "type": "hep.gain",
-//                "config": { "channels": 2 }, "params": { "gain_db": -6 } } ],
+//                "config": { "channels": 2 }, "params": { "gain_db": -6 },
+//                "sidechain": { "gain_db": { "source": "comp", "in": [0, 127], "out": [40, 127] } } } ],
 //   "connections": [ { "from": "in:0", "to": "drive-01:0", "gainDb": 0 },
 //                    { "from": "drive-01:0", "to": "out:0" } ]
 // }

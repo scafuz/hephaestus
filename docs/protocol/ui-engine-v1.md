@@ -87,6 +87,8 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 - `group`: sezione del pannello (`""` = principale, poi per esempio "Tone" o "Advanced"), nell'ordine di dichiarazione.
 - `meters`: valori propri del modulo (riduzione di guadagno, cent del tuner…), letti in `telemetry.nodes[id].meters`. `kind` è `level`, `gainReduction` o `value`.
 - `assets`: i file che il modulo può usare, `[{ id, name, kind, description }]` con `kind` `ir` o `nam`. Nel grafo un nodo li cita con `"assets": { "<id dello slot>": "sha256:…" }`; un id sconosciuto, di un altro tipo o senza archivio dà un errore su `/nodes/<i>/assets/<slot>` ([ADR-0003](../adr/0003-ampli-ir-nam-asset.md)). Senza il suo file il modulo funziona lo stesso (di solito lascia passare il segnale).
+
+**Sidechain.** Un parametro può seguire il livello d'uscita di un blocco del grafo: sul nodo, `"sidechain": { "<parametro>": { "source": "<id blocco>", "in": [min, max], "out": [min, max] } }`. Il livello della sorgente (picco, attacco 5 ms, rilascio 120 ms) si legge su una scala 0..127, dove 0 = −60 dBFS o meno e 127 = 0 dBFS. La finestra `in` di quella scala si stende su `out`, anch'esso 0..127, che copre la corsa del parametro come la mostra la manopola: curva logaritmica per Hz e ms, scatti, scelte degli enum. Con `out` decrescente l'effetto si inverte. `in` mancante o `out` mancante valgono `[0, 127]`; serve `in[0] < in[1]`. La sorgente può essere a valle del parametro o il blocco stesso: legge allora il livello del blocco audio precedente. Al massimo 64 sidechain per grafo; i trigger non si agganciano. Finché il sidechain c'è, `param.set` su quel parametro aggiorna solo il valore salvato, che torna in vigore quando lo si toglie. Errori su `/nodes/<i>/sidechain/<parametro>`.
 - Testi (`name`, `description`, etichette `enumLabels`, `group`, `category`): sempre in inglese, la lingua sorgente. Non vanno mostrati così come sono in un'interfaccia localizzata: la UI li traduce per chiave (tipo, id del parametro, etichetta inglese) con `ui/locales/<lingua>/nodes.js`, vedi [docs/i18n.md](../i18n.md). Gli `id` e le etichette inglesi sono quindi parte dell'API: rinominarli richiede di aggiornare le traduzioni (il test del catalogo lo segnala).
 
 **`setup`**: device negoziato e porte, con `channel: null` se la porta non è collegata su quel device (ADR-0002). In simulazione è un device virtuale con le porte del grafo.
@@ -113,6 +115,7 @@ Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al ma
 
 - Livelli in dBFS, con il silenzio a −120. `peak` è il massimo dall'invio precedente; `rms` è calcolato su 300 ms; `hold` tiene il picco per 2 s; `clips` conta i blocchi in clip dall'ultimo reset.
 - `cpu` è per nodo: media per blocco e massimo nell'ultimo secondo, in µs.
+- `mods` c'è solo sui nodi con parametri agganciati a un sidechain: `{ "<parametro>": valore }`, il valore che il parametro ha ora, in unità del parametro.
 - `host.maxCallbackUs` va confrontato con `budgetUs`. I target della spec sono P99.9 ≤ 70 % e massimo ≤ 90 %.
 
 ## Provarlo

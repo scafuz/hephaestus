@@ -4,6 +4,7 @@
 #include "hep/engine/node.hpp"
 #include "hep/engine/telemetry.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -34,6 +35,7 @@ public:
     // may alias (in-place hosts). Missing host inputs read as silence; host
     // outputs beyond numOutputs() are left untouched (the Engine clears them).
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept;
+    // A parameter that follows a sidechain ignores this until the route is removed.
     void setParam(ParamAddress address, double value) noexcept;
 
     // --- any thread (immutable after compilation) -------------------------
@@ -79,10 +81,22 @@ private:
         std::uint32_t firstOutputBuffer = 0;
         std::uint32_t numInputs = 0;
         std::uint32_t numOutputs = 0;
+        std::uint32_t firstRoute = 0; // sidechains driving this node's parameters
+        std::uint32_t numRoutes = 0;
+    };
+    // A parameter of a node that follows another node's level (sidechain.hpp).
+    struct SidechainRoute {
+        std::uint32_t source = 0; // node slot
+        std::uint32_t param = 0;
+        SidechainMap map;
+        double last = -1.0e300; // last value sent to the node
     };
 
     const float* resolveInput(const InputPlan& plan, std::uint32_t frames) noexcept;
     float* buffer(std::uint32_t index) noexcept;
+    void applySidechains(NodeSlot& slot) noexcept;
+    void followLevel(std::uint32_t slot, std::uint32_t frames) noexcept;
+    bool isDriven(ParamAddress address) const noexcept;
 
     static constexpr std::uint32_t kSilenceBuffer = 0;
 
@@ -104,6 +118,10 @@ private:
     std::vector<const float*> nodeInPtrs_;      // scratch pointer arrays for Node::process
     std::vector<float*> nodeOutPtrs_;
     std::unique_ptr<NodeTelemetry[]> telemetry_; // one per node, written by the audio thread
+    std::vector<SidechainRoute> routes_;         // grouped by target slot
+    std::vector<float> envelopes_;               // per slot: followed output level (sources only)
+    std::vector<std::uint8_t> isSource_;         // per slot
+    std::unique_ptr<std::atomic<float>[]> routeValues_; // per route: value now, for telemetry
 };
 
 struct CompileResult {

@@ -62,6 +62,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
             nodeOutPtrs_[k] = buffer(slot.firstOutputBuffer + k);
         }
+        applySidechains(slot);
         const auto started = Clock::now();
         slot.node->process(nodeCtx, ConstAudioBus{nodeInPtrs_.data(), slot.numInputs},
                            AudioBus{nodeOutPtrs_.data(), slot.numOutputs});
@@ -70,6 +71,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         t.timing.add(static_cast<std::uint64_t>(std::max<std::int64_t>(elapsed, 0)));
         t.input.add(nodeInPtrs_.data(), slot.numInputs, frames);
         t.output.add(nodeOutPtrs_.data(), slot.numOutputs, frames);
+        if (isSource_[n] != 0) followLevel(static_cast<std::uint32_t>(n), frames);
     }
 
     const std::uint32_t outs = std::min(numOutputs_, out.numChannels);
@@ -82,8 +84,44 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
     }
 }
 
+void CompiledGraph::applySidechains(NodeSlot& slot) noexcept {
+    const auto& params = slot.node->descriptor().params;
+    for (std::uint32_t r = slot.firstRoute; r < slot.firstRoute + slot.numRoutes; ++r) {
+        SidechainRoute& route = routes_[r];
+        const ParamDescriptor& p = params[route.param];
+        const double value = sidechainValue(p, route.map, static_cast<double>(envelopes_[route.source]));
+        if (value == route.last) continue; // nodes may recompute coefficients on every set
+        route.last = value;
+        slot.node->setParam(route.param, value);
+        routeValues_[r].store(static_cast<float>(value), std::memory_order_relaxed);
+    }
+}
+
+// Peak of the block, then a fast-attack / slow-release follower.
+void CompiledGraph::followLevel(std::uint32_t n, std::uint32_t frames) noexcept {
+    const NodeSlot& slot = nodes_[n];
+    float peak = 0.0f;
+    for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
+        const float* x = readPtrs_[slot.firstOutputBuffer + k];
+        for (std::uint32_t i = 0; i < frames; ++i) peak = std::max(peak, std::fabs(x[i]));
+    }
+    if (!std::isfinite(peak)) peak = 0.0f;
+    float& env = envelopes_[n];
+    const double ms = peak > env ? kSidechainAttackMs : kSidechainReleaseMs;
+    const double coeff = 1.0 - std::exp(-static_cast<double>(frames) * 1000.0 / (ms * sampleRate_));
+    env += static_cast<float>(coeff) * (peak - env);
+}
+
+bool CompiledGraph::isDriven(ParamAddress address) const noexcept {
+    const NodeSlot& slot = nodes_[address.nodeIndex];
+    for (std::uint32_t r = slot.firstRoute; r < slot.firstRoute + slot.numRoutes; ++r) {
+        if (routes_[r].param == address.paramIndex) return true;
+    }
+    return false;
+}
+
 void CompiledGraph::setParam(ParamAddress address, double value) noexcept {
-    if (address.nodeIndex >= nodes_.size() || !std::isfinite(value)) {
+    if (address.nodeIndex >= nodes_.size() || !std::isfinite(value) || isDriven(address)) {
         return;
     }
     Node& node = *nodes_[address.nodeIndex].node;
@@ -126,11 +164,16 @@ NodeReading CompiledGraph::readNode(std::uint32_t nodeIndex) const {
     const NodeDescriptor& d = nodeDescriptor(nodeIndex);
     const Node& node = *nodes_[nodeIndex].node;
     NodeTelemetry& t = telemetry_[nodeIndex];
-    NodeReading r{nodes_[nodeIndex].id, d.typeId, t.input.read(), t.output.read(), t.timing.read(), {}, {}};
+    NodeReading r{nodes_[nodeIndex].id, d.typeId, t.input.read(), t.output.read(), t.timing.read(), {}, {}, {}, {}};
     const std::size_t count = std::min<std::size_t>(d.meters.size(), kMaxNodeMeters);
     for (std::size_t m = 0; m < count; ++m) {
         r.meterIds.push_back(d.meters[m].id);
         r.meters.push_back(node.meter(static_cast<std::uint32_t>(m)));
+    }
+    const NodeSlot& slot = nodes_[nodeIndex];
+    for (std::uint32_t k = slot.firstRoute; k < slot.firstRoute + slot.numRoutes; ++k) {
+        r.modIds.push_back(d.params[routes_[k].param].id);
+        r.mods.push_back(routeValues_[k].load(std::memory_order_relaxed));
     }
     return r;
 }

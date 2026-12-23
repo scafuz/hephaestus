@@ -8,6 +8,7 @@
 // explicit gain: there is no implicit +6 dB summing.
 
 #include "hep/engine/node_registry.hpp"
+#include "hep/engine/sidechain.hpp"
 
 #include <cstdint>
 #include <map>
@@ -34,6 +35,7 @@ struct NodeSpec {
     NodeConfig config;
     std::map<std::string, double, std::less<>> params; // plain values; missing → default
     std::map<std::string, std::string, std::less<>> assets = {}; // slot id → asset id ("sha256:…")
+    std::map<std::string, SidechainSpec, std::less<>> sidechains = {}; // param id → its sidechain
 };
 
 struct Connection {

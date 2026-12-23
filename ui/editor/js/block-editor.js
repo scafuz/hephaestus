@@ -4,7 +4,9 @@
  * parameter; a live visualisation with IN / GR-or-LFO / OUT meters; knobs for
  * continuous parameters and button groups for the options; A/B compare and
  * "reset model" in the footer. Opens on double click on a block or from the
- * inspector. Plain script: window.HepBlockEditor.
+ * inspector. The Sidechain button (only here) picks a control to hook to a
+ * block's output level, or edits / removes a hook (sidechain-panel.js).
+ * Plain script: window.HepBlockEditor.
  */
 (function (global) {
   'use strict';
@@ -19,7 +21,8 @@
 
   /**
    * @param {{client: object, setParam(node: string, p: string, v: number): void, budgetUs(): number,
-   *          bpm(): number, toast(text: string): void,
+   *          bpm(): number, toast(text: string): void, graph(): object, typeName(type: string): string,
+   *          setSidechain(node: string, param: string, route: (object|null)): Promise<void>,
    *          presetBar(node: string, local: {valueOf(id: string): number, set(id: string, v: number): void}): ({root: HTMLElement, refresh(): void}|null)}} api
    */
   function create(api) {
@@ -29,7 +32,11 @@
     let raf = 0;
     let lastFrame = 0;
 
-    const valueOf = (id) => (view.live.has(id) ? view.live.get(id) : api.client.valueOf(view.nodeId, id));
+    const Sc = global.HepSidechain;
+    // A hooked parameter shows what the sidechain makes of it now (telemetry), else its own value.
+    // Telemetry may lag a removed hook by a frame: only a parameter the graph still hooks counts.
+    const driven = (id) => (Sc.routeOf(view.node, id) && view.tele && view.tele.mods && Object.hasOwn(view.tele.mods, id) ? view.tele.mods[id] : undefined);
+    const valueOf = (id) => (view.live.has(id) ? view.live.get(id) : driven(id) ?? api.client.valueOf(view.nodeId, id));
     const paramOf = (id) => view.d.params.find((q) => q.id === id);
     const p = (id, fallback) => (paramOf(id) ? valueOf(id) : fallback);
     // The engine's enum label (for logic) and the translated one (for display).
@@ -82,6 +89,10 @@
       for (const q of d.params) {
         if (q.id === MODEL_PARAM) continue;
         const c = control(q, (v) => set(q.id, v));
+        if (Sc.canDrive(q)) {
+          c.root.dataset.param = q.id;
+          c.root.append(el('button', { class: 'sc-badge', type: 'button', text: 'SC', hidden: true, onclick: () => openSidechain(q.id) }));
+        }
         controls.set(q.id, c);
         if (q.type === 'continuous') {
           if (q.group) c.root.append(el('span', { class: 'grp', text: q.group }));
@@ -91,6 +102,61 @@
         }
       }
       return { knobs, opts, controls };
+    }
+
+    // --- sidechain ---------------------------------------------------------------
+    function setAssign(on) {
+      view.assign = on;
+      dlg.classList.toggle('sc-assign', on);
+      view.scBtn.setAttribute('aria-pressed', String(on));
+      view.scBtn.classList.toggle('on', on);
+      if (on) api.toast(t('sidechain.pick'));
+    }
+
+    /** While picking, a press on a control chooses it instead of moving it. */
+    function pickControl(e) {
+      if (!view || !view.assign) return;
+      const host = e.target.closest('[data-param]');
+      if (!host) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === 'click') openSidechain(host.dataset.param);
+    }
+
+    function openSidechain(paramId) {
+      const q = paramOf(paramId);
+      if (!q) return;
+      setAssign(false);
+      const g = api.graph();
+      const sources = g.nodes.map((n) => ({ id: n.id, label: `${n.id} · ${api.typeName(n.type)}` }));
+      const done = () => closeSidechain();
+      view.panel = global.HepSidechainPanel.create({
+        nodeId: view.nodeId, param: q, route: Sc.routeOf(view.node, paramId), sources,
+        initial: Sc.initialRoute(g, view.nodeId, q, api.client.valueOf(view.nodeId, paramId)),
+        apply: (route) => api.setSidechain(view.nodeId, paramId, route).then(done),
+        remove: () => api.setSidechain(view.nodeId, paramId, null).then(done),
+        close: done,
+      });
+      view.scHost.replaceChildren(view.panel.root);
+      view.panel.update(api.client.state.telemetry);
+    }
+
+    function closeSidechain() {
+      if (!view) return;
+      view.panel = null;
+      view.scHost.replaceChildren();
+    }
+
+    /** SC badge and highlight on every hooked control. */
+    function markDriven() {
+      for (const [id, c] of view.ctl.controls) {
+        const route = Sc.routeOf(view.node, id);
+        c.root.classList.toggle('sc-on', !!route);
+        const badge = c.root.querySelector(':scope > .sc-badge');
+        if (!badge) continue;
+        badge.hidden = !route;
+        badge.title = route ? t('sidechain.badgeTitle', { source: route.source }) : '';
+      }
     }
 
     // --- A/B ------------------------------------------------------------------
@@ -122,6 +188,13 @@
         set: (id, v) => set(id, v),
       }) : null;
       const abBtn = el('button', { class: 'mbtn', type: 'button', text: t('editor.compare', { slot: 'A' }), onclick: toggleAB });
+      const scBtn = el('button', { class: 'mbtn sc-toggle', type: 'button', text: t('sidechain.button'), title: t('sidechain.buttonTitle'), 'aria-pressed': 'false',
+        onclick: () => setAssign(!view.assign) });
+      const scHost = el('div', { class: 'sc-host' });
+      for (const box of [ctl.knobs, ctl.opts]) {
+        box.addEventListener('pointerdown', pickControl, true);
+        box.addEventListener('click', pickControl, true);
+      }
       dlg.replaceChildren(
         el('div', { class: 'brushed be-head' },
           el('div', { class: 'screw' }),
@@ -132,16 +205,20 @@
           presets ? presets.root : '',
           model ? model.root : el('span', { class: 'model-text', text: d.description }),
           el('div', { class: 'be-row' }, vizHost, m.root),
+          scHost,
           ctl.knobs,
           ctl.opts.childElementCount ? ctl.opts : ''),
         el('div', { class: 'be-footer' }, foot, el('div', { class: 'spacer' }),
+          scBtn,
           abBtn,
           el('button', { class: 'mbtn', type: 'button', text: t('editor.reset'), title: t('editor.resetTitle'), onclick: resetModel }),
           el('button', { class: 'mbtn primary', type: 'button', text: t('editor.close'), onclick: close })));
       view = {
         nodeId: node.id, node, d, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
         live: new Map(), history: { gr: [] }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
+        scBtn, scHost, panel: null, assign: false,
       };
+      dlg.classList.remove('sc-assign');
       dlg.setAttribute('aria-label', t('editor.dialogLabel', { name: d.name }));
       refresh();
       if (!dlg.open) dlg.showModal();
@@ -151,13 +228,14 @@
     function close() {
       if (dlg.open) dlg.close();
     }
-    dlg.addEventListener('close', () => { view = null; cancelAnimationFrame(raf); raf = 0; });
+    dlg.addEventListener('close', () => { dlg.classList.remove('sc-assign'); view = null; cancelAnimationFrame(raf); raf = 0; });
     dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // backdrop
 
     function refresh() {
       if (!view) return;
       if (view.model) view.model.refresh();
       if (view.presets) view.presets.refresh();
+      markDriven();
       for (const [id, c] of view.ctl.controls) if (!c.isActive()) c.refresh(valueOf(id));
       const synced = p('sync', 0) >= 0.5;
       // The knob that sync replaces: LFO rate, delay time or reverb pre-delay.
@@ -186,7 +264,12 @@
       if (!view) return;
       const n = Object.hasOwn(tele.nodes, view.nodeId) ? tele.nodes[view.nodeId] : null;
       view.tele = n;
+      if (view.panel) view.panel.update(tele);
       if (!n) return;
+      if (n.mods) for (const id of Object.keys(n.mods)) {
+        const c = view.ctl.controls.get(id);
+        if (c && !c.isActive() && !view.live.has(id)) c.refresh(n.mods[id]);
+      }
       view.m.inM.set(n.in);
       view.m.outM.set(n.out);
       const gr = n.meters.gr;
