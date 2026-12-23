@@ -175,6 +175,7 @@ json deviceJson(const audio::DeviceInfo& d) {
             {"outputs", d.outputChannels},
             {"fullDuplex", d.isFullDuplex()},
             {"sampleRates", rates},
+            {"commonSampleRates", audio::commonSampleRates(d)},
             {"currentSampleRate", d.currentSampleRate},
             {"bufferFrames", {{"min", d.minBufferFrames}, {"max", d.maxBufferFrames}, {"current", d.currentBufferFrames}}},
             {"declaredLatencyFrames",

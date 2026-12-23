@@ -166,6 +166,12 @@
       tempo() { return (state.graph && state.graph.graph.tempo) || DEFAULT_TEMPO_BPM; },
       setTempo(bpm) { return request({ type: 'tempo.set', bpm }); },
       resetPeaks() { return request({ type: 'telemetry.reset' }); },
+      // Audio devices the engine can switch to: the ack carries
+      // { devices, current, currentInput, inputsFromFile } (see docs/protocol).
+      listDevices() { return request({ type: 'device.list' }); },
+      // fields: { device, inputDevice?, sampleRate? (null = auto), bufferFrames? }. On success every
+      // client gets hello, setup and graph again; the ack carries the engine's notes.
+      selectDevice(fields) { return request(Object.assign({ type: 'device.select' }, fields)); },
       // IR (.wav) or NAM model (.nam) into the engine's store; data is base64.
       // The ack carries { asset, existed }; every client then gets 'assets'.
       // placement: { category, collection } (optional).

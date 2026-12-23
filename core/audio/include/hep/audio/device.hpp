@@ -6,7 +6,9 @@
 //
 // Policy (spec §2.2, §3.1):
 //  - one full-duplex device; no aggregate of independent clocks by default;
-//  - the requested sample rate must be supported natively: never a silent SRC;
+//  - the engine runs at the device's own rate: never a silent SRC. The requested
+//    rate is a preference; a device without it runs at its closest native rate
+//    (with a note) unless the request is strict;
 //  - the buffer size is adapted to the device range, with an explicit note;
 //  - channel counts are what the device really exposes, never assumed.
 
@@ -53,11 +55,15 @@ struct DeviceInfo {
 
 struct StreamRequest {
     std::string device; // exact UID, or case-insensitive part of the name; empty = automatic
-    double sampleRate = 48000.0;
+    double sampleRate = 0.0; // preferred rate; 0 = automatic (48 kHz when the device has it)
     std::uint32_t bufferFrames = 32;
     // Inputs are not used (they come from a file): any device with outputs
     // will do, e.g. built-in speakers or headphones. inputChannels becomes 0.
     bool outputOnly = false;
+    bool strictRate = false; // true: a device without sampleRate is an error, not a fallback
+    // Inputs from another device than `device` (which then provides the
+    // outputs): the two are paired. Empty or equal to `device` = one device.
+    std::string inputDevice{};
 };
 
 struct StreamConfig {
@@ -74,9 +80,26 @@ struct DeviceSelection {
     std::vector<Diagnostic> notes; // warnings about adaptations and choices made
 };
 
+inline constexpr double kPreferredSampleRate = 48000.0;
+
+// Rate the engine should run a device at: `wanted` if the device has it, else
+// (automatic or missing) 48 kHz, the device's current rate, then the closest
+// common rate it offers. 0 when the device reports no usable rate.
+double chooseSampleRate(const DeviceInfo& device, double wanted);
+
+// The common rates (8 kHz…384 kHz) the device offers, ascending; its current
+// rate when it reports none of them. What a UI lists.
+std::vector<double> commonSampleRates(const DeviceInfo& device);
+
+// An input device and an output device run as one (macOS pairs them in an
+// aggregate, the output device as clock, the input drift-compensated): the
+// pair's channels, the common rates both offer, the buffer range both accept.
+// uid "pair:<input uid>|<output uid>", transport "Aggregate".
+DeviceInfo pairDevices(const DeviceInfo& input, const DeviceInfo& output);
+
 // Chooses a device and negotiates the stream. Automatic choice: full-duplex
-// devices supporting the sample rate, preferring non-aggregate devices with
-// the most channels, then the system default.
+// devices, preferring non-aggregate devices with the most channels, then those
+// offering the requested rate, then the system default.
 DeviceSelection selectDevice(const std::vector<DeviceInfo>& devices, const StreamRequest& request);
 
 } // namespace hep::audio

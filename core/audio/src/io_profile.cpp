@@ -280,4 +280,17 @@ std::vector<Diagnostic> checkGraphAgainstMap(const GraphDesc& graph, const Chann
     return out;
 }
 
+ChannelMap shiftMap(const ChannelMap& map, std::uint32_t inputOffset, std::uint32_t outputOffset) {
+    const auto shift = [](std::vector<std::int32_t> channels, std::uint32_t offset) {
+        for (auto& c : channels) {
+            if (c != ChannelMap::kUnbound) c += static_cast<std::int32_t>(offset);
+        }
+        return channels;
+    };
+    ChannelMap out = map;
+    out.inputs = shift(map.inputs, inputOffset);
+    out.outputs = shift(map.outputs, outputOffset);
+    return out;
+}
+
 } // namespace hep::audio

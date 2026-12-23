@@ -11,8 +11,13 @@
 #include "hep/audio/port_router.hpp"
 #include "hep/audio/safety_ramp.hpp"
 
+#include <memory>
 #include <optional>
 #include <vector>
+
+#if defined(__APPLE__)
+#include "hep/coreaudio/coreaudio.hpp"
+#endif
 
 namespace hep::cli {
 
@@ -30,14 +35,24 @@ struct Setup {
     audio::StreamConfig config;
     audio::ChannelMap map;
     std::vector<Diagnostic> notes;
+    // Inputs and outputs on two devices: the aggregate joining them. Must
+    // outlive the stream opened on config.device.
+    std::unique_ptr<coreaudio::PairedDevice> pair;
 };
 
-// Device selection (--device, --sr, --block), profiles (--profiles) and
-// overrides (--map). Prints diagnostics; empty on failure.
+// Device selection (--device, --sr, --strict-sr, --block), profiles (--profiles)
+// and overrides (--map). Prints diagnostics; empty on failure.
 // outputOnly: inputs come from a file, any device with outputs will do;
-// defaultRate applies when --sr is not given.
+// defaultRate applies when --sr is not given (0 = automatic: 48 kHz when the
+// device has it, else its own rate).
 std::optional<Setup> resolveSetup(const Args& args, std::uint32_t graphInputs, std::uint32_t graphOutputs,
-                                  bool outputOnly = false, double defaultRate = 48000.0);
+                                  bool outputOnly = false, double defaultRate = 0.0);
+
+// Same, for an explicit request (runtime device changes): only profiles and
+// --map come from args. Errors are printed and appended to `errors`. With
+// request.inputDevice set (exact uids), the two devices are paired.
+std::optional<Setup> negotiateSetup(const Args& args, const audio::StreamRequest& request, std::uint32_t graphInputs,
+                                    std::uint32_t graphOutputs, std::vector<Diagnostic>& errors);
 
 #endif
 

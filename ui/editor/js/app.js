@@ -177,6 +177,7 @@
 
   const files = window.HepAssetManager.create({ client, toast, describeError });
   const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast });
+  const audio = window.HepAudioPanel.create({ client, toast, describeError });
   function browseAssets(nodeId, slot) {
     files.open({ kind: slot.kind, slotName: slot.name, current: Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === nodeId), slot.id),
       onPick: (id) => setAsset(nodeId, slot.id, id) });
@@ -358,10 +359,11 @@
     .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn').lastChild.textContent = t('status.disconnected'); })
     .on('hello', (h) => {
       $('st-mode').textContent = t(h.mode === 'sim' ? 'status.sim' : 'status.live');
-      $('st-device').textContent = h.device || '—';
+      $('st-device').textContent = h.mode === 'sim' ? t('audio.simulation') : (h.device || '—');
+      audio.onStream();
     })
     .on('catalog', () => { renderLibrary(); renderGraph(); })
-    .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); })
+    .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); audio.onStream(); })
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
@@ -413,6 +415,7 @@
   $('btn-open').onclick = () => $('file-open').click();
   $('btn-files').onclick = () => files.open();
   $('btn-rigs').onclick = () => rigs.open();
+  $('btn-audio').onclick = () => audio.open();
   $('file-open').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';

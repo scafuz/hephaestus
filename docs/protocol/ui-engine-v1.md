@@ -50,13 +50,15 @@ Codici d'errore: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`,
 | `preset.list` | | Rinvia `presets`. |
 | `telemetry.reset` | | Azzera i contatori di clip e il peak-hold. |
 | `tempo.set` | `bpm` | Tempo globale (30–300 BPM, limitato). L'ack porta il valore applicato; a tutti arriva `tempo`. Si salva nel grafo (`"tempo"`, facoltativo, default 120). Il grafo ha anche un `"name"` facoltativo (stringa, al massimo 64 byte senza caratteri di controllo, spazi ai lati tolti) che torna nel messaggio `graph`. |
+| `device.list` | | L'`ack` porta `devices` (i documenti dei device come `setup.device`, con in più `commonSampleRates`, le frequenze comuni che offre, in ordine), `current` (uid del device delle uscite), `currentInput` (uid di quello degli ingressi; `""` se gli ingressi vengono da un file) e `inputsFromFile` (percorso o `null`). Il primo è sempre la simulazione, uid `hep.sim`, con le porte del grafo e qualunque frequenza tra 8 e 192 kHz. |
+| `device.select` | `device` (uid delle uscite, o `hep.sim`), opzionali `inputDevice` (uid degli ingressi se diverso: i due vengono uniti), `sampleRate` (Hz; `null` o assente = automatica), `bufferFrames` (`null` o assente = quello attuale) | Ferma lo stream, apre quello chiesto, ricompila il grafo corrente (valori live compresi) per la nuova frequenza e il nuovo buffer, riparte. La frequenza è una preferenza: se il device non la offre si usa la più vicina, con una nota. L'`ack` porta `notes` (gli adattamenti fatti); tutti i client ricevono `hello`, `setup` e `graph`. Se non si può aprire: `error` `device_unavailable` con `diagnostics`, e riparte lo stream di prima (o la simulazione). `unsupported` se il server non può cambiare device. |
 | `ping` | | `pong` |
 
 Per le manopole il client JS accorpa i `param.set` dello stesso parametro (al massimo uno ogni 16 ms): basta chiamare `setParam` a ogni movimento.
 
 ### Server → client
 
-**`hello`**: `protocol`, `server`, `mode` (`live` o `sim`), `device`, `sampleRate`, `bufferFrames`.
+**`hello`**: `protocol`, `server`, `mode` (`live`, `play` con gli ingressi da file, o `sim`), `device`, `sampleRate`, `bufferFrames`. Viene rimandato, con `setup` e `graph`, ogni volta che lo stream cambia: per `device.select`, o perché il device è stato scollegato (si passa alla simulazione) o ha cambiato frequenza (la si segue).
 
 **`assets`**: `assets[]`, i file dell'archivio: `id` (`sha256:…`), `kind` (`ir` o `nam`), `name`, `bytes`, `sampleRate`, per le IR `channels` e `seconds`, per i NAM `metadata` (`architecture`, `version`, `name`, `modeled_by`, `gear_make`, `gear_model`, `gear_type`, `tone_type`, `loudness`, `gain`, `input_level_dbu`, `output_level_dbu`, quando presenti). Arriva nel benvenuto e dopo ogni import.
 
@@ -124,4 +126,4 @@ $CLI serve configs/graphs/b0-gain-8x8.json                # con il device (vedi 
 
 ## Previsto nelle prossime versioni
 
-Messaggi aggiuntivi, che non rompono la v1: preset dell'intero grafo, scene, bypass per nodo con crossfade, mapping e learn MIDI, `setup.select` / `profile.save` per la pagina Setup audio, alias delle porte, telemetria di analisi (LUFS, spettro).
+Messaggi aggiuntivi, che non rompono la v1: preset dell'intero grafo, scene, bypass per nodo con crossfade, mapping e learn MIDI, `profile.save` e la mappatura delle porte dalla pagina Audio, alias delle porte, telemetria di analisi (LUFS, spettro).

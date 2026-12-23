@@ -71,8 +71,10 @@ const audio::IoProfile* pickProfile(const std::vector<audio::IoProfile>& profile
     return matches.empty() ? nullptr : matches.front();
 }
 
-std::optional<audio::ChannelMap> resolveMap(const Args& args, const audio::StreamConfig& cfg,
-                                            std::uint32_t graphInputs, std::uint32_t graphOutputs, bool outputOnly) {
+// Errors go to `errors`, mapping warnings to `notes`; both are printed too.
+std::optional<audio::ChannelMap> resolveMap(const Args& args, const audio::StreamConfig& cfg, std::uint32_t graphInputs,
+                                            std::uint32_t graphOutputs, bool outputOnly, std::vector<Diagnostic>& errors,
+                                            std::vector<Diagnostic>& notes) {
     const auto profiles = loadProfilesFor(args);
     auto built = audio::buildChannelMap(pickProfile(profiles, cfg.device), graphInputs, graphOutputs,
                                         cfg.inputChannels, cfg.outputChannels);
@@ -81,12 +83,14 @@ std::optional<audio::ChannelMap> resolveMap(const Args& args, const audio::Strea
         const auto overrides = audio::parsePortOverrides(spec, parseErrors);
         if (!parseErrors.empty()) {
             printDiagnostics("map", parseErrors);
+            errors.insert(errors.end(), parseErrors.begin(), parseErrors.end());
             return std::nullopt;
         }
         built = audio::applyOverrides(*built.map, overrides, cfg.inputChannels, cfg.outputChannels);
     }
     if (!built.map) {
         printDiagnostics("mapping", built.errors);
+        errors.insert(errors.end(), built.errors.begin(), built.errors.end());
         return std::nullopt;
     }
     // With inputs from a file, unconnected device inputs are expected: not worth a warning.
@@ -95,25 +99,126 @@ std::optional<audio::ChannelMap> resolveMap(const Args& args, const audio::Strea
         if (!(outputOnly && w.path == "/inputs")) warnings.push_back(std::move(w));
     }
     printDiagnostics("mapping", warnings);
+    notes.insert(notes.end(), warnings.begin(), warnings.end());
     return std::move(built.map);
 }
 
 } // namespace
 
 
-std::optional<Setup> resolveSetup(const Args& args, std::uint32_t graphInputs, std::uint32_t graphOutputs,
-                                  bool outputOnly, double defaultRate) {
-    const audio::StreamRequest request{args.text("device", ""), args.number("sr", defaultRate),
-                                       args.uint("block", outputOnly ? 256 : 32, 1, 8192), outputOnly};
-    auto selection = audio::selectDevice(coreaudio::enumerateDevices(), request);
+namespace {
+
+std::optional<std::vector<audio::DeviceInfo>> listDevices(std::vector<Diagnostic>& errors) {
+    try {
+        return coreaudio::enumerateDevices();
+    } catch (const std::exception& e) {
+        errors.push_back({Diagnostic::Severity::Error, "/device", std::string("cannot list devices: ") + e.what()});
+        printDiagnostics("device", errors);
+        return std::nullopt;
+    }
+}
+
+// Exact uid, else the one device with that direction whose name contains `wanted`.
+const audio::DeviceInfo* pick(const std::vector<audio::DeviceInfo>& devices, const std::string& wanted, bool input,
+                              std::vector<Diagnostic>& errors) {
+    const auto has = [input](const audio::DeviceInfo& d) { return (input ? d.inputChannels : d.outputChannels) > 0; };
+    const char* role = input ? "input" : "output";
+    const audio::DeviceInfo* found = nullptr;
+    int matches = 0;
+    for (const auto& d : devices) {
+        if (d.uid == wanted) {
+            if (has(d)) return &d;
+            errors.push_back({Diagnostic::Severity::Error, "/device", "'" + d.name + "' has no " + role + "s"});
+            return nullptr;
+        }
+        if (has(d) && d.name.find(wanted) != std::string::npos) {
+            found = &d;
+            ++matches;
+        }
+    }
+    if (matches == 1) return found;
+    errors.push_back({Diagnostic::Severity::Error, "/device",
+                      (matches == 0 ? "no " : "more than one ") + std::string(role) + " device matches '" + wanted + "'"});
+    return nullptr;
+}
+
+// Inputs from one device, outputs to another: negotiated on the pair's shared
+// rates and buffers, mapped on each half, then opened as a private aggregate.
+std::optional<Setup> negotiatePair(const Args& args, const audio::StreamRequest& request, std::uint32_t graphInputs,
+                                   std::uint32_t graphOutputs, std::vector<Diagnostic>& errors) {
+    const auto devices = listDevices(errors);
+    if (!devices) return std::nullopt;
+    const auto* in = pick(*devices, request.inputDevice, true, errors);
+    const auto* out = pick(*devices, request.device, false, errors);
+    if (in == nullptr || out == nullptr) {
+        printDiagnostics("device", errors);
+        return std::nullopt;
+    }
+    if (in->uid == out->uid) { // one device after all: no aggregate
+        audio::StreamRequest single = request;
+        single.device = out->uid;
+        single.inputDevice.clear();
+        return negotiateSetup(args, single, graphInputs, graphOutputs, errors);
+    }
+    const audio::DeviceInfo pair = audio::pairDevices(*in, *out);
+    auto selection = audio::selectDevice({pair}, {pair.uid, request.sampleRate, request.bufferFrames, false, request.strictRate});
+    printDiagnostics("device", selection.notes);
+    if (!selection.config) {
+        if (audio::commonSampleRates(pair).empty()) {
+            selection.errors = {{Diagnostic::Severity::Error, "/sampleRate",
+                                 "'" + in->name + "' and '" + out->name + "' share no sample rate"}};
+        }
+        printDiagnostics("device", selection.errors);
+        errors.insert(errors.end(), selection.errors.begin(), selection.errors.end());
+        return std::nullopt;
+    }
+    std::vector<Diagnostic> notes = std::move(selection.notes);
+    auto map = resolveMap(args, *selection.config, graphInputs, graphOutputs, false, errors, notes);
+    if (!map) return std::nullopt;
+    Setup setup{*selection.config, {}, std::move(notes), nullptr};
+    try {
+        setup.pair = std::make_unique<coreaudio::PairedDevice>(in->uid, out->uid, setup.config.sampleRate);
+    } catch (const std::exception& e) {
+        errors.push_back({Diagnostic::Severity::Error, "/device", e.what()});
+        printDiagnostics("device", errors);
+        return std::nullopt;
+    }
+    setup.config.device = setup.pair->info();
+    setup.config.inputChannels = setup.config.device.inputChannels;
+    setup.config.outputChannels = setup.config.device.outputChannels;
+    setup.map = audio::shiftMap(*map, 0, setup.pair->outputOffset());
+    return setup;
+}
+
+} // namespace
+
+std::optional<Setup> negotiateSetup(const Args& args, const audio::StreamRequest& request, std::uint32_t graphInputs,
+                                    std::uint32_t graphOutputs, std::vector<Diagnostic>& errors) {
+    if (!request.inputDevice.empty() && request.inputDevice != request.device) {
+        return negotiatePair(args, request, graphInputs, graphOutputs, errors);
+    }
+    const auto devices = listDevices(errors);
+    if (!devices) return std::nullopt;
+    auto selection = audio::selectDevice(*devices, request);
     printDiagnostics("device", selection.notes);
     if (!selection.config) {
         printDiagnostics("device", selection.errors);
+        errors.insert(errors.end(), selection.errors.begin(), selection.errors.end());
         return std::nullopt;
     }
-    auto map = resolveMap(args, *selection.config, graphInputs, graphOutputs, outputOnly);
+    std::vector<Diagnostic> notes = std::move(selection.notes);
+    auto map = resolveMap(args, *selection.config, graphInputs, graphOutputs, request.outputOnly, errors, notes);
     if (!map) return std::nullopt;
-    return Setup{*selection.config, std::move(*map), std::move(selection.notes)};
+    return Setup{*selection.config, std::move(*map), std::move(notes), nullptr};
+}
+
+std::optional<Setup> resolveSetup(const Args& args, std::uint32_t graphInputs, std::uint32_t graphOutputs,
+                                  bool outputOnly, double defaultRate) {
+    const audio::StreamRequest request{args.text("device", ""), args.number("sr", defaultRate),
+                                       args.uint("block", outputOnly ? 256 : 32, 1, 8192), outputOnly,
+                                       args.text("strict-sr", "no") != "no", args.text("input-device", "")};
+    std::vector<Diagnostic> errors;
+    return negotiateSetup(args, request, graphInputs, graphOutputs, errors);
 }
 
 namespace {

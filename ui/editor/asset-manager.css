@@ -96,3 +96,23 @@ dialog #toast { z-index: 10; }
 .rig-chip.par { border-style: dashed; color: #7fd0ff; }
 .rig-load { font-size: 11px; padding: 4px 12px; }
 .rig-load.armed { background: var(--red); color: #fff; }
+
+/* Audio panel (audio-panel.js): device, rate and buffer while running. */
+.asset-manager.audio-panel { width: min(820px, 95vw); height: fit-content; max-height: 92vh; }
+.audio-panel .am-head .spacer { flex: 1; }
+.ap-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.ap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.ap-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ap-field[hidden] { display: none; }
+.ap-field .etch { font-size: 10px; color: var(--dim); }
+.ap-select, .ap-file { height: 34px; padding: 0 8px; font-size: 12px; color: var(--bright); min-width: 0; }
+.ap-file { display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-hint { margin: 0; min-height: 16px; font-size: 11px; color: var(--label); }
+.ap-hint.bad { color: var(--red); }
+.ap-actions { display: flex; align-items: center; gap: 12px; }
+.ap-actions .mbtn { height: 36px; padding: 0 22px; font-weight: 700; }
+.ap-actions .mbtn:disabled { opacity: .45; cursor: not-allowed; }
+.ap-running { flex: 1; margin: 0; font-size: 11px; color: var(--amber); }
+.ap-notes-box { display: flex; flex-direction: column; gap: 4px; }
+.ap-notes-box .etch { font-size: 10px; color: var(--dim); }
+.ap-notes { margin: 0; padding-left: 18px; font-size: 11px; color: var(--label); max-height: 140px; overflow: auto; }

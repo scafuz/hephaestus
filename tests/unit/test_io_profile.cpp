@@ -201,3 +201,12 @@ TEST(IoProfile, ReportsConnectionsToMissingPorts) {
     EXPECT_NE(warnings[0].message.find("AUX In L"), std::string::npos);
     EXPECT_EQ(warnings[1].path, "/connections/2/to");
 }
+
+TEST(ShiftMap, MovesBoundChannelsIntoACombinedDevice) {
+    const auto built = buildChannelMap(nullptr, 2, 2, 1, 2);
+    ASSERT_TRUE(built.map);
+    const ChannelMap shifted = shiftMap(*built.map, 0, 4);
+    EXPECT_EQ(shifted.inputs, (std::vector<std::int32_t>{0, ChannelMap::kUnbound}));
+    EXPECT_EQ(shifted.outputs, (std::vector<std::int32_t>{4, 5}));
+    EXPECT_EQ(shifted.inputNames, built.map->inputNames);
+}

@@ -124,3 +124,13 @@ TEST(DeviceJson, DuplicateProfileIdsInDirectoryAreRejected) {
     ASSERT_EQ(errors.size(), 1u);
     EXPECT_NE(errors[0].message.find("duplicate profile id"), std::string::npos);
 }
+
+TEST(DeviceJson, DeviceListCarriesTheCommonRatesEachDeviceOffers) {
+    audio::DeviceInfo d;
+    d.uid = "x";
+    d.name = "Range";
+    d.inputChannels = d.outputChannels = 2;
+    d.sampleRates = {{44100, 44100}, {88200, 96000}};
+    const auto j = nlohmann::json::parse(devicesToJson({d}));
+    EXPECT_EQ(j["devices"][0]["commonSampleRates"], nlohmann::json::array({44100.0, 88200.0, 96000.0}));
+}

@@ -138,12 +138,18 @@ commands:
   tones <out.wav> [--channels 8] [--seconds 2] [--sr 48000] [--format s24]
                                       fixture: distinct tone + staggered impulse per channel
   devices                             real devices: channels, rates, buffers, mapping in use
-  run <graph.json> [--device <uid|name>] [--sr 48000] [--block 32] [--seconds 0] [--map ...]
+  run <graph.json> [--device <uid|name>] [--sr <Hz>] [--strict-sr yes] [--block 32] [--seconds 0] [--map ...]
                                       live: negotiate device, map ports to real channels, stream
                                       (outputs start muted and fade in; Ctrl-C to stop)
-  serve <graph.json> [--sim yes] [--port 8787] [--host 127.0.0.1] [--token <fixed>] [--play file.wav] [--device ...] [--sr] [--block] [--map ...]
+                                      --sr is a preference: a device without it runs at its own
+                                      rate (no resampling); --strict-sr yes makes that an error
+                                      --input-device <uid|name>: inputs from another device than
+                                      --device (outputs); the two are paired, drift-compensated
+  serve <graph.json> [--sim yes] [--port 8787] [--host 127.0.0.1] [--token <fixed>] [--play file.wav] [--device ...] [--input-device ...] [--sr] [--block] [--map ...]
                                       UI protocol over WebSocket (docs/protocol/ui-engine-v1.md);
                                       --sim yes: simulated audio, no interface needed
+                                      (without a usable device serve starts simulated too);
+                                      the UI changes device, rate and buffer while running
                                       --play file.wav: the file loops into the inputs, output to
                                       any device (speakers, headphones): no interface needed
   asset import <file.wav|file.nam>... [--category <path>] [--collection <name>] | asset list | asset factory

@@ -18,6 +18,10 @@ namespace {
 
 constexpr auto kRateSettleTimeout = std::chrono::seconds(2);
 constexpr auto kRatePollInterval = std::chrono::milliseconds(20);
+// A device that just appeared (a freshly made aggregate) may refuse to start
+// for a moment: retry briefly before giving up.
+constexpr int kStartAttempts = 10;
+constexpr auto kStartRetryInterval = std::chrono::milliseconds(50);
 
 std::string osStatusText(OSStatus s) { return "OSStatus " + std::to_string(s); }
 
@@ -334,10 +338,16 @@ HalStream::~HalStream() { impl_->close(); }
 
 void HalStream::start() {
     if (impl_->running) return;
-    if (const OSStatus s = AudioDeviceStart(impl_->device, impl_->procId); s != noErr) {
-        throw std::runtime_error("AudioDeviceStart failed: " + osStatusText(s));
+    OSStatus s = noErr;
+    for (int attempt = 0; attempt < kStartAttempts; ++attempt) {
+        if (attempt > 0) std::this_thread::sleep_for(kStartRetryInterval);
+        s = AudioDeviceStart(impl_->device, impl_->procId);
+        if (s == noErr) {
+            impl_->running = true;
+            return;
+        }
     }
-    impl_->running = true;
+    throw std::runtime_error("AudioDeviceStart failed: " + osStatusText(s));
 }
 
 void HalStream::stop() noexcept {

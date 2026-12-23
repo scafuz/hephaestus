@@ -18,6 +18,8 @@ add_executable(hep_tests
     unit/test_port_router.cpp
     unit/test_device_json.cpp
     unit/test_descriptors.cpp
+    unit/test_sample_rates.cpp
+    unit/test_audio_host.cpp
     unit/test_comp.cpp
     unit/test_gate.cpp
     unit/test_tuner.cpp

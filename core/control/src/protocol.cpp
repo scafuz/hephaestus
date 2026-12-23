@@ -55,6 +55,19 @@ ControlPlane::LoadResult ControlPlane::load(const GraphDesc& graph) {
     return {true, {}, std::move(result.warnings)};
 }
 
+ControlPlane::LoadResult ControlPlane::prepare(const PrepareSpec& spec) {
+    if (!(spec.sampleRate > 0.0) || !std::isfinite(spec.sampleRate) || spec.maxBlockFrames == 0) {
+        return {false, {{Diagnostic::Severity::Error, "/", "sample rate and block size must be > 0"}}, {}};
+    }
+    const PrepareSpec previous = spec_;
+    spec_ = spec;
+    if (generation_ == 0) return {true, {}, {}}; // nothing loaded yet: the next load uses it
+    const GraphDesc current = graph_;
+    LoadResult result = load(current);
+    if (!result.ok) spec_ = previous;
+    return result;
+}
+
 ControlPlane::ParamOutcome ControlPlane::setParam(const std::string& nodeId, const std::string& paramId,
                                                   double value) {
     const auto node = std::find_if(nodes_.begin(), nodes_.end(), [&](const NodeInfo& n) { return n.id == nodeId; });
@@ -85,9 +98,14 @@ double ControlPlane::setTempo(double bpm) {
 // --------------------------------------------------------- ProtocolHandler --
 
 ProtocolHandler::ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
+                                 AudioHost& host, BlockPresetStore* presets)
+    : plane_(plane), registry_(registry), telemetry_(telemetry), host_(host), presets_(presets) {}
+
+ProtocolHandler::ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
                                  ServerInfo info, std::string setupJson, BlockPresetStore* presets)
-    : plane_(plane), registry_(registry), telemetry_(telemetry), info_(std::move(info)),
-      setupJson_(std::move(setupJson)), presets_(presets) {}
+    : plane_(plane), registry_(registry), telemetry_(telemetry),
+      ownedHost_(std::make_unique<FixedAudioHost>(std::move(info), std::move(setupJson))), host_(*ownedHost_),
+      presets_(presets) {}
 
 std::string ProtocolHandler::graphMessage() const {
     return dumpSafe(json{{"type", "graph"},
@@ -96,17 +114,9 @@ std::string ProtocolHandler::graphMessage() const {
 }
 
 std::vector<std::string> ProtocolHandler::welcome() const {
-    const json hello = {{"type", "hello"},
-                        {"protocol", kProtocolVersion},
-                        {"server", "hephaestus"},
-                        {"mode", info_.mode},
-                        {"device", info_.device},
-                        {"sampleRate", info_.sampleRate},
-                        {"bufferFrames", info_.bufferFrames}};
     json catalog = json::parse(catalogToJson(registry_, -1));
     catalog["type"] = "catalog";
-    const json setup = {{"type", "setup"}, {"setup", json::parse(setupJson_)}};
-    return {dumpSafe(hello), dumpSafe(catalog), dumpSafe(setup), graphMessage(), assetsMessage(), presetsMessage()};
+    return {helloMessage(), dumpSafe(catalog), setupMessage(), graphMessage(), assetsMessage(), presetsMessage()};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleGet(const std::string& what, const std::string& idJson) const {
@@ -197,6 +207,8 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "param.set") return handleParam(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
     if (t == "tempo.set") return handleTempo(text, idJson);
+    if (t == "device.list") return {{ack(idJson, json::parse(host_.devicesJson()))}, {}};
+    if (t == "device.select") return handleDeviceSelect(text, idJson);
     if (t == "asset.list") return {{assetsMessage()}, {}};
     if (t == "asset.import") return handleAssetImport(text, idJson);
     if (t == "asset.update") return handleAssetUpdate(text, idJson);

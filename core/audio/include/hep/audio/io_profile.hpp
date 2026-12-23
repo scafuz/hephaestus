@@ -102,6 +102,10 @@ ChannelMapResult applyOverrides(const ChannelMap& map, const std::vector<PortOve
 // ready to be saved as the user's personal profile.
 IoProfile profileForDevice(const ChannelMap& map, const DeviceInfo& device);
 
+// The same map inside a device that holds this one's channels from an offset
+// (a paired input/output device): bound channels move, unbound stay unbound.
+ChannelMap shiftMap(const ChannelMap& map, std::uint32_t inputOffset, std::uint32_t outputOffset);
+
 // Warnings for every connection that touches a port the device does not provide.
 std::vector<Diagnostic> checkGraphAgainstMap(const GraphDesc& graph, const ChannelMap& map);
 

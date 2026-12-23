@@ -4,6 +4,7 @@ add_executable(dsp-cli
     bench.cpp
     live.cpp
     serve.cpp
+    serve_host.cpp
     cli_support.cpp
     sim_driver.cpp
     ws_server.cpp

@@ -2,6 +2,7 @@
 add_library(hep_coreaudio STATIC
     src/devices.cpp
     src/hal_stream.cpp
+    src/paired_device.cpp
 )
 add_library(hep::coreaudio ALIAS hep_coreaudio)
 target_include_directories(hep_coreaudio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

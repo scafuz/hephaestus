@@ -7,6 +7,7 @@
 // Everything here runs on the control thread. The transport only moves text.
 
 #include "hep/control/asset_store.hpp"
+#include "hep/control/audio_host.hpp"
 #include "hep/control/block_presets.hpp"
 #include "hep/control/telemetry_json.hpp"
 #include "hep/engine/compiled_graph.hpp"
@@ -14,6 +15,7 @@
 #include "hep/engine/node_registry.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +48,11 @@ public:
     };
     ParamOutcome setParam(const std::string& nodeId, const std::string& paramId, double value);
 
+    // New stream (rate, block size): recompiles and republishes the current
+    // graph, live parameter values included. Call with the stream stopped. On
+    // error nothing changes.
+    LoadResult prepare(const PrepareSpec& spec);
+
     // Global tempo (tap tempo, ±, later MIDI clock). Returns the applied BPM.
     double setTempo(double bpm);
 
@@ -70,18 +77,13 @@ private:
     std::vector<NodeInfo> nodes_;
 };
 
-// Static facts about the running host, sent in "hello".
-struct ServerInfo {
-    std::string mode;   // "live" or "sim"
-    std::string device; // device name, empty in sim
-    double sampleRate = 0.0;
-    std::uint32_t bufferFrames = 0;
-};
-
 class ProtocolHandler {
 public:
-    // setupJson: the negotiated stream setup document, or "null" (simulation).
+    // host: the running stream and the devices it can switch to; must outlive the handler.
     // presets (optional): the user's block presets; without it the list is empty and saving is refused.
+    ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry, AudioHost& host,
+                    BlockPresetStore* presets = nullptr);
+    // A fixed stream that cannot be switched. setupJson: the setup document, or "null".
     ProtocolHandler(ControlPlane& plane, const NodeRegistry& registry, TelemetryAggregator& telemetry,
                     ServerInfo info, std::string setupJson, BlockPresetStore* presets = nullptr);
 
@@ -95,6 +97,8 @@ public:
     Outgoing handle(std::string_view message);
 
     std::string graphMessage() const;
+    // What every client must get after the stream changed: hello, setup, graph.
+    std::vector<std::string> audioChanged() const;
     std::string assetsMessage() const;
     std::string presetsMessage() const;
 
@@ -109,12 +113,15 @@ private:
     Outgoing handleAssetRemove(const std::string& text, const std::string& idJson);
     Outgoing handlePresetSave(const std::string& text, const std::string& idJson);
     Outgoing handlePresetRemove(const std::string& text, const std::string& idJson);
+    Outgoing handleDeviceSelect(const std::string& text, const std::string& idJson);
+    std::string helloMessage() const;
+    std::string setupMessage() const;
 
     ControlPlane& plane_;
     const NodeRegistry& registry_;
     TelemetryAggregator& telemetry_;
-    ServerInfo info_;
-    std::string setupJson_;
+    std::unique_ptr<AudioHost> ownedHost_; // the fixed host, when built from info + setup
+    AudioHost& host_;
     BlockPresetStore* presets_ = nullptr;
 };
 

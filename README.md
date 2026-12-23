@@ -74,6 +74,7 @@ $CLI devices                                        # device reali: canali IN/OU
 $CLI run configs/graphs/b0-gain-8x8.json            # sceglie da solo il device full-duplex
 $CLI run configs/graphs/b0-gain-8x8.json --device "UMC404" --block 64 --seconds 30
 $CLI run configs/graphs/b0-gain-8x8.json --map in1=3,in3=none   # chitarra sull'ingresso 3, return 1 L staccato
+$CLI run configs/graphs/guitar-rig.json --device Altoparlanti --input-device "Microfono MacBook"  # ingresso e uscita su due device
 $CLI profile save --map in1=3                       # rende permanente la mappatura per questa interfaccia
 ```
 
@@ -81,8 +82,9 @@ $CLI profile save --map in1=3                       # rende permanente la mappat
 - **Qualsiasi interfaccia funziona senza configurazione**: le porte occupano i canali reali in ordine di priorità (in1 Guitar Hi-Z 1, in2 Hi-Z 2, in3-4 FX Return 1, in5-6 FX Return 2, in7-8 AUX; out1-2 Main, out3-4 FX Send 1, …). Una 2×2 ha chitarra e Main, una 4×4 aggiunge il loop FX 1, una 8×8 ha tutto, interfacce più grandi lasciano liberi i canali in più.
 - Per cablaggi diversi: `--map` per la singola sessione, `profile save` per un profilo personale legato a quella interfaccia (riconosciuta per UID), salvato in `~/Library/Application Support/Hephaestus/devices`. Priorità: override > profilo per UID > per nome > per numero di canali > automatico. `configs/devices/` resta per i profili condivisi del progetto.
 - Le porte non presenti sul device diventano silenzio, con un warning per ogni connessione coinvolta.
-- La frequenza deve essere supportata nativamente, senza ricampionamento. Il buffer viene adattato al range del device, con una nota.
-- Le uscite partono in mute e salgono in dissolvenza. Lo stream si ferma se il device viene scollegato o ne cambia la frequenza.
+- Il motore gira alla frequenza del device, qualunque sia (testato da 8 a 192 kHz), senza ricampionare. `--sr` è una preferenza: senza, 48 kHz se il device li offre, altrimenti la sua frequenza attuale o la più vicina; con `--strict-sr yes` una frequenza mancante è un errore. Il buffer viene adattato al range del device. Ogni adattamento lascia una nota.
+- Ingresso e uscita possono stare su due device diversi (`--input-device`, oppure dal pannello *Audio*): il motore li unisce in un aggregate privato, con l'uscita come clock e la compensazione del drift sull'ingresso, alla frequenza che hanno in comune. L'aggregate esiste solo finché lo stream è aperto. Non vale per le misure di riferimento.
+- Le uscite partono in mute e salgono in dissolvenza. `run` si ferma se il device viene scollegato o ne cambia la frequenza; `serve` segue la nuova frequenza o passa alla simulazione.
 - Sul Mac il primo `run` chiede il permesso microfono per il terminale.
 
 ## Primi suoni
@@ -138,7 +140,7 @@ Lingue: l'interfaccia è in inglese e italiano (pulsanti EN/IT nell'header, oppu
 
 Test dell'interfaccia (modifica del grafo, visualizzazioni, completezza delle traduzioni): `node --test ui/editor/test/*.test.js`.
 
-Senza `--sim` usa il device reale, con le stesse opzioni di `run`. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
+Senza `--sim` usa il device reale, con le stesse opzioni di `run`; se nessun device va bene parte in simulazione. Il pulsante *Audio* dell'editor cambia uscita, ingresso, frequenza e buffer mentre suona: il motore ricompila il grafo per il nuovo stream e i parametri restano quelli che hai. La simulazione è uno dei device della lista. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
 
 ## Formato del grafo (v1)
 
