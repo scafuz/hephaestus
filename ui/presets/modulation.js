@@ -89,7 +89,7 @@
     { id: 'lazy-swirl', params: { model: 'Open', speed: 'Slow', horn_slow: 0.4, drum_slow: 0.3, accel: 2, drive: 10, balance: 0, width: 120, mic_distance: 50, mix: 100 } },
     { id: 'close-mics', params: { model: 'Open', speed: 'Fast', accel: 1.2, drive: 25, balance: 0, width: 120, mic_distance: 15, mix: 100 } },
     { id: 'far-room', params: { model: 'Open', speed: 'Slow', accel: 1.2, drive: 15, balance: 0, width: 180, mic_distance: 90, mix: 100 } },
-    { id: 'mono-leslie', params: { model: 'Open', speed: 'Fast', accel: 1.2, drive: 20, balance: 0, width: 0, mic_distance: 40, mix: 100 } },
+    { id: 'mono-rotor', params: { model: 'Open', speed: 'Fast', accel: 1.2, drive: 20, balance: 0, width: 0, mic_distance: 40, mix: 100 } },
     { id: 'jazz-organ', params: { model: 'Open', speed: 'Slow', accel: 1, drive: 10, balance: 0, width: 90, mic_distance: 50, mix: 100 } },
     { id: 'rock-organ', params: { model: 'Open', speed: 'Fast', accel: 0.8, drive: 35, balance: 20, width: 100, mic_distance: 30, mix: 100 } },
     { id: 'gospel-scream', params: { model: 'Open', speed: 'Fast', horn_fast: 7.2, drum_fast: 6.2, accel: 0.6, drive: 45, balance: 30, width: 120, mic_distance: 25, mix: 100 } },

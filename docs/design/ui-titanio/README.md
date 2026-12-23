@@ -16,11 +16,13 @@ Anything left out is listed below.
 - `Plugin.dc.html`
 - `Routing.dc.html`
 - `canvas.json` — the canvas: its pages, where each artboard sits, its notes and shapes
-- `_runtime/` — what runs the pages in a browser; not part of the design
 
 ## Viewing
 
-To view a page, start a local web server in this folder (for example `python3 -I -m http.server`), then open an artboard’s `.dc.html` file through it. Opening the file directly may not work, because some browsers block its scripts.
+The `_runtime/` folder these pages load (React and the Claude Design runtime) is
+not kept in this repository: it is not part of the design and is not ours to
+redistribute. Re-export the project from Claude Design to get it, then,
+to view a page, start a local web server in this folder (for example `python3 -I -m http.server`), then open an artboard’s `.dc.html` file through it. Opening the file directly may not work, because some browsers block its scripts.
 
 ## Left out of this export
 

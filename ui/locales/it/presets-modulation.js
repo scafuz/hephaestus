@@ -81,7 +81,7 @@
         'lazy-swirl': 'Vortice pigro',
         'close-mics': 'Microfoni vicini',
         'far-room': 'Stanza, mic lontani',
-        'mono-leslie': 'Rotore mono',
+        'mono-rotor': 'Rotore mono',
         'jazz-organ': 'Organo jazz',
         'rock-organ': 'Organo rock',
         'gospel-scream': 'Urlo gospel',

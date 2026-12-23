@@ -11,6 +11,7 @@ collection after the pack's folder, and imports it with `dsp-cli asset import`.
 Usage:
   tools/import_ir_packs.py <packs dir> [--rate 48000] [--length 500]
                            [--assets DIR] [--cli path/to/dsp-cli] [--dry-run]
+                           [--strip-suffix WORD]
 
 Only for files you have the right to use: the library is personal and nothing
 here copies them anywhere else.
@@ -90,23 +91,25 @@ def collection_of(path):
     return COLLECTION_CUT.sub('', name).strip() or name
 
 
-def name_of(path):
+def name_of(path, suffix=''):
+    """The file's name, without a trailing word every file of the pack carries (--strip-suffix)."""
     stem = os.path.splitext(os.path.basename(path))[0]
-    stem = re.sub(r'\s+Celestion$', '', stem)  # the vendor tag every file carries
+    if suffix:
+        stem = re.sub(r'\s+' + re.escape(suffix) + r'$', '', stem, flags=re.I)
     return stem + '.wav'
 
 
-def import_group(cli, assets, category, collection, files, dry_run):
+def import_group(cli, assets, category, collection, files, dry_run, suffix=''):
     print(f'{category or "(no category)"} · {collection}: {len(files)} file(s)')
     if dry_run:
         for f in files:
-            print('   ', name_of(f))
+            print('   ', name_of(f, suffix))
         return 0
     failures = 0
     with tempfile.TemporaryDirectory() as stage:
         staged = []
         for i, f in enumerate(files):  # stage under the clean name: dsp-cli names entries after the file
-            target = os.path.join(stage, f'{i:04d}', name_of(f))
+            target = os.path.join(stage, f'{i:04d}', name_of(f, suffix))
             os.makedirs(os.path.dirname(target))
             shutil.copyfile(f, target)
             staged.append(target)
@@ -129,6 +132,7 @@ def main():
     ap.add_argument('--assets', help='library folder (default: the user library)')
     ap.add_argument('--cli', default=DEFAULT_CLI)
     ap.add_argument('--dry-run', action='store_true', help='print the plan, import nothing')
+    ap.add_argument('--strip-suffix', default='', help='a trailing word every file name carries (a vendor tag): dropped from the names')
     a = ap.parse_args()
 
     root = os.path.abspath(a.packs)
@@ -140,7 +144,7 @@ def main():
     for r in chosen:
         groups[(category_of(r), collection_of(r))].append(os.path.join(root, r))
     print(f'{len(rel)} WAV files, {len(chosen)} distinct IRs kept ({a.rate} Hz, {a.length} ms preferred)')
-    failures = sum(import_group(a.cli, a.assets, c, k, fs, a.dry_run) for (c, k), fs in sorted(groups.items()))
+    failures = sum(import_group(a.cli, a.assets, c, k, fs, a.dry_run, a.strip_suffix) for (c, k), fs in sorted(groups.items()))
     return 1 if failures else 0
 
 

@@ -56,7 +56,7 @@
       const current = api.current();
       const list = A.ofKind(api.assets(), slot.kind);
       const known = list.find((a) => a.id === current);
-      // Grouped by category, then collection: "Cabinets › Guitar › 4×12 · Celestion VOX".
+      // Grouped by category, then collection: "Cabinets › Guitar › 4×12 · Vendor Blue".
       const groups = new Map();
       for (const a of list) {
         const label = api.categoryTrail(a.category || '') + (a.collection ? ' · ' + a.collection : '');

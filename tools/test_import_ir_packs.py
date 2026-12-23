@@ -30,9 +30,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(P.pick(['P/C/48.0 kHz/200 ms/a.wav', 'P/C/48.0 kHz/500 ms/a.wav'], 48000, 200), ['P/C/48.0 kHz/200 ms/a.wav'])
 
     def test_collection_and_name(self):
-        self.assertEqual(P.collection_of('Celestion.Vox.Blue.1962.IR.Collection.Impulse.Responses.WAV/x/a.wav'), 'Celestion Vox Blue 1962')
-        self.assertEqual(P.collection_of('Celestion.Orange.Amps.Impulse.Response.Collection.Impulse.Responses.WAV/a.wav'), 'Celestion Orange Amps')
-        self.assertEqual(P.name_of('x/Vox V412 BN Greenbk 412 C SM57 Thin Celestion.wav'), 'Vox V412 BN Greenbk 412 C SM57 Thin.wav')
+        self.assertEqual(P.collection_of('Vendor.Blue.Speaker.1962.IR.Collection.Impulse.Responses.WAV/x/a.wav'), 'Vendor Blue Speaker 1962')
+        self.assertEqual(P.collection_of('Vendor.Amber.Amps.Impulse.Response.Collection.Impulse.Responses.WAV/a.wav'), 'Vendor Amber Amps')
+        self.assertEqual(P.name_of('x/Blue V412 BN Green 412 C SM57 Thin Vendor.wav', 'Vendor'), 'Blue V412 BN Green 412 C SM57 Thin.wav')
+        self.assertEqual(P.name_of('x/Blue V412 Thin Vendor.wav'), 'Blue V412 Thin Vendor.wav', 'no suffix given: the name stays')
         self.assertEqual(P.name_of('x/Room.wav'), 'Room.wav')
 
 

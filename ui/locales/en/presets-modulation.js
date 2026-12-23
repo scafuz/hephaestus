@@ -81,7 +81,7 @@
         'lazy-swirl': 'Lazy Swirl',
         'close-mics': 'Close Mics',
         'far-room': 'Far Room',
-        'mono-leslie': 'Mono Rotor',
+        'mono-rotor': 'Mono Rotor',
         'jazz-organ': 'Jazz Organ',
         'rock-organ': 'Rock Organ',
         'gospel-scream': 'Gospel Scream',

@@ -53,7 +53,7 @@ Bytes textBytes(const std::string& s) { return {s.begin(), s.end()}; }
 std::string namText() {
     std::ifstream f(std::string(HEP_SOURCE_DIR) + "/tests/fixtures/nam/wavenet.nam", std::ios::binary);
     auto doc = nlohmann::json::parse(f);
-    doc["metadata"] = nlohmann::json::parse(R"({"name":"Plexi crunch","modeled_by":"someone","gear_make":"Maker",
+    doc["metadata"] = nlohmann::json::parse(R"({"name":"Stack crunch","modeled_by":"someone","gear_make":"Maker",
       "gear_model":"Model","gear_type":"amp","tone_type":"crunch","loudness":-18.5,"input_level_dbu":12.2,
       "extra":{"nested":true}})");
     return doc.dump();

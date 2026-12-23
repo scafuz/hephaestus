@@ -57,16 +57,16 @@ test('search sends the bearer token and refreshes it when it expires', async () 
   let t = 0;
   const fetch = fakeFetch({
     'POST /api/v1/oauth/token': { body: tokenBody(2) },
-    'GET /api/v1/tones/search': { body: { data: [{ id: 7, title: 'JCM' }], page: 1, page_size: 25, total: 1, total_pages: 1 } },
+    'GET /api/v1/tones/search': { body: { data: [{ id: 7, title: 'Stack' }], page: 1, page_size: 25, total: 1, total_pages: 1 } },
   });
   const storage = memoryStorage();
   storage.setItem(T.SESSION_KEY, JSON.stringify({ access: 'acc1', refresh: 'ref1', expiresAt: 3600 * 1000 }));
   const api = T.create({ fetch, storage, now: () => t, clientId: 'pub_1' });
-  const page = await api.search({ query: 'jcm 800', format: 'nam', gears: ['amp', 'pedal'] });
-  assert.equal(page.data[0].title, 'JCM');
+  const page = await api.search({ query: 'stack 800', format: 'nam', gears: ['amp', 'pedal'] });
+  assert.equal(page.data[0].title, 'Stack');
   const s = fetch.calls[0];
   assert.equal(s.init.headers.Authorization, 'Bearer acc1');
-  assert.equal(s.url.searchParams.get('query'), 'jcm 800');
+  assert.equal(s.url.searchParams.get('query'), 'stack 800');
   assert.equal(s.url.searchParams.get('format'), 'nam');
   assert.equal(s.url.searchParams.get('gears'), 'amp_pedal');
   assert.equal(s.url.searchParams.get('page_size'), '25');
@@ -101,22 +101,22 @@ test('downloads over https; the token goes to TONE3000 only', async () => {
 });
 
 test('mapping a tone to the library: kind, category, collection, origin, file name', () => {
-  const tone = { id: 9, title: 'Marshall JCM800 2203', gear: 'amp', format: 'nam', license: 'cc-by',
-    user: { username: 'tonesmith', display_name: 'Tone Smith' }, url: 'https://www.tone3000.com/tones/jcm800-9', tags: [] };
+  const tone = { id: 9, title: 'British Stack 2203', gear: 'amp', format: 'nam', license: 'cc-by',
+    user: { username: 'tonesmith', display_name: 'Tone Smith' }, url: 'https://www.tone3000.com/tones/stack-9', tags: [] };
   assert.equal(T.kindOf(tone), 'nam');
   assert.equal(T.categoryOf(tone), 'amps');
   assert.equal(T.categoryOf(Object.assign({}, tone, { tags: [{ name: 'Bass' }] })), 'amps/bass');
   assert.equal(T.categoryOf(Object.assign({}, tone, { gear: 'amp-cab' })), 'full-rigs');
   assert.equal(T.categoryOf(Object.assign({}, tone, { gear: 'pedal' })), 'pedals');
-  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Mesa 4x12 V30' }), 'cabinets/guitar/4x12');
-  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Ampeg SVT 8x10' }), 'cabinets/bass/8x10');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Boutique 4x12 V30' }), 'cabinets/guitar/4x12');
+  assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Bass Rig 8x10' }), 'cabinets/bass/8x10');
   assert.equal(T.categoryOf({ format: 'ir', gear: 'cab', title: 'Some cab' }), 'cabinets');
   assert.equal(T.categoryOf({ format: 'ir', gear: 'space', title: 'Hall' }), 'reverbs');
-  assert.equal(T.collectionOf(tone), 'Marshall JCM800 2203 · Tone Smith');
-  assert.deepEqual(T.originOf(tone), { source: 'TONE3000', url: 'https://www.tone3000.com/tones/jcm800-9', creator: 'Tone Smith', license: 'cc-by', title: 'Marshall JCM800 2203' });
+  assert.equal(T.collectionOf(tone), 'British Stack 2203 · Tone Smith');
+  assert.deepEqual(T.originOf(tone), { source: 'TONE3000', url: 'https://www.tone3000.com/tones/stack-9', creator: 'Tone Smith', license: 'cc-by', title: 'British Stack 2203' });
   assert.equal(T.fileNameOf({ name: 'Gain 5' }, tone), 'Gain 5.nam');
   assert.equal(T.fileNameOf({ name: 'Cab.wav' }, { format: 'ir', title: 'x' }), 'Cab.wav');
-  assert.equal(T.fileNameOf({ name: '' }, tone), 'Marshall JCM800 2203.nam');
+  assert.equal(T.fileNameOf({ name: '' }, tone), 'British Stack 2203.nam');
   assert.equal(T.licenseText('cc-by-nc'), 'CC BY-NC');
   assert.equal(T.licenseText('t3k'), 'TONE3000');
 });

@@ -8,7 +8,7 @@
         slapback: 'Slapback',
         rockabilly: 'Rockabilly',
         'tape-echo': 'Tape Echo',
-        'space-echo': 'Space Echo',
+        'tape-space': 'Space Tape',
         'analog-warm': 'Warm Analog',
         'analog-chorus-echo': 'Analog Chorus Echo',
         'eighties-lead': '80s Lead Echo',

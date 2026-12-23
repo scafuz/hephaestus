@@ -182,3 +182,7 @@ docs/design/                  export Claude Design e requisiti derivati
 configs/graphs/               grafi di esempio
 tests/unit/                   GoogleTest
 ```
+
+## Licenza
+
+Codice disponibile con la [PolyForm Noncommercial License 1.0.0](LICENSE.md): libero per uso personale, studio, ricerca e progetti non commerciali. Per un uso commerciale serve una licenza separata dall'autore; vedi [NOTICE.md](NOTICE.md). Le librerie di terze parti mantengono le loro licenze ([docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)).

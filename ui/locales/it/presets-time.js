@@ -8,7 +8,7 @@
         slapback: 'Slapback',
         rockabilly: 'Rockabilly',
         'tape-echo': 'Eco a nastro',
-        'space-echo': 'Space Echo',
+        'tape-space': 'Space Tape',
         'analog-warm': 'Analogico caldo',
         'analog-chorus-echo': 'Eco analogico chorus',
         'eighties-lead': "Eco lead anni '80",

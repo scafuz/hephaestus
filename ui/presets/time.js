@@ -14,7 +14,7 @@
     { id: 'slapback', params: { model: 'Tape', time_ms: 110, feedback: 5, mix: 30, tone: 4500, hpf: 120, saturation: 15, wow: 8, flutter: 10 } },
     { id: 'rockabilly', params: { model: 'Tape', time_ms: 140, feedback: 25, mix: 32, tone: 4000, hpf: 150, saturation: 20, wow: 10, flutter: 12 } },
     { id: 'tape-echo', params: { model: 'Tape', time_ms: 330, feedback: 35, mix: 28, tone: 3500, hpf: 100, saturation: 25, wow: 25, flutter: 25 } },
-    { id: 'space-echo', params: { model: 'Tape', time_ms: 260, feedback: 55, mix: 30, tone: 2800, hpf: 200, saturation: 35, wow: 40, flutter: 30 } },
+    { id: 'tape-space', params: { model: 'Tape', time_ms: 260, feedback: 55, mix: 30, tone: 2800, hpf: 200, saturation: 35, wow: 40, flutter: 30 } },
     { id: 'analog-warm', params: { model: 'Analog', time_ms: 300, feedback: 40, mix: 25, tone: 2200, hpf: 20, saturation: 20, wow: 30, flutter: 20, modulation: 15 } },
     { id: 'analog-chorus-echo', params: { model: 'Analog', time_ms: 420, feedback: 35, mix: 30, tone: 2500, hpf: 60, modulation: 55, wow: 30, flutter: 20 } },
     // Lead and rhythmic
