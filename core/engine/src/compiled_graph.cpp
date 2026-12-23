@@ -62,7 +62,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
             nodeOutPtrs_[k] = buffer(slot.firstOutputBuffer + k);
         }
-        applySidechains(slot);
+        applySidechains(slot, frames);
         const auto started = Clock::now();
         slot.node->process(nodeCtx, ConstAudioBus{nodeInPtrs_.data(), slot.numInputs},
                            AudioBus{nodeOutPtrs_.data(), slot.numOutputs});
@@ -71,7 +71,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         t.timing.add(static_cast<std::uint64_t>(std::max<std::int64_t>(elapsed, 0)));
         t.input.add(nodeInPtrs_.data(), slot.numInputs, frames);
         t.output.add(nodeOutPtrs_.data(), slot.numOutputs, frames);
-        if (isSource_[n] != 0) followLevel(static_cast<std::uint32_t>(n), frames);
+        if (isSource_[n] != 0) measurePeak(static_cast<std::uint32_t>(n), frames);
     }
 
     const std::uint32_t outs = std::min(numOutputs_, out.numChannels);
@@ -84,12 +84,14 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
     }
 }
 
-void CompiledGraph::applySidechains(NodeSlot& slot) noexcept {
+// Each route follows its source's latest peak with its own times, then drives its parameter.
+void CompiledGraph::applySidechains(NodeSlot& slot, std::uint32_t frames) noexcept {
     const auto& params = slot.node->descriptor().params;
     for (std::uint32_t r = slot.firstRoute; r < slot.firstRoute + slot.numRoutes; ++r) {
         SidechainRoute& route = routes_[r];
         const ParamDescriptor& p = params[route.param];
-        const double value = sidechainValue(p, route.map, static_cast<double>(envelopes_[route.source]));
+        route.envelope = sidechainFollow(route.map, route.envelope, static_cast<double>(peaks_[route.source]), frames, sampleRate_);
+        const double value = sidechainValue(p, route.map, route.envelope);
         if (value == route.last) continue; // nodes may recompute coefficients on every set
         route.last = value;
         slot.node->setParam(route.param, value);
@@ -97,19 +99,15 @@ void CompiledGraph::applySidechains(NodeSlot& slot) noexcept {
     }
 }
 
-// Peak of the block, then a fast-attack / slow-release follower.
-void CompiledGraph::followLevel(std::uint32_t n, std::uint32_t frames) noexcept {
+// Peak of the block across the node's outputs.
+void CompiledGraph::measurePeak(std::uint32_t n, std::uint32_t frames) noexcept {
     const NodeSlot& slot = nodes_[n];
     float peak = 0.0f;
     for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
         const float* x = readPtrs_[slot.firstOutputBuffer + k];
         for (std::uint32_t i = 0; i < frames; ++i) peak = std::max(peak, std::fabs(x[i]));
     }
-    if (!std::isfinite(peak)) peak = 0.0f;
-    float& env = envelopes_[n];
-    const double ms = peak > env ? kSidechainAttackMs : kSidechainReleaseMs;
-    const double coeff = 1.0 - std::exp(-static_cast<double>(frames) * 1000.0 / (ms * sampleRate_));
-    env += static_cast<float>(coeff) * (peak - env);
+    peaks_[n] = std::isfinite(peak) ? peak : 0.0f;
 }
 
 bool CompiledGraph::isDriven(ParamAddress address) const noexcept {

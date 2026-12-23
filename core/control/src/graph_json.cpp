@@ -151,9 +151,22 @@ private:
             SidechainSpec sc;
             sc.source = readString(route, "source", rpath);
             const bool ok = readPair(route, "in", rpath, sc.map.inMin, sc.map.inMax) &&
-                            readPair(route, "out", rpath, sc.map.outMin, sc.map.outMax);
+                            readPair(route, "out", rpath, sc.map.outMin, sc.map.outMax) &&
+                            readMs(route, "attack", rpath, sc.map.attackMs) && readMs(route, "release", rpath, sc.map.releaseMs);
             if (ok && !sc.source.empty()) spec.sidechains[param] = std::move(sc);
         }
+    }
+
+    // Optional response time in ms; its range is checked by the compiler.
+    bool readMs(const json& obj, const char* key, const std::string& path, double& out) {
+        const auto it = obj.find(key);
+        if (it == obj.end()) return true;
+        if (!it->is_number()) {
+            error(path + "/" + key, std::string("'") + key + "' must be a number of ms");
+            return false;
+        }
+        out = it->get<double>();
+        return true;
     }
 
     bool readPair(const json& obj, const char* key, const std::string& path, double& lo, double& hi) {
@@ -392,6 +405,8 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
                 sc[param] = {{"source", s.source},
                              {"in", {s.map.inMin, s.map.inMax}},
                              {"out", {s.map.outMin, s.map.outMax}}};
+                if (s.map.attackMs != kSidechainAttackMs) sc[param]["attack"] = s.map.attackMs;
+                if (s.map.releaseMs != kSidechainReleaseMs) sc[param]["release"] = s.map.releaseMs;
             }
             jn["sidechain"] = std::move(sc);
         }

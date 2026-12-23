@@ -232,3 +232,73 @@ TEST(SidechainJson, DefaultsTheRangesAndRejectsBadShapes) {
         EXPECT_FALSE(r.graph.has_value()) << bad;
     }
 }
+
+// ------------------------------------------------------------ response time --
+
+TEST(Sidechain, FollowerMovesWithTheRouteTimes) {
+    SidechainMap m;
+    m.attackMs = 10.0;
+    m.releaseMs = 100.0;
+    // One time constant of rise: 1 − 1/e of the way.
+    double env = 0.0;
+    for (int i = 0; i < 10; ++i) env = sidechainFollow(m, env, 1.0, 48, 48000.0);
+    EXPECT_NEAR(env, 1.0 - std::exp(-1.0), 1e-6);
+    for (int i = 0; i < 100; ++i) env = sidechainFollow(m, env, 0.0, 48, 48000.0);
+    EXPECT_NEAR(env, (1.0 - std::exp(-1.0)) * std::exp(-1.0), 1e-6);
+}
+
+TEST(Sidechain, ResponseTimesAreChecked) {
+    SidechainMap m;
+    EXPECT_DOUBLE_EQ(m.attackMs, kSidechainAttackMs);
+    EXPECT_DOUBLE_EQ(m.releaseMs, kSidechainReleaseMs);
+    m.attackMs = 0.0;
+    EXPECT_FALSE(checkSidechainMap(m).empty());
+    m.attackMs = kSidechainMaxMs;
+    m.releaseMs = kSidechainMaxMs + 1.0;
+    EXPECT_FALSE(checkSidechainMap(m).empty());
+    m.releaseMs = kSidechainMaxMs;
+    EXPECT_TRUE(checkSidechainMap(m).empty());
+}
+
+TEST(Sidechain, EachRouteKeepsItsOwnSmoothness) {
+    // Two gains follow the same source: one quick, one slow to let go.
+    GraphDesc g = drivenGain({0, 127, 0, 127});
+    SidechainMap slow{0, 127, 0, 127};
+    slow.releaseMs = 2000.0;
+    NodeSpec lazy{"lazy", "hep.gain", {}, {}};
+    lazy.sidechains["gain_db"] = SidechainSpec{"src", slow};
+    g.nodes.push_back(lazy);
+    g.numInputs = 3;
+    g.numOutputs = 3;
+    g.connections.push_back({Endpoint::graphInput(2), Endpoint::node("lazy", 0)});
+    g.connections.push_back({Endpoint::node("lazy", 0), Endpoint::graphOutput(2)});
+    auto r = compileGraph(g, registry(), kSpec);
+    ASSERT_TRUE(r.ok()) << r.errors.front().message;
+    run(*r.graph, 1.0, 0.3);
+    run(*r.graph, 0.0, 0.3);
+    const auto quick = r.graph->readNode(indexOf(*r.graph, "dst")).mods[0];
+    const auto lazyNow = r.graph->readNode(indexOf(*r.graph, "lazy")).mods[0];
+    EXPECT_LT(quick, -10.0f) << "120 ms release: well down after 300 ms";
+    EXPECT_GT(lazyNow, 15.0f) << "2 s release: still near the top";
+}
+
+TEST(SidechainJson, ResponseTimesRoundTripAndDefaultsStayOut) {
+    SidechainMap m{0, 127, 0, 127};
+    m.attackMs = 40.0;
+    m.releaseMs = 800.0;
+    const auto doc = nlohmann::json::parse(control::graphToJson(drivenGain(m)));
+    EXPECT_EQ(doc["nodes"][1]["sidechain"]["gain_db"]["attack"], 40.0);
+    EXPECT_EQ(doc["nodes"][1]["sidechain"]["gain_db"]["release"], 800.0);
+    const auto plain = nlohmann::json::parse(control::graphToJson(drivenGain({})));
+    EXPECT_FALSE(plain["nodes"][1]["sidechain"]["gain_db"].contains("attack"));
+
+    const auto back = control::parseGraphJson(doc.dump());
+    ASSERT_TRUE(back.graph.has_value());
+    const SidechainMap& b = back.graph->nodes[1].sidechains.at("gain_db").map;
+    EXPECT_DOUBLE_EQ(b.attackMs, 40.0);
+    EXPECT_DOUBLE_EQ(b.releaseMs, 800.0);
+
+    auto bad = doc;
+    bad["nodes"][1]["sidechain"]["gain_db"]["attack"] = "fast";
+    EXPECT_FALSE(control::parseGraphJson(bad.dump()).graph.has_value());
+}

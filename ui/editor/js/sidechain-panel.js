@@ -1,8 +1,9 @@
 /*
  * Sidechain panel of the block editor: which block's output level drives one
  * parameter, the input window of that level (0..127) and the output range of
- * the parameter (0..127 of its travel, shown in its own units). A live bar
- * shows the source level, the window and where the parameter is now.
+ * the parameter (0..127 of its travel, shown in its own units), and how
+ * smoothly it follows (attack / release). A live bar shows the source level as
+ * the route follows it, the window and where the parameter is now.
  * Plain script: window.HepSidechainPanel.
  */
 (function (global) {
@@ -15,8 +16,36 @@
 
   const pctOf = (v) => (Math.min(S.SCALE, Math.max(0, v)) / S.SCALE * 100).toFixed(1) + '%';
 
-  function numberInput(value, label) {
-    return el('input', { class: 'sc-num lcd mono', type: 'number', min: '0', max: String(S.SCALE), step: '1', value: String(value), 'aria-label': label });
+  function numberInput(value, label, min = 0, max = S.SCALE) {
+    return el('input', { class: 'sc-num lcd mono', type: 'number', min: String(min), max: String(max), step: '1', value: String(value), 'aria-label': label });
+  }
+
+  /** Fast / smooth / slow buttons plus the attack and release they set (ms). */
+  function responseRow(start, onChange) {
+    const fallback = S.RESPONSES[S.DEFAULT_RESPONSE];
+    const attack = numberInput(start.attack ?? fallback.attack, t('sidechain.attack'), S.MIN_MS, S.MAX_MS);
+    const release = numberInput(start.release ?? fallback.release, t('sidechain.release'), S.MIN_MS, S.MAX_MS);
+    const buttons = Object.keys(S.RESPONSES).map((key) => el('button', {
+      class: 'mbtn', type: 'button', text: t('sidechain.response.' + key), title: t('sidechain.response.' + key + 'Title'), 'aria-pressed': 'false',
+      onclick: () => { attack.value = String(S.RESPONSES[key].attack); release.value = String(S.RESPONSES[key].release); onChange(); },
+    }));
+    for (const input of [attack, release]) input.addEventListener('input', onChange);
+    const times = () => ({ attack: Number(attack.value), release: Number(release.value) });
+    return {
+      times,
+      buttons: el('div', { class: 'opts sc-resp', role: 'group', 'aria-label': t('sidechain.response.label') }, ...buttons),
+      attack, release,
+      draw() {
+        const key = S.responseOf(times());
+        Object.keys(S.RESPONSES).forEach((k, i) => { buttons[i].classList.toggle('on', k === key); buttons[i].setAttribute('aria-pressed', String(k === key)); });
+      },
+    };
+  }
+
+  /** The route's follower over `dt` seconds (as the engine, at telemetry rate): what the bar shows. */
+  function follow(env, peak, route, dt) {
+    const ms = peak > env ? route.attack : route.release;
+    return Number.isFinite(ms) && ms > 0 ? env + (1 - Math.exp(-dt * 1000 / ms)) * (peak - env) : peak;
   }
 
   /**
@@ -42,9 +71,13 @@
     const applyBtn = el('button', { class: 'mbtn primary', type: 'button', text: t('sidechain.apply'), onclick: () => apply() });
     const removeBtn = opts.route ? el('button', { class: 'mbtn', type: 'button', text: t('sidechain.remove'), onclick: () => opts.remove() }) : '';
 
-    const route = () => ({ source: source.value, in: [Number(inMin.value), Number(inMax.value)], out: [Number(outMin.value), Number(outMax.value)] });
+    const response = responseRow(start, () => draw());
+    const route = () => Object.assign({ source: source.value, in: [Number(inMin.value), Number(inMax.value)], out: [Number(outMin.value), Number(outMax.value)] },
+      response.times());
     const plain = (scaled) => global.Hep.param.format(param, S.toParam(param, scaled));
-    let level = 0;
+    let level = 0;   // 0..127 as the route follows the source
+    let env = 0;     // linear, between telemetry frames
+    let lastT = null;
 
     function draw() {
       const r = route();
@@ -53,6 +86,7 @@
       windowEl.style.left = pctOf(r.in[0]);
       windowEl.style.width = `calc(${pctOf(r.in[1])} - ${pctOf(r.in[0])})`;
       levelEl.style.width = pctOf(level);
+      response.draw();
       const problem = S.check(r);
       err.textContent = problem ? t(problem) : '';
       applyBtn.disabled = !!problem;
@@ -77,7 +111,10 @@
         field(t('sidechain.source'), source),
         el('div', { class: 'sc-meter', title: t('sidechain.meterTitle') }, windowEl, levelEl),
         field(t('sidechain.in'), inMin, el('span', { class: 'dim', text: '…' }), inMax),
-        field(t('sidechain.out'), outMin, outMinText, el('span', { class: 'dim', text: '…' }), outMax, outMaxText)),
+        field(t('sidechain.out'), outMin, outMinText, el('span', { class: 'dim', text: '…' }), outMax, outMaxText),
+        field(t('sidechain.response.label'), response.buttons),
+        field(t('sidechain.times'), response.attack, el('span', { class: 'dim', text: t('sidechain.attackShort') }),
+          response.release, el('span', { class: 'dim', text: t('sidechain.releaseShort') }))),
       el('div', { class: 'sc-foot' }, now, err, el('div', { class: 'spacer' }),
         removeBtn,
         el('button', { class: 'mbtn', type: 'button', text: t('sidechain.cancel'), onclick: () => opts.close() }),
@@ -87,10 +124,14 @@
     return {
       root,
       paramId: param.id,
-      /** Telemetry of the chosen source: its output peak in dBFS. */
+      /** Telemetry of the chosen source: its output peak in dBFS, followed with the route's times. */
       update(tele) {
         const n = tele && Object.hasOwn(tele.nodes, source.value) ? tele.nodes[source.value] : null;
-        level = n ? S.levelOfDb(n.out.peak) : 0;
+        const peak = n ? Math.pow(10, n.out.peak / 20) : 0;
+        const dt = lastT === null || !tele ? 0 : Math.max(0, (tele.t - lastT) / 1000);
+        lastT = tele ? tele.t : null;
+        env = dt > 0 ? follow(env, peak, route(), dt) : peak;
+        level = S.levelOfDb(env > 0 ? 20 * Math.log10(env) : -120);
         draw();
       },
     };

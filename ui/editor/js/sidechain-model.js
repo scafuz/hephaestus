@@ -10,6 +10,16 @@
 
   const SCALE = 127;     // 0..127 for the source level and the parameter travel
   const FLOOR_DB = -60;  // level 0 on the scale; 127 = 0 dBFS
+  const MIN_MS = 1;      // attack and release limits
+  const MAX_MS = 5000;
+  // How a route follows its source: attack / release in ms. Fast is the engine's default.
+  const RESPONSES = {
+    fast: { attack: 5, release: 120 },
+    smooth: { attack: 30, release: 400 },
+    slow: { attack: 150, release: 1500 },
+  };
+  const DEFAULT_RESPONSE = 'fast';
+  const NEW_RESPONSE = 'smooth'; // new hooks glide; "fast" is there for tight tracking
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -47,8 +57,21 @@
     const values = [...route.in, ...route.out];
     if (values.length !== 4 || values.some((v) => !Number.isFinite(v) || v < 0 || v > SCALE)) return 'sidechain.error.range';
     if (route.in[0] >= route.in[1]) return 'sidechain.error.order';
+    const times = [route.attack, route.release].filter((v) => v !== undefined);
+    if (times.some((v) => !Number.isFinite(v) || v < MIN_MS || v > MAX_MS)) return 'sidechain.error.time';
     return null;
   }
+
+  /** Which response the route's times are (missing = the engine default), else 'custom'. */
+  function responseOf(route) {
+    const fallback = RESPONSES[DEFAULT_RESPONSE];
+    const attack = route.attack ?? fallback.attack;
+    const release = route.release ?? fallback.release;
+    return Object.keys(RESPONSES).find((k) => RESPONSES[k].attack === attack && RESPONSES[k].release === release) || 'custom';
+  }
+
+  /** The route with a response's times. */
+  const withResponse = (route, key) => Object.assign({}, route, RESPONSES[key]);
 
   const routes = (node) => (node && node.sidechain) || {};
   const has = (node) => Object.keys(routes(node)).length > 0;
@@ -86,10 +109,11 @@
 
   /** A fresh route: whole input scale, from where the knob is now to the top. */
   function initialRoute(graph, nodeId, d, value) {
-    return { source: defaultSource(graph, nodeId), in: [0, SCALE], out: [Math.round(toScale(d, value) * 10) / 10, SCALE] };
+    const route = { source: defaultSource(graph, nodeId), in: [0, SCALE], out: [Math.round(toScale(d, value) * 10) / 10, SCALE] };
+    return withResponse(route, NEW_RESPONSE);
   }
 
-  const api = { SCALE, FLOOR_DB, levelOfDb, output, toParam, toScale, canDrive, check, routes, has, routeOf, set, remove, defaultSource, initialRoute };
+  const api = { SCALE, FLOOR_DB, MIN_MS, MAX_MS, RESPONSES, DEFAULT_RESPONSE, responseOf, withResponse, levelOfDb, output, toParam, toScale, canDrive, check, routes, has, routeOf, set, remove, defaultSource, initialRoute };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepSidechain = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -146,3 +146,6 @@ button.sc-badge { cursor: pointer; }
 .fader.sc-on .fader-input::-webkit-slider-runnable-track { background: linear-gradient(90deg, transparent 9px, #7fd4f0 9px 17px, transparent 17px); }
 .block-editor.sc-assign .be-faders [data-param] { cursor: crosshair; outline: 1px dashed #7fd4f0; outline-offset: 2px; border-radius: 6px; }
 .block-editor.sc-assign .be-faders [data-param] * { cursor: crosshair; }
+.sc-resp { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 2px 5px rgba(0,0,0,.9); }
+.sc-resp .mbtn { min-height: 30px; padding: 0 12px; font-size: 11px; }
+.sc-num[aria-label*="ms"] { width: 72px; }

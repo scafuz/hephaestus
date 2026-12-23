@@ -468,7 +468,7 @@ struct GraphBuilder {
     static void addSidechains(CompiledGraph& g, const Validated& v) {
         std::vector<std::uint32_t> slotOf(v.topoOrder.size(), 0);
         for (std::uint32_t s = 0; s < v.topoOrder.size(); ++s) slotOf[v.topoOrder[s]] = s;
-        g.envelopes_.assign(g.nodes_.size(), 0.0f);
+        g.peaks_.assign(g.nodes_.size(), 0.0f);
         g.isSource_.assign(g.nodes_.size(), 0);
         for (std::uint32_t s = 0; s < g.nodes_.size(); ++s) {
             CompiledGraph::NodeSlot& slot = g.nodes_[s];

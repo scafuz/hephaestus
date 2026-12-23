@@ -81,5 +81,20 @@ test('a new route listens to the block before by default, else to the block itse
 });
 
 test('a new route starts from the knob position to the top of the range', () => {
-  assert.deepEqual(S.initialRoute(graph(), 'drive', db, 0), { source: 'wah', in: [0, 127], out: [63.5, 127] });
+  assert.deepEqual(S.initialRoute(graph(), 'drive', db, 0), { source: 'wah', in: [0, 127], out: [63.5, 127], attack: 30, release: 400 });
+});
+
+test('responses: fast, smooth and slow, anything else is custom', () => {
+  assert.deepEqual(Object.keys(S.RESPONSES), ['fast', 'smooth', 'slow']);
+  assert.equal(S.responseOf({ attack: 30, release: 400 }), 'smooth');
+  assert.equal(S.responseOf({}), 'fast', 'no times: the engine defaults, 5 / 120 ms');
+  assert.equal(S.responseOf({ attack: 31, release: 400 }), 'custom');
+  assert.deepEqual(S.withResponse({ source: 'a', in: [0, 127], out: [0, 127] }, 'slow'), { source: 'a', in: [0, 127], out: [0, 127], attack: 150, release: 1500 });
+});
+
+test('response times are checked like the engine does', () => {
+  const r = { source: 'a', in: [0, 127], out: [0, 127] };
+  assert.equal(S.check(Object.assign({}, r, { attack: 1, release: 5000 })), null);
+  assert.equal(S.check(Object.assign({}, r, { attack: 0.5 })), 'sidechain.error.time');
+  assert.equal(S.check(Object.assign({}, r, { release: 6000 })), 'sidechain.error.time');
 });

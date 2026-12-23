@@ -89,13 +89,14 @@ private:
         std::uint32_t source = 0; // node slot
         std::uint32_t param = 0;
         SidechainMap map;
+        double envelope = 0.0;  // the source level as this route follows it
         double last = -1.0e300; // last value sent to the node
     };
 
     const float* resolveInput(const InputPlan& plan, std::uint32_t frames) noexcept;
     float* buffer(std::uint32_t index) noexcept;
-    void applySidechains(NodeSlot& slot) noexcept;
-    void followLevel(std::uint32_t slot, std::uint32_t frames) noexcept;
+    void applySidechains(NodeSlot& slot, std::uint32_t frames) noexcept;
+    void measurePeak(std::uint32_t slot, std::uint32_t frames) noexcept;
     bool isDriven(ParamAddress address) const noexcept;
 
     static constexpr std::uint32_t kSilenceBuffer = 0;
@@ -119,7 +120,7 @@ private:
     std::vector<float*> nodeOutPtrs_;
     std::unique_ptr<NodeTelemetry[]> telemetry_; // one per node, written by the audio thread
     std::vector<SidechainRoute> routes_;         // grouped by target slot
-    std::vector<float> envelopes_;               // per slot: followed output level (sources only)
+    std::vector<float> peaks_;                   // per slot: output peak of its last block (sources only)
     std::vector<std::uint8_t> isSource_;         // per slot
     std::unique_ptr<std::atomic<float>[]> routeValues_; // per route: value now, for telemetry
 };
