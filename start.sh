@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Avvia Hephaestus: compila se serve, lancia il motore audio e apre la console nel browser.
+# Starts Hephaestus: builds if needed, runs the audio engine and opens the editor in the browser.
 #
-#   ./start.sh                         catena guitar-rig sull'interfaccia audio
-#   ./start.sh guitar-clean-ambient    un altro preset in configs/graphs/
-#   ./start.sh guitar-rig --play       senza interfaccia: suona un riff in loop su cuffie/altoparlanti
-#   ./start.sh guitar-rig --play mio.wav   ...oppure un tuo file WAV (meglio se chitarra DI, senza effetti)
-#   ./start.sh guitar-rig --sim        audio simulato e muto, solo per la UI
+#   ./start.sh                         guitar-rig chain on the audio interface
+#   ./start.sh guitar-clean-ambient    another preset from configs/graphs/
+#   ./start.sh guitar-rig --play       no interface: loops a riff on headphones/speakers
+#   ./start.sh guitar-rig --play my.wav    ...or your own WAV file (best a dry DI guitar)
+#   ./start.sh guitar-rig --sim        simulated, silent audio: UI only
 #
-# Ctrl-C per fermare.
+# Ctrl-C to stop.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -18,18 +18,18 @@ CLI="$ROOT/build/macos-arm64-release/apps/dsp-cli/dsp-cli"
 GRAPH="$ROOT/configs/graphs/$PRESET.json"
 
 if [[ ! -f "$GRAPH" ]]; then
-    echo "Preset '$PRESET' non trovato. Disponibili:" >&2
+    echo "Preset '$PRESET' not found. Available:" >&2
     ls "$ROOT/configs/graphs" | sed 's/\.json$//; s/^/  /' >&2
     exit 1
 fi
 
 if [[ ! -x "$CLI" ]]; then
-    echo "Prima compilazione (qualche minuto)..."
+    echo "First build (a few minutes)..."
     (cd "$ROOT" && cmake --preset macos-arm64-release >/dev/null && cmake --build --preset macos-arm64-release)
 fi
 
 # Stable token (kept in build/, readable only by you): a console tab left open
-# reconnects by itself after a restart instead of staying "disconnesso".
+# reconnects by itself after a restart instead of staying disconnected.
 TOKEN_FILE="$ROOT/build/.console-token"
 if [[ ! -s "$TOKEN_FILE" ]]; then
     mkdir -p "$ROOT/build"
@@ -45,14 +45,14 @@ case "$MODE" in
             mkdir -p "$ROOT/demo" && python3 "$ROOT/tools/make_di_riff.py" "$FILE"
         fi
         if [[ ! -f "$FILE" ]]; then
-            echo "File '$FILE' non trovato." >&2
+            echo "File '$FILE' not found." >&2
             exit 1
         fi
-        echo "Attenzione al volume: parte subito il loop sull'uscita audio predefinita del Mac."
+        echo "Mind the volume: the loop starts right away on the Mac's default audio output."
         EXTRA=(--play "$FILE")
         ;;
     "") ;;
-    *) echo "Opzione sconosciuta '$MODE' (usa --play o --sim)" >&2; exit 1 ;;
+    *) echo "Unknown option '$MODE' (use --play or --sim)" >&2; exit 1 ;;
 esac
 
 "$CLI" serve "$GRAPH" --port "$PORT" --token "$TOKEN" ${EXTRA[@]+"${EXTRA[@]}"} &
@@ -62,8 +62,8 @@ trap 'kill -INT $PID 2>/dev/null; wait $PID 2>/dev/null' INT TERM EXIT
 sleep 1
 if ! kill -0 "$PID" 2>/dev/null; then
     echo >&2
-    echo "Il motore non è partito (vedi sopra). Interfaccia audio collegata?" >&2
-    echo "Senza interfaccia, per sentire la catena su cuffie/altoparlanti:  ./start.sh $PRESET --play" >&2
+    echo "The engine did not start (see above). Is the audio interface connected?" >&2
+    echo "Without an interface, to hear the chain on headphones/speakers:  ./start.sh $PRESET --play" >&2
     exit 1
 fi
 
@@ -77,5 +77,5 @@ LAUNCHER="$ROOT/build/console.html"
 (umask 077 && printf '<!DOCTYPE html><meta charset="utf-8"><title>Hephaestus</title><script>location.replace(%s)</script>\n' \
     "\"$CONSOLE_URL\"" > "$LAUNCHER")
 open "$LAUNCHER"
-echo "Editor aperto nel browser. Lascia aperta questa finestra del Terminale: Ctrl-C per fermare."
+echo "Editor open in the browser. Keep this Terminal window open: Ctrl-C to stop."
 wait "$PID"

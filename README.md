@@ -1,33 +1,33 @@
 # Hephaestus
 
-Multieffetto DSP per chitarra e basso: un unico engine C++20 per plugin (CLAP/VST3/AU), app macOS e hardware Linux ARM64 (Raspberry Pi 5 → Radxa CM5).
+DSP multi-effects for guitar and bass: a single C++20 engine for plugins (CLAP/VST3/AU), a macOS app and Linux ARM64 hardware (Raspberry Pi 5 → Radxa CM5).
 
-- Specifica: [`specificheProgetto.md`](specificheProgetto.md)
-- Analisi dell'engine: [`docs/architecture/engine-analysis.md`](docs/architecture/engine-analysis.md)
-- Decisioni: [`docs/adr/`](docs/adr/) · Licenze: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md)
+- Specification: [`docs/specification.md`](docs/specification.md)
+- Engine analysis: [`docs/architecture/engine-analysis.md`](docs/architecture/engine-analysis.md)
+- Decisions: [`docs/adr/`](docs/adr/) · Licenses: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md)
 
-## Stato: E0 (skeleton)
+## Status: E0 (skeleton)
 
-| Componente | Stato |
+| Component | Status |
 |---|---|
-| `hep_dsp` — kernel header-only (smoother, gain, FTZ) | ✅ |
-| `hep_engine` — `Node`, grafo compilato, `Engine` RT (snapshot atomici, code SPSC, meter, guardia NaN) | ✅ |
-| Nodi: 19 effetti e utilità (tabella sotto), ognuno con test propri | ✅ |
-| `hep_control` — grafo JSON v1, catalogo nodi, diagnostica strutturata | ✅ |
-| Descrittori dei moduli (gruppi, curve, unità, meter propri) e telemetria RT per porta e per nodo (peak, RMS, hold, clip, CPU) | ✅ |
-| Protocollo UI ↔ engine v1 su WebSocket locale (`dsp-cli serve`, live o `--sim yes`), client JS e console con pannelli generati | ✅ |
-| Editor (`ui/editor/`, dal design Main): grafo con cavi, libreria, inserimento/rimozione/spostamento blocchi (drag'n'drop), rami paralleli, inspector a manopole, meter | ✅ |
-| Editor dei blocchi (design Editors): modelli, visualizzazioni live, A/B, tempo globale con tap | ✅ |
-| Backend offline — WAV f32/s24/s16, render deterministico | ✅ |
+| `hep_dsp` — header-only kernels (smoother, gain, FTZ) | ✅ |
+| `hep_engine` — `Node`, compiled graph, RT `Engine` (atomic snapshots, SPSC queues, meters, NaN guard) | ✅ |
+| Nodes: 19 effects and utilities (table below), each with its own tests | ✅ |
+| `hep_control` — JSON graph v1, node catalog, structured diagnostics | ✅ |
+| Module descriptors (groups, curves, units, own meters) and RT telemetry per port and per node (peak, RMS, hold, clip, CPU) | ✅ |
+| UI ↔ engine protocol v1 over local WebSocket (`dsp-cli serve`, live or `--sim yes`), JS client and console with generated panels | ✅ |
+| Editor (`ui/editor/`, from the Main design): graph with cables, library, block insertion/removal/moving (drag'n'drop), parallel branches, knob inspector, meters | ✅ |
+| Block editors (Editors design): models, live visualizations, A/B, global tempo with tap | ✅ |
+| Offline backend — WAV f32/s24/s16, deterministic render | ✅ |
 | `dsp-cli` — `nodes`, `validate`, `render`, `bench`, `tones`, `devices`, `profile`, `run`, `serve` | ✅ |
-| `hep_audio` — scoperta e negoziazione device, profili I/O (porte logiche ↔ canali reali), routing RT, safety ramp | ✅ |
-| Backend CoreAudio HAL (macOS) — enumerazione verificata; streaming non ancora provato con l'interfaccia 4×4 | 🟡 |
-| CI macOS arm64 + Linux arm64 | ✅ configurata, non ancora eseguita (repository non pubblicato) |
-| Plugin CLAP/VST3/AU, backend ALSA, effetti P0+ | ⏳ E1+ |
+| `hep_audio` — device discovery and negotiation, I/O profiles (logical ports ↔ real channels), RT routing, safety ramp | ✅ |
+| CoreAudio HAL backend (macOS) — enumeration verified; streaming not yet tested with the 4×4 interface | 🟡 |
+| CI macOS arm64 + Linux arm64 | ✅ configured, not yet run (repository not published) |
+| CLAP/VST3/AU plugins, ALSA backend, P0+ effects | ⏳ E1+ |
 
 ## Build
 
-Requisiti: CMake ≥ 3.25, Ninja, Clang/GCC con C++20. Le dipendenze vengono scaricate da CMake con hash verificato.
+Requirements: CMake ≥ 3.25, Ninja, Clang/GCC with C++20. Dependencies are downloaded by CMake with a verified hash.
 
 ```sh
 # macOS Apple Silicon
@@ -35,116 +35,116 @@ cmake --preset macos-arm64-release
 cmake --build --preset macos-arm64-release
 ctest --preset macos-arm64-release
 
-# Linux ARM64 (Pi 5 / Radxa), build nativa
+# Linux ARM64 (Pi 5 / Radxa), native build
 cmake --preset linux-arm64-release
 cmake --build --preset linux-arm64-release
 ctest --preset linux-arm64-release
 ```
 
-Altri preset: `macos-arm64-debug`, `macos-arm64-asan` (AddressSanitizer + UBSan), `linux-arm64-debug`. `-DHEP_WERROR=ON` tratta i warning come errori (attivo in CI). Nessun `-ffast-math`.
+Other presets: `macos-arm64-debug`, `macos-arm64-asan` (AddressSanitizer + UBSan), `linux-arm64-debug`. `-DHEP_WERROR=ON` treats warnings as errors (enabled in CI). No `-ffast-math`.
 
-## Uso di `dsp-cli`
+## Using `dsp-cli`
 
 ```sh
 CLI=build/macos-arm64-release/apps/dsp-cli/dsp-cli
 
-$CLI nodes                                          # catalogo nodi (JSON, per la UI)
-$CLI validate configs/graphs/b0-gain-8x8.json       # diagnostica JSON, exit 1 se non valido
-$CLI tones /tmp/tones8.wav                          # fixture 8 canali: tono + impulso per canale
+$CLI nodes                                          # node catalog (JSON, for the UI)
+$CLI validate configs/graphs/b0-gain-8x8.json       # JSON diagnostics, exit 1 if invalid
+$CLI tones /tmp/tones8.wav                          # 8-channel fixture: tone + impulse per channel
 $CLI render configs/graphs/passthrough-8x8.json /tmp/tones8.wav /tmp/out.wav --block 7,64,13 --format s24
 $CLI bench configs/graphs/b0-gain-8x8.json --block 32 --seconds 10
-$CLI asset import cab-4x12.wav lead.nam             # aggiunge IR e modelli NAM alla libreria
-$CLI asset import cab.wav --category cabinets/guitar/4x12 --collection "Mio pacchetto"
-$CLI asset list                                     # contenuto della libreria (JSON, una riga per file)
-tools/import_ir_packs.py ~/Downloads/pacchetti-ir --dry-run   # archivia pacchetti IR: frequenza del motore, categoria dalla cassa
+$CLI asset import cab-4x12.wav lead.nam             # adds IRs and NAM models to the library
+$CLI asset import cab.wav --category cabinets/guitar/4x12 --collection "My pack"
+$CLI asset list                                     # library contents (JSON, one line per file)
+tools/import_ir_packs.py ~/Downloads/ir-packs --dry-run   # archives IR packs: engine sample rate, category from the cabinet
 ```
 
-### IR e modelli NAM: la libreria dei file
+### IRs and NAM models: the file library
 
-I blocchi che usano file (`hep.ir`, i modelli NAM) non li citano per percorso ma per contenuto: il grafo dice `"assets": { "ir": "sha256:…" }` e il file sta nella libreria dell'utente (`~/Library/Application Support/Hephaestus/assets` su macOS, `$XDG_DATA_HOME/hephaestus/assets` altrove; `--assets DIR` per sceglierne un'altra). Così un preset non si rompe se sposti i file, e due file uguali sono lo stesso file ([ADR-0003](docs/adr/0003-ampli-ir-nam-asset.md)). Dall'editor: seleziona il blocco, poi *Importa…* nell'inspector (o trascina il file sul riquadro); il file viene controllato prima di essere salvato (WAV leggibile, mono o stereo, non muto, al massimo 10 s; JSON NAM con architettura e pesi; al massimo 32 MB). Un grafo che cita un file mancante non si carica e l'errore indica il blocco. La libreria è organizzata come un file manager (pulsante *File* nell'intestazione, o *Sfoglia…* nello slot del blocco): un albero fisso di categorie (`cabinets/guitar/{1x12,2x12,4x12}`, `cabinets/bass/{1x15,2x10,4x10,8x10}`, `instruments/…`, `reverbs/{rooms,halls,churches,plates,springs,chambers}`, `microphones`, `studio/{preamps,equalizers,consoles}`, `speakers/{pa,monitors}`, `correction/{room,speakers,headphones}`, `experimental`; definito in `core/control/src/asset_categories.cpp`), file raggruppati per raccolta, ricerca, rinomina, sposta, elimina (non se il preset corrente lo usa) e importazione direttamente nella categoria aperta. `tools/import_ir_packs.py` archivia interi pacchetti commerciali: dove lo stesso IR esiste a più frequenze e lunghezze tiene quello alla frequenza del motore (48 kHz, `--rate`) e la lunghezza preferita (`--length 500`), ricava la categoria dalla cassa (1x12, V412, LA212 → `cabinets/guitar/…`) e la raccolta dalla cartella. La scheda *TONE3000* del file manager cerca e scarica modelli NAM e IR da [TONE3000](https://www.tone3000.com) con il tuo account: incolli una volta la chiave pubblica (publishable key, dalle impostazioni API di TONE3000), confermi un codice su tone3000.com/activate, poi cerchi, apri un tone e scarichi i modelli che scegli; finiscono nella libreria archiviati per tipo (ampli, rig completi, pedali, casse per misura, riverberi) con autore, licenza e link alla pagina d'origine. Tutto avviene nel browser (`ui/editor/js/tone3000.js`): il motore resta offline e il token va solo a tone3000.com in https. Come chiedono i termini dell'API si scarica solo su richiesta: un modello col suo pulsante, oppure quelli che spunti (anche da più tone, al massimo 20 per volta), scaricati uno dopo l'altro; niente download in blocco del catalogo. Non distribuiamo IR o catture di terzi: usa le tue o quelle che hai diritto a usare. Per cominciare, `dsp-cli asset factory` aggiunge cinque casse nostre (1x12 aperta, 2x12 e 4x12 chiuse, basso 4x10 e 1x15, generate dal Cab Sim), e `./start.sh fx-ir --play` apre ampli + IR loader; `./start.sh fx-nam --play` apre NAM + IR loader (importa un tuo `.nam` dall'inspector).
+Blocks that use files (`hep.ir`, NAM models) do not reference them by path but by content: the graph says `"assets": { "ir": "sha256:…" }` and the file lives in the user's library (`~/Library/Application Support/Hephaestus/assets` on macOS, `$XDG_DATA_HOME/hephaestus/assets` elsewhere; `--assets DIR` to choose another one). This way a preset does not break if you move the files, and two identical files are the same file ([ADR-0003](docs/adr/0003-amps-irs-nam-assets.md)). From the editor: select the block, then *Import…* in the inspector (or drag the file onto the panel); the file is checked before it is saved (readable WAV, mono or stereo, not silent, at most 10 s; NAM JSON with architecture and weights; at most 32 MB). A graph that references a missing file does not load, and the error names the block. The library is organized like a file manager (*Files* button in the header, or *Browse…* in the block's slot): a fixed tree of categories (`cabinets/guitar/{1x12,2x12,4x12}`, `cabinets/bass/{1x15,2x10,4x10,8x10}`, `instruments/…`, `reverbs/{rooms,halls,churches,plates,springs,chambers}`, `microphones`, `studio/{preamps,equalizers,consoles}`, `speakers/{pa,monitors}`, `correction/{room,speakers,headphones}`, `experimental`; defined in `core/control/src/asset_categories.cpp`), files grouped by collection, search, rename, move, delete (not if the current preset uses it) and import straight into the open category. `tools/import_ir_packs.py` archives entire commercial packs: where the same IR exists at several sample rates and lengths it keeps the one at the engine's rate (48 kHz, `--rate`) and the preferred length (`--length 500`), derives the category from the cabinet (1x12, V412, LA212 → `cabinets/guitar/…`) and the collection from the folder. The file manager's *TONE3000* tab searches and downloads NAM models and IRs from [TONE3000](https://www.tone3000.com) with your account: you paste the public key once (publishable key, from the TONE3000 API settings), confirm a code at tone3000.com/activate, then search, open a tone and download the models you choose; they end up in the library filed by type (amps, full rigs, pedals, cabinets by size, reverbs) with author, license and a link to the source page. Everything happens in the browser (`ui/editor/js/tone3000.js`): the engine stays offline and the token only goes to tone3000.com over https. As the API terms require, downloads happen only on request: one model with its own button, or the ones you tick (even from several tones, at most 20 at a time), downloaded one after another; no bulk download of the catalog. We do not distribute third-party IRs or captures: use your own or those you have the right to use. To get started, `dsp-cli asset factory` adds five cabinets of our own (open 1x12, closed 2x12 and 4x12, bass 4x10 and 1x15, generated by the Cab Sim), and `./start.sh fx-ir --play` opens amp + IR loader; `./start.sh fx-nam --play` opens NAM + IR loader (import your own `.nam` from the inspector).
 
-`bench` misura solo il costo DSP sulla macchina di build, senza device: è un benchmark di sviluppo, non una qualifica real-time (spec §6.2).
+`bench` only measures the DSP cost on the build machine, without a device: it is a development benchmark, not a real-time qualification (spec §6.2).
 
-## Setup dell'interfaccia audio
+## Audio interface setup
 
-L'I/O non viene mai presunto: [ADR-0002](docs/adr/0002-device-discovery-porte-logiche.md).
+I/O is never assumed: [ADR-0002](docs/adr/0002-device-discovery-logical-ports.md).
 
 ```sh
-$CLI devices                                        # device reali: canali IN/OUT, frequenze, buffer, mappatura
-$CLI run configs/graphs/b0-gain-8x8.json            # sceglie da solo il device full-duplex
+$CLI devices                                        # real devices: IN/OUT channels, sample rates, buffers, mapping
+$CLI run configs/graphs/b0-gain-8x8.json            # picks the full-duplex device by itself
 $CLI run configs/graphs/b0-gain-8x8.json --device "UMC404" --block 64 --seconds 30
-$CLI run configs/graphs/b0-gain-8x8.json --map in1=3,in3=none   # chitarra sull'ingresso 3, return 1 L staccato
-$CLI run configs/graphs/guitar-rig.json --device Altoparlanti --input-device "Microfono MacBook"  # ingresso e uscita su due device
-$CLI profile save --map in1=3                       # rende permanente la mappatura per questa interfaccia
+$CLI run configs/graphs/b0-gain-8x8.json --map in1=3,in3=none   # guitar on input 3, return 1 L disconnected
+$CLI run configs/graphs/guitar-rig.json --device Speakers --input-device "MacBook Pro Microphone"  # input and output on two devices
+$CLI profile save --map in1=3                       # makes the mapping permanent for this interface
 ```
 
-- Grafi e preset usano le **porte logiche** del layout di riferimento 8×8 (spec §4).
-- **Qualsiasi interfaccia funziona senza configurazione**: le porte occupano i canali reali in ordine di priorità (in1 Guitar Hi-Z 1, in2 Hi-Z 2, in3-4 FX Return 1, in5-6 FX Return 2, in7-8 AUX; out1-2 Main, out3-4 FX Send 1, …). Una 2×2 ha chitarra e Main, una 4×4 aggiunge il loop FX 1, una 8×8 ha tutto, interfacce più grandi lasciano liberi i canali in più.
-- Per cablaggi diversi: `--map` per la singola sessione, `profile save` per un profilo personale legato a quella interfaccia (riconosciuta per UID), salvato in `~/Library/Application Support/Hephaestus/devices`. Priorità: override > profilo per UID > per nome > per numero di canali > automatico. `configs/devices/` resta per i profili condivisi del progetto.
-- Le porte non presenti sul device diventano silenzio, con un warning per ogni connessione coinvolta.
-- Il motore gira alla frequenza del device, qualunque sia (testato da 8 a 192 kHz), senza ricampionare. `--sr` è una preferenza: senza, 48 kHz se il device li offre, altrimenti la sua frequenza attuale o la più vicina; con `--strict-sr yes` una frequenza mancante è un errore. Il buffer viene adattato al range del device. Ogni adattamento lascia una nota.
-- Ingresso e uscita possono stare su due device diversi (`--input-device`, oppure dal pannello *Audio*): il motore li unisce in un aggregate privato, con l'uscita come clock e la compensazione del drift sull'ingresso, alla frequenza che hanno in comune. L'aggregate esiste solo finché lo stream è aperto. Non vale per le misure di riferimento.
-- Le uscite partono in mute e salgono in dissolvenza. `run` si ferma se il device viene scollegato o ne cambia la frequenza; `serve` segue la nuova frequenza o passa alla simulazione.
-- Sul Mac il primo `run` chiede il permesso microfono per il terminale.
+- Graphs and presets use the **logical ports** of the 8×8 reference layout (spec §4).
+- **Any interface works without configuration**: ports take the real channels in order of priority (in1 Guitar Hi-Z 1, in2 Hi-Z 2, in3-4 FX Return 1, in5-6 FX Return 2, in7-8 AUX; out1-2 Main, out3-4 FX Send 1, …). A 2×2 gets guitar and Main, a 4×4 adds FX loop 1, an 8×8 has everything, larger interfaces leave the extra channels free.
+- For different wiring: `--map` for a single session, `profile save` for a personal profile tied to that interface (recognized by UID), saved in `~/Library/Application Support/Hephaestus/devices`. Priority: override > profile by UID > by name > by channel count > automatic. `configs/devices/` remains for the project's shared profiles.
+- Ports not present on the device become silence, with a warning for each connection involved.
+- The engine runs at the device's sample rate, whatever it is (tested from 8 to 192 kHz), without resampling. `--sr` is a preference: without it, 48 kHz if the device offers it, otherwise its current rate or the closest one; with `--strict-sr yes` a missing rate is an error. The buffer is adapted to the device's range. Every adaptation leaves a note.
+- Input and output can be on two different devices (`--input-device`, or from the *Audio* panel): the engine joins them in a private aggregate, with the output as clock and drift compensation on the input, at the rate they have in common. The aggregate exists only while the stream is open. This does not apply to reference measurements.
+- Outputs start muted and fade in. `run` stops if the device is disconnected or its sample rate changes; `serve` follows the new rate or switches to simulation.
+- On the Mac the first `run` asks for microphone permission for the terminal.
 
-## Primi suoni
+## First sounds
 
-Effetti disponibili (i parametri di ognuno sono nel suo descrittore, e la console li mostra da sola):
+Available effects (each one's parameters are in its descriptor, and the console shows them automatically):
 
-| Famiglia | Tipi |
+| Family | Types |
 |---|---|
-| Dinamica | `hep.gate` (hold, isteresi), `hep.comp` (modelli Studio VCA, Opto, FET, Bus, Sustainer; mix parallelo, HPF sul sidechain, rilascio auto), `hep.limiter` (stereo, brickwall) |
-| Filtri | `hep.eq` (5 bande + HPF/LPF), `hep.geq` e `hep.geq_bass` (EQ grafico a 5, 7 o 11 bande, chitarra e basso), `hep.wah` (pedale, auto, LFO) |
-| Drive e cassa | `hep.drive` (2× oversampled; modelli Boost, Overdrive, Distortion, Fuzz, Bass OD con guadagni da pedale: Overdrive 12–44 dB, Distortion 22–66 dB, Fuzz 30–65 dB; level 0 dB = volume del bypass, fino a +12 per spingere il blocco dopo; bass/treble, clean blend, bias, gate), `hep.cabsim` (a filtri), `hep.ir` (IR loader: risposta all'impulso di cassa o ambiente da un file WAV mono/stereo fino a 10 s, convoluzione a latenza zero; ricampionata e normalizzata in volume al caricamento; mix, level, taglio bassi/alti; IR stereo su linea stereo tiene i lati, su linea mono si somma) |
-| Ampli | `hep.preamp` (2× oversampled; da 1 a 3 stadi di guadagno in cascata di un dispositivo: valvole 12AX7, 12AT7, EF86, JFET, transistor al silicio e al germanio, op-amp; diodi di clipping silicio, germanio, LED, asimmetrici; drive, bias, bright, bass/mid/treble, clean blend; level 0 dB ≈ volume del bypass qualunque siano dispositivo, stadi e drive), `hep.amp` (2× oversampled; modelli generici Clean, Chime, Crunch, Lead, High Gain, Bass: preamp a 2–4 stadi a triodo, tone stack passivo bass/mid/treble a tre poli, finale push-pull con presence, depth, master e sag; bright; level 0 dB = volume del bypass), `hep.nam` (catture Neural Amp Modeler A1/A2 da file `.nam`, tramite NeuralAmpModelerCore: ingresso e uscita in dB, normalizzazione al volume misurato nel file (−18 dB); a frequenze diverse da quella del modello gira con un ricampionatore a latenza fissa, 0 campioni a 48 kHz, ~1,8 ms a 44,1/96 kHz; il modello viene verificato all'import e rifiutato se non sicuro da caricare) |
-| Modulazioni | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF sul wet), `hep.phaser` (Classic 4–12 stadi, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; anche auto-pan), `hep.rotary` (cabinet aperto/chiuso, distanza microfoni) |
-| Delay, riverbero | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter e modulazione sinusoidale + casuale indipendente su L/R, crossfade sui cambi di tempo nei modelli digitali e glide su nastro/analogico, interpolazione Hermite, feedback fino al 110 % con limiter nel loop, banda BBD che scende con il tempo, ducking con soglia e rilascio, width), `hep.reverb` (FDN a 16 linee: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in secondi, Bass Decay con crossover, modulazione della coda casuale, ducking). Su entrambi il Mix tiene il dry a unità fino al 50 % (50 % = dry e wet pieni), Kill Dry lo toglie per i loop in parallelo |
-| Pitch e utilità | `hep.pitch` (octaver / pitch shift), `hep.autotune` (correzione su tonalità e scala, da naturale a robotica), `hep.tuner`, `hep.gain`, `hep.pan` |
-| Synth | `hep.synth`, due sorgenti, da sole o insieme. *Oscillatori* (lead, linee di basso; monofonico): un pitch tracker veloce (YIN su fs/4, stima ogni 2,7 ms: nota pronta in ~24 ms su un Mi basso, ~15 ms su un Mi cantino) suona due oscillatori anti-aliasing (dente di sega, quadra, triangolo, sinusoide) con intervallo e detune, sub e rumore; legati, slide e bending muovono l'intonazione senza ripartire (glide). *Chitarra* (pad, accordi; polifonico): il tuo segnale livellato, con ottava sotto, ottava sopra e squadratura; parte sulla pennata, senza aspettare il pitch. Poi per entrambe: filtro risonante PB 24/PB 12/passa-banda/passa-alto con inviluppo e key track, ADSR (o, con *Dinamica corda*, il decadimento naturale della corda), dinamica dalla forza della pennata, LFO (vibrato che cresce dopo la pennata, wobble sul filtro), ensemble da string machine che rende stereo l'uscita. `level` (synth) e `dry` (chitarra), −60 dB = spento. Va messo su un segnale pulito, prima del drive. `./start.sh fx-synth --play` |
-| Routing | `hep.split` (manda il segnale a 2–8 rami paralleli, mono o stereo), `hep.mix` (somma i rami, ognuno col suo livello da −60 dB = muto a +12 dB, più il livello d'uscita); config `branches` e `channels`, la porta del ramo b, canale c è `b × channels + c` |
+| Dynamics | `hep.gate` (hold, hysteresis), `hep.comp` (Studio VCA, Opto, FET, Bus, Sustainer models; parallel mix, sidechain HPF, auto release), `hep.limiter` (stereo, brickwall) |
+| Filters | `hep.eq` (5 bands + HPF/LPF), `hep.geq` and `hep.geq_bass` (graphic EQ with 5, 7 or 11 bands, guitar and bass), `hep.wah` (pedal, auto, LFO) |
+| Drive and cabinet | `hep.drive` (2× oversampled; Boost, Overdrive, Distortion, Fuzz, Bass OD models with pedal-like gains: Overdrive 12–44 dB, Distortion 22–66 dB, Fuzz 30–65 dB; level 0 dB = bypass volume, up to +12 to push the next block; bass/treble, clean blend, bias, gate), `hep.cabsim` (filter-based), `hep.ir` (IR loader: cabinet or room impulse response from a mono/stereo WAV file up to 10 s, zero-latency convolution; resampled and loudness-normalized on load; mix, level, low/high cut; a stereo IR on a stereo line keeps both sides, on a mono line it is summed) |
+| Amps | `hep.preamp` (2× oversampled; 1 to 3 cascaded gain stages of one device: 12AX7, 12AT7, EF86 tubes, JFET, silicon and germanium transistors, op-amp; silicon, germanium, LED, asymmetric clipping diodes; drive, bias, bright, bass/mid/treble, clean blend; level 0 dB ≈ bypass volume whatever the device, stages and drive), `hep.amp` (2× oversampled; generic Clean, Chime, Crunch, Lead, High Gain, Bass models: 2–4 triode preamp stages, three-pole passive bass/mid/treble tone stack, push-pull power amp with presence, depth, master and sag; bright; level 0 dB = bypass volume), `hep.nam` (Neural Amp Modeler A1/A2 captures from `.nam` files, via NeuralAmpModelerCore: input and output in dB, normalization to the loudness measured in the file (−18 dB); at sample rates other than the model's it runs with a fixed-latency resampler, 0 samples at 48 kHz, ~1.8 ms at 44.1/96 kHz; the model is checked on import and rejected if not safe to load) |
+| Modulation | `hep.chorus` (Classic, Tri, Dimension, Vibrato), `hep.flanger` (Classic, Through-zero; HPF on the wet), `hep.phaser` (Classic 4–12 stages, Vibe), `hep.tremolo` (Bias, Optical, Harmonic; S&H; also auto-pan), `hep.rotary` (open/closed cabinet, microphone distance) |
+| Delay, reverb | `hep.delay` (Digital, Tape, Analog, Multitap, Reverse, Dual; ping-pong, wow/flutter and independent sine + random modulation on L/R, crossfade on time changes in the digital models and glide on tape/analog, Hermite interpolation, feedback up to 110 % with a limiter in the loop, BBD bandwidth that drops with time, ducking with threshold and release, width), `hep.reverb` (16-line FDN: Room, Hall, Plate, Spring, Ambient, Shimmer; decay in seconds, Bass Decay with crossover, random tail modulation, ducking). On both, Mix keeps the dry at unity up to 50 % (50 % = full dry and wet), Kill Dry removes it for parallel loops |
+| Pitch and utilities | `hep.pitch` (octaver / pitch shift), `hep.autotune` (correction to a key and scale, from natural to robotic), `hep.tuner`, `hep.gain`, `hep.pan` |
+| Synth | `hep.synth`, two sources, alone or together. *Oscillators* (leads, bass lines; monophonic): a fast pitch tracker (YIN at fs/4, an estimate every 2.7 ms: note ready in ~24 ms on a low E, ~15 ms on a high E) plays two anti-aliased oscillators (sawtooth, square, triangle, sine) with interval and detune, sub and noise; legato, slides and bends move the pitch without retriggering (glide). *Guitar* (pads, chords; polyphonic): your own leveled signal, with octave down, octave up and squaring; it starts on the pick attack, without waiting for the pitch. Then for both: resonant LP 24/LP 12/band-pass/high-pass filter with envelope and key tracking, ADSR (or, with *Dynamics*, the string's natural decay), dynamics from picking strength, LFO (vibrato that grows after the attack, wobble on the filter), string-machine ensemble that makes the output stereo. `level` (synth) and `dry` (guitar), −60 dB = off. Place it on a clean signal, before the drive. `./start.sh fx-synth --play` |
+| Routing | `hep.split` (sends the signal to 2–8 parallel branches, mono or stereo), `hep.mix` (sums the branches, each with its own level from −60 dB = muted to +12 dB, plus the output level); config `branches` and `channels`, the port for branch b, channel c is `b × channels + c` |
 
-Gli effetti "stereo" (limiter, flanger, phaser, tremolo) hanno due ingressi: per una sorgente mono collega la stessa uscita a entrambi.
+The "stereo" effects (limiter, flanger, phaser, tremolo) have two inputs: for a mono source connect the same output to both.
 
-Stereo: sono i cavi a decidere. Un blocco con un solo ingresso diventa stereo da solo quando gli arriva anche il lato destro (porta 1), senza configurazione; `"config": { "channels": N }` resta per i casi espliciti. Nell'editor ogni blocco mostra come gira, M (mono), S (stereo) o M→S (è lui a creare lo stereo), e i cavi stereo sono disegnati con due linee, sinistra e destra; in libreria M/S indica i blocchi che seguono l'ingresso. Gate, compressore, drive, cassa, EQ, wah, pitch e tuner girano in dual mono (stessi parametri sui due lati; il meter GR mostra il più profondo). Chorus, delay, riverbero e rotary tengono stereo il segnale dry e calcolano l'effetto dall'ingresso (il chorus su ciascun lato, delay e riverbero/rotary dalla somma L+R). Pan su una coppia diventa un bilanciamento. L'editor lo fa da solo: un blocco che rende stereo un tratto mono porta il lato destro fino alle uscite, allargando i blocchi a valle; toglierlo li riporta mono. Tempo globale: il grafo ha un `"tempo"` in BPM (default 120) che si cambia dal vivo con `tempo.set`; chorus, flanger, phaser e tremolo (LFO), delay (tempo) e riverbero (pre-delay) hanno `sync` + `division` (1/1 … 1/16, puntati e terzine). Il parametro `model` è sempre il primo del blocco; cambiare modello fa una dissolvenza di pochi ms, senza click. Catene parallele: *Parallelo* (libreria, categoria Instradamento) trascinato su un cavo mette uno split (`hep.split`, copia il segnale su 2–8 rami) e un mix (`hep.mix`, li somma con un livello per ramo, −60 dB = muto, più il livello d'uscita); ogni ramo è un cavo a sé, i rami vuoti hanno un segnaposto su cui trascinare i blocchi, l'inspector aggiunge e toglie rami. Eliminare split o mix toglie il parallelo tenendo tutti i blocchi, in serie. I rami si sommano senza compensazione di latenza (il motore avvisa quando differiscono). Qualsiasi blocco del grafo si sposta trascinandolo su un altro cavo, con i suoi parametri e file. Preset dei blocchi: in cima all'inspector e all'editor di ogni blocco un selettore offre una ventina di preset di fabbrica per tipo (ampli, cassa, drive, EQ, wah, compressore, gate, limiter, pitch, tremolo, chorus, flanger, phaser, rotary, delay, riverbero, synth; dati in `ui/presets/`, nomi tradotti in `ui/locales/<lingua>/presets-*.js`, controllati da `node ui/tools/preset-check.js --catalog <catalogo>`) e i tuoi: *Salva* memorizza le impostazioni correnti del blocco (anche i file IR/NAM) con un nome, nel motore (`presets/blocks` accanto alla libreria, `--presets DIR` per un'altra cartella); un asterisco indica che hai cambiato qualcosa dopo averlo scelto. Libreria rig: il pulsante *Rig* in alto apre 100 catene complete pronte (88 per chitarra, 12 per basso, 16 stili dal pulito al metal, ambient, acustica e synth; un quarto con percorsi paralleli: wet/dry, due ampli, due casse, stereo). L'ordine dei blocchi e i valori seguono i banchi di fabbrica dei multieffetto più diffusi; ogni rig parte dai preset dei blocchi e finisce con un Gain che porta tutti i rig allo stesso volume. Caricarne uno sostituisce il grafo (chiede conferma) e il suo nome compare in alto: il grafo ha un `"name"` facoltativo (al massimo 64 byte). Dati in `ui/rigs/`, nomi in `ui/locales/<lingua>/rigs.js`, controllati da `node ui/tools/rig-check.js --catalog <catalogo> [--out cartella]`. Per provarli uno alla volta c'è un preset per effetto, `configs/graphs/fx-<nome>.json`: `./start.sh fx-chorus --play`.
+Stereo: the cables decide. A block with a single input becomes stereo by itself when it also receives the right side (port 1), with no configuration; `"config": { "channels": N }` remains for explicit cases. In the editor each block shows how it runs, M (mono), S (stereo) or M→S (it is the one that creates the stereo), and stereo cables are drawn with two lines, left and right; in the library M/S marks the blocks that follow their input. Gate, compressor, drive, cabinet, EQ, wah, pitch and tuner run in dual mono (same parameters on both sides; the GR meter shows the deeper one). Chorus, delay, reverb and rotary keep the dry signal stereo and compute the effect from the input (the chorus on each side, delay and reverb/rotary from the L+R sum). Pan on a pair becomes a balance. The editor does this by itself: a block that makes a mono section stereo carries the right side through to the outputs, widening the downstream blocks; removing it turns them back to mono. Global tempo: the graph has a `"tempo"` in BPM (default 120) that can be changed live with `tempo.set`; chorus, flanger, phaser and tremolo (LFO), delay (time) and reverb (pre-delay) have `sync` + `division` (1/1 … 1/16, dotted and triplets). The `model` parameter is always the block's first; changing model makes a fade of a few ms, without clicks. Parallel chains: *Parallel* (library, Routing category) dragged onto a cable inserts a split (`hep.split`, copies the signal to 2–8 branches) and a mix (`hep.mix`, sums them with a level per branch, −60 dB = muted, plus the output level); each branch is a cable of its own, empty branches have a placeholder to drag blocks onto, the inspector adds and removes branches. Deleting the split or the mix removes the parallel section while keeping all the blocks, in series. Branches are summed without latency compensation (the engine warns when they differ). Any block in the graph can be moved by dragging it onto another cable, with its parameters and files. Block presets: at the top of the inspector and of each block's editor a selector offers about twenty factory presets per type (amp, cabinet, drive, EQ, wah, compressor, gate, limiter, pitch, tremolo, chorus, flanger, phaser, rotary, delay, reverb, synth; data in `ui/presets/`, names translated in `ui/locales/<lang>/presets-*.js`, checked by `node ui/tools/preset-check.js --catalog <catalog>`) and your own: *Save* stores the block's current settings (including IR/NAM files) under a name, in the engine (`presets/blocks` next to the library, `--presets DIR` for another folder); an asterisk shows that you have changed something since choosing it. Rig library: the *Rigs* button at the top opens 100 ready-made complete chains (88 for guitar, 12 for bass, 16 styles from clean to metal, ambient, acoustic and synth; a quarter with parallel paths: wet/dry, two amps, two cabinets, stereo). The order of the blocks and the values follow the factory banks of the most popular multi-effects; each rig starts from the block presets and ends with a Gain that brings all rigs to the same volume. Loading one replaces the graph (it asks for confirmation) and its name appears at the top: the graph has an optional `"name"` (at most 64 bytes). Data in `ui/rigs/`, names in `ui/locales/<lang>/rigs.js`, checked by `node ui/tools/rig-check.js --catalog <catalog> [--out folder]`. To try them one at a time there is a preset per effect, `configs/graphs/fx-<name>.json`: `./start.sh fx-chorus --play`.
 
 ```sh
-# Senza strumento: riff DI sintetico, passato nella catena
+# Without an instrument: synthetic DI riff, run through the chain
 python3 tools/make_di_riff.py demo/di-riff.wav
 dsp-cli render configs/graphs/guitar-rig.json demo/di-riff.wav demo/guitar-rig.wav
 afplay demo/guitar-rig.wav
 
-# Senza interfaccia, dal vivo: riff in loop su cuffie/altoparlanti, si apre l'editor
-./start.sh guitar-rig --play                # oppure: ./start.sh guitar-rig --play mio-di.wav
+# Without an interface, live: looped riff on headphones/speakers, the editor opens
+./start.sh guitar-rig --play                # or: ./start.sh guitar-rig --play my-di.wav
 
-# Con l'interfaccia: chitarra nell'ingresso 1 (Hi-Z/Inst), cuffie o monitor su Main 1/2
-dsp-cli serve configs/graphs/guitar-rig.json        # poi apri l'indirizzo "editor" stampato da serve
-dsp-cli run configs/graphs/guitar-rig.json          # solo audio, senza UI
+# With the interface: guitar into input 1 (Hi-Z/Inst), headphones or monitors on Main 1/2
+dsp-cli serve configs/graphs/guitar-rig.json        # then open the "editor" address printed by serve
+dsp-cli run configs/graphs/guitar-rig.json          # audio only, no UI
 ```
 
-Preset: `guitar-rig.json` (gate + compressore + crunch + cassa + delay ping-pong + riverbero, stereo dal delay in poi), `guitar-clean-ambient.json` (pulito, delay ping-pong, riverbero ampio).
+Presets: `guitar-rig.json` (gate + compressor + crunch + cabinet + ping-pong delay + reverb, stereo from the delay onwards), `guitar-clean-ambient.json` (clean, ping-pong delay, large reverb).
 
-## UI e protocollo
+## UI and protocol
 
 ```sh
-$CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket su 127.0.0.1:8787, audio simulato
-# poi apri nel browser uno degli indirizzi che serve stampa (contengono il token di sessione):
-# ui/editor/index.html?ws=127.0.0.1:8787&token=…   editor: grafo, libreria, inspector, meter
-# ui/dev/index.html?ws=127.0.0.1:8787&token=…      console di sviluppo: tutti i pannelli generati
+$CLI serve configs/graphs/b0-gain-8x8.json --sim yes   # engine + WebSocket on 127.0.0.1:8787, simulated audio
+# then open in the browser one of the addresses that serve prints (they contain the session token):
+# ui/editor/index.html?ws=127.0.0.1:8787&token=…   editor: graph, library, inspector, meters
+# ui/dev/index.html?ws=127.0.0.1:8787&token=…      development console: all generated panels
 ```
 
-`./start.sh` apre l'editor; con `HEP_UI=dev ./start.sh …` apre la console.
+`./start.sh` opens the editor; with `HEP_UI=dev ./start.sh …` it opens the console.
 
-Nell'editor: trascina un blocco dalla libreria su un cavo per inserirlo, oppure cliccalo per aggiungerlo dopo il blocco selezionato; Canc rimuove il blocco selezionato. Doppio clic su un blocco (o "Editor" nell'inspector) apre il suo editor completo: modelli, visualizzazione dal vivo (curva del compressore con storia GR, risposta di EQ/phaser/flanger, LFO, curva e armoniche del drive, inviluppo del riverbero, timeline delle ripetizioni del delay sulla griglia del tempo, rotori), meter, tutte le manopole e opzioni, confronto A/B e reset. In testa al grafo c'è il tempo globale: +/− (Maiusc = 5 BPM), TAP o il tasto T. Le manopole si muovono trascinando in verticale (Maiusc = fine), con la rotella o con le frecce; doppio clic = valore di default. Ogni modifica al grafo passa da `graph.load`: se il motore la rifiuta non cambia nulla e l'editor mostra il motivo. "Esporta" salva il grafo corrente (con i valori dei parametri) come JSON, "Apri…" lo ricarica.
+In the editor: drag a block from the library onto a cable to insert it, or click it to add it after the selected block; Delete removes the selected block. Double-clicking a block (or "Editor" in the inspector) opens its full editor: models, live visualization (compressor curve with GR history, EQ/phaser/flanger response, LFO, drive curve and harmonics, reverb envelope, timeline of the delay repeats on the tempo grid, rotors), meters, all knobs and options, A/B comparison and reset. At the head of the graph is the global tempo: +/− (Shift = 5 BPM), TAP or the T key. Knobs move by dragging vertically (Shift = fine), with the scroll wheel or with the arrow keys; double-click = default value. Every change to the graph goes through `graph.load`: if the engine rejects it nothing changes and the editor shows the reason. "Export" saves the current graph (with the parameter values) as JSON, "Open…" loads it back.
 
-Lingue: l'interfaccia è in inglese e italiano (pulsanti EN/IT nell'header, oppure `?lang=en`); i testi stanno in `ui/locales/<lingua>/`, vedi [docs/i18n.md](docs/i18n.md) per aggiungerne una.
+Languages: the interface is in English and Italian (EN/IT buttons in the header, or `?lang=en`); the texts live in `ui/locales/<lang>/`, see [docs/i18n.md](docs/i18n.md) to add one.
 
-Test dell'interfaccia (modifica del grafo, visualizzazioni, completezza delle traduzioni): `node --test ui/editor/test/*.test.js`.
+Interface tests (graph editing, visualizations, translation completeness): `node --test ui/editor/test/*.test.js`.
 
-Senza `--sim` usa il device reale, con le stesse opzioni di `run`; se nessun device va bene parte in simulazione. Il pulsante *Audio* dell'editor cambia uscita, ingresso, frequenza e buffer mentre suona: il motore ricompila il grafo per il nuovo stream e i parametri restano quelli che hai. La simulazione è uno dei device della lista. Specifica: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Design di riferimento: [docs/design/](docs/design/README.md).
+Without `--sim` it uses the real device, with the same options as `run`; if no device is suitable it starts in simulation. The editor's *Audio* button changes output, input, sample rate and buffer while it plays: the engine recompiles the graph for the new stream and the parameters stay as you set them. The simulation is one of the devices in the list. Specification: [docs/protocol/ui-engine-v1.md](docs/protocol/ui-engine-v1.md). Reference design: [docs/design/](docs/design/README.md).
 
-## Formato del grafo (v1)
+## Graph format (v1)
 
-Le porte sono canali mono indicizzati da 0 (la UI li mostra da 1). Più connessioni sullo stesso ingresso vengono sommate, ciascuna con il proprio `gainDb` esplicito: nessuna somma implicita a +6 dB. I cicli sono vietati.
+Ports are mono channels indexed from 0 (the UI shows them from 1). Multiple connections to the same input are summed, each with its own explicit `gainDb`: no implicit summing at +6 dB. Cycles are not allowed.
 
 ```json
 {
@@ -163,26 +163,26 @@ Le porte sono canali mono indicizzati da 0 (la UI li mostra da 1). Più connessi
 }
 ```
 
-## Struttura
+## Structure
 
 ```text
-core/dsp/        hep_dsp      kernel DSP header-only, solo STL
-core/engine/     hep_engine   nodi, compilatore del grafo, engine real-time
-core/audio/      hep_audio    modello device, negoziazione, profili I/O, routing RT
-core/control/    hep_control  documenti JSON, catalogo, profili (mai sul thread audio)
-backends/offline/             WAV I/O e render senza device
-backends/coreaudio/           macOS CoreAudio HAL (enumerazione + IOProc full duplex)
-configs/devices/              profili I/O condivisi (facoltativi)
-apps/dsp-cli/                 CLI (serve: WebSocket, simulatore audio)
-ui/lib/hep-client.js          client JS del protocollo (nessun build)
-ui/editor/                    editor (design Main): grafo, libreria, inspector
-ui/locales/<lingua>/          testi dell'interfaccia (ui.js) e dei blocchi (nodes.js)
-ui/dev/                       console di sviluppo
-docs/design/                  export Claude Design e requisiti derivati
-configs/graphs/               grafi di esempio
+core/dsp/        hep_dsp      header-only DSP kernels, STL only
+core/engine/     hep_engine   nodes, graph compiler, real-time engine
+core/audio/      hep_audio    device model, negotiation, I/O profiles, RT routing
+core/control/    hep_control  JSON documents, catalog, profiles (never on the audio thread)
+backends/offline/             WAV I/O and rendering without a device
+backends/coreaudio/           macOS CoreAudio HAL (enumeration + full-duplex IOProc)
+configs/devices/              shared I/O profiles (optional)
+apps/dsp-cli/                 CLI (serve: WebSocket, audio simulator)
+ui/lib/hep-client.js          JS protocol client (no build step)
+ui/editor/                    editor (Main design): graph, library, inspector
+ui/locales/<lang>/            interface texts (ui.js) and block texts (nodes.js)
+ui/dev/                       development console
+docs/design/                  Claude Design export and derived requirements
+configs/graphs/               example graphs
 tests/unit/                   GoogleTest
 ```
 
-## Licenza
+## License
 
-Codice disponibile con la [PolyForm Noncommercial License 1.0.0](LICENSE.md): libero per uso personale, studio, ricerca e progetti non commerciali. Per un uso commerciale serve una licenza separata dall'autore; vedi [NOTICE.md](NOTICE.md). Le librerie di terze parti mantengono le loro licenze ([docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)).
+Code available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free for personal use, study, research and non-commercial projects. Commercial use requires a separate license from the author; see [NOTICE.md](NOTICE.md). Third-party libraries keep their own licenses ([docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)).

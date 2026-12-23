@@ -1,176 +1,176 @@
-# Hephaestus — Analisi dell'engine DSP
+# Hephaestus — DSP engine analysis
 
-**Versione:** 0.1 — 21 dicembre 2026
-**Fonte:** `specificheProgetto.md` v1.1 (§3–§8)
-**Scopo:** definire un unico engine DSP che giri, senza fork, in tre host:
+**Version:** 0.1 — 21 December 2026
+**Source:** `docs/specification.md` v1.1 (§3–§8)
+**Purpose:** define a single DSP engine that runs, without forks, in three hosts:
 
-1. **Plugin** CLAP / VST3 / AUv2 per DAW su macOS (e in seguito Windows/Linux)
-2. **App macOS** standalone (Apple Silicon, CoreAudio, fino a 8×8)
-3. **Hardware**: daemon headless `dspd` su Linux ARM64 (Raspberry Pi 5 → Radxa CM5, ALSA `hw:`)
+1. **Plugin** CLAP / VST3 / AUv2 for DAWs on macOS (and later Windows/Linux)
+2. **Standalone macOS app** (Apple Silicon, CoreAudio, up to 8×8)
+3. **Hardware**: headless daemon `dspd` on Linux ARM64 (Raspberry Pi 5 → Radxa CM5, ALSA `hw:`)
 
-Il plugin e l'app sono il veicolo di sviluppo e ascolto; l'hardware resta il prodotto. L'interfaccia (Claude Design) si appoggia allo stesso protocollo di controllo in tutti e tre i casi.
+The plugin and the app are the vehicle for development and listening; the hardware remains the product. The interface (Claude Design) relies on the same control protocol in all three cases.
 
 ---
 
-## 1. Cosa chiede la specifica all'engine
+## 1. What the specification asks of the engine
 
-| Area | Requisito chiave | Fonte |
+| Area | Key requirement | Source |
 |---|---|---|
-| Formato interno | `float32` planare, 0 dBFS = 1.0, `double` per coefficienti/accumuli | §3.1, §3.2 |
-| Real-time | Niente malloc/lock/I/O/log nel callback; snapshot immutabili via atomic pointer, reclamation differita | §3.3 |
-| Grafo | DAG compilato, nodi 1/2/N canali, split/merge/mix, compensazione latenza, feedback solo in nodi dedicati, loop esterni come boundary temporale | §4 |
-| Parametri | Registry generico: ID istanza e ID parametro stabili, tipo, range, unità, smoothing; tutto automatizzabile via MIDI | §7.2 |
-| Effetti | Catalogo P0→P3 (utility, filtri, dinamica, drive con OS, amp, IR, modulazioni, delay, reverb, pitch, synth, looper) | §5 |
-| Neurale | NeuralAmpModelerCore, istanze mono indipendenti, rate nativo 48 kHz | §5.1 |
-| Convoluzione | Head diretta a bassa latenza + tail FFT partizionata, 1k–8k (fino a 2 s room) | §5.2 |
-| Budget | 32 frame @ 48 kHz = 666,7 µs; P99.9 ≤ 70 % | §6.2 |
-| Portabilità | Codice DSP unico per macOS e Linux ARM64, backend separati, niente `-ffast-math` globale | SYS-05, §3.1 |
-| Test | Unit DSP, golden offline, integrazione, RT, ascolto | §8 |
+| Internal format | Planar `float32`, 0 dBFS = 1.0, `double` for coefficients/accumulators | §3.1, §3.2 |
+| Real-time | No malloc/locks/I/O/logging in the callback; immutable snapshots via atomic pointer, deferred reclamation | §3.3 |
+| Graph | Compiled DAG, 1/2/N-channel nodes, split/merge/mix, latency compensation, feedback only in dedicated nodes, external loops as a temporal boundary | §4 |
+| Parameters | Generic registry: stable instance IDs and parameter IDs, type, range, unit, smoothing; everything automatable via MIDI | §7.2 |
+| Effects | P0→P3 catalogue (utility, filters, dynamics, drive with OS, amp, IR, modulations, delay, reverb, pitch, synth, looper) | §5 |
+| Neural | NeuralAmpModelerCore, independent mono instances, native rate 48 kHz | §5.1 |
+| Convolution | Low-latency direct head + partitioned FFT tail, 1k–8k (up to 2 s room) | §5.2 |
+| Budget | 32 frames @ 48 kHz = 666.7 µs; P99.9 ≤ 70 % | §6.2 |
+| Portability | Single DSP code base for macOS and Linux ARM64, separate backends, no global `-ffast-math` | SYS-05, §3.1 |
+| Tests | DSP unit, offline golden, integration, RT, listening | §8 |
 
-### 1.1 Cosa cambia con l'obiettivo plugin/app
+### 1.1 What changes with the plugin/app goal
 
-La specifica considera AU/VST3 "eventuali wrapper in futuro" (§2.2). Promuoverli a obiettivo primario richiede questi vincoli aggiuntivi sul core; nessuno contraddice la specifica:
+The specification treats AU/VST3 as "possible wrappers in the future" (§2.2). Promoting them to a primary goal places these additional constraints on the core; none contradicts the specification:
 
-| Vincolo | Hardware | Plugin DAW | Conseguenza sul core |
+| Constraint | Hardware | DAW plugin | Consequence for the core |
 |---|---|---|---|
-| Sample rate | 48 kHz fisso | 44,1–192 kHz scelti dall'host | Ogni nodo deve funzionare a qualunque SR; `prepare()` ricalcola tutto |
-| Block size | 32 fisso (16/64) | Variabile, anche 1 campione o > 4096 | Già richiesto da §3.2 ("quantum variabile fino a max"): suddividere internamente in sotto-blocchi ≤ `maxBlock` |
-| Thread audio | Nostro (SCHED_FIFO) | Dell'host | L'engine non crea mai il proprio thread audio: è una funzione `process()` chiamata da fuori |
-| Istanze | Una | N nello stesso processo | Vietato qualunque stato globale/statico mutabile (tabelle const ammesse) |
-| I/O | 8×8 + 8×8 USB | Stereo, sidechain, multi-out opzionale | Il grafo vede "porte" astratte; l'host decide quante e come mapparle |
-| Automazione | MIDI CC | Parametri host, set *fisso* | Grafo dinamico ↔ lista parametri statica: serve uno strato di *slot* (§4.4) |
-| Stato | Preset JSON su disco | Blob opaco salvato nel progetto DAW | Lo stato plugin *è* il preset JSON + manifest degli asset |
-| Latenza | Misurata, documentata | Riportata all'host per la PDC | `latencySamples()` per nodo, aggregato sul cammino critico, notificato all'host al cambio |
-| Render offline | Non esiste | Bounce più veloce del tempo reale | Nessuna dipendenza dal tempo reale nel DSP; asset caricati in modo sincrono se l'host è offline |
+| Sample rate | Fixed 48 kHz | 44.1–192 kHz chosen by the host | Every node must work at any SR; `prepare()` recomputes everything |
+| Block size | Fixed 32 (16/64) | Variable, even 1 sample or > 4096 | Already required by §3.2 ("variable quantum up to max"): split internally into sub-blocks ≤ `maxBlock` |
+| Audio thread | Ours (SCHED_FIFO) | The host's | The engine never creates its own audio thread: it is a `process()` function called from outside |
+| Instances | One | N in the same process | Any mutable global/static state is forbidden (const tables allowed) |
+| I/O | 8×8 + 8×8 USB | Stereo, sidechain, optional multi-out | The graph sees abstract "ports"; the host decides how many and how to map them |
+| Automation | MIDI CC | Host parameters, *fixed* set | Dynamic graph ↔ static parameter list: a layer of *slots* is needed (§4.4) |
+| State | JSON preset on disk | Opaque blob saved in the DAW project | The plugin state *is* the JSON preset + asset manifest |
+| Latency | Measured, documented | Reported to the host for PDC | `latencySamples()` per node, aggregated over the critical path, notified to the host when it changes |
+| Offline render | Does not exist | Bounce faster than real time | No real-time dependency in the DSP; assets loaded synchronously if the host is offline |
 
-**NAM e sample rate**: i modelli sono addestrati a 48 kHz. Sull'hardware non è un problema. Nel plugin a 44,1/96 kHz il nodo NAM incapsula un ricampionatore polifase interno (48 kHz ↔ SR host) con latenza dichiarata, come prevede §5.1 ("adapter SRC di qualità con latenza nota"). Le IR si ricampionano una volta, al caricamento, fuori dal thread audio.
+**NAM and sample rate**: the models are trained at 48 kHz. On the hardware this is not a problem. In the plugin at 44.1/96 kHz the NAM node wraps an internal polyphase resampler (48 kHz ↔ host SR) with declared latency, as §5.1 provides ("quality SRC adapter with known latency"). IRs are resampled once, at load time, outside the audio thread.
 
 ---
 
-## 2. Linguaggio: C++20
+## 2. Language: C++20
 
-**Decisione:** C++20 per tutto il core e gli adapter. Dettagli in [ADR-0001](../adr/0001-stack-linguaggio-librerie.md).
+**Decision:** C++20 for the whole core and the adapters. Details in [ADR-0001](../adr/0001-language-and-libraries.md).
 
-| Opzione | Pro | Contro | Esito |
+| Option | Pros | Cons | Outcome |
 |---|---|---|---|
-| **C++20** | Standard de facto per audio; NeuralAmpModelerCore, Eigen, CLAP, VST3, AU, ALSA, CoreAudio sono tutti C/C++; ottimo supporto NEON con Clang/GCC; già scelto dalla specifica | Sicurezza della memoria affidata a disciplina e sanitizer | **Scelto** |
-| Rust (nih-plug) | Sicurezza, ottimo tooling, nih-plug ISC | NAM è C++ (i port Rust non sono di riferimento); FFI su Eigen; meno esempi DSP; contraddice la specifica | Scartato |
-| Faust | DSP molto rapido da prototipare, genera C++ | Linguaggio aggiuntivo, controllo fine di stato/latenza/allocazioni più difficile | Ammesso **solo** come strumento di prototipazione o reference offline, non nel core |
-| C99 puro | Massima portabilità (anche MCU) | Nessun MCU nel percorso; costo di sviluppo molto più alto | Scartato |
+| **C++20** | De facto standard for audio; NeuralAmpModelerCore, Eigen, CLAP, VST3, AU, ALSA, CoreAudio are all C/C++; excellent NEON support with Clang/GCC; already chosen by the specification | Memory safety relies on discipline and sanitizers | **Chosen** |
+| Rust (nih-plug) | Safety, great tooling, nih-plug ISC | NAM is C++ (the Rust ports are not the reference); FFI over Eigen; fewer DSP examples; contradicts the specification | Rejected |
+| Faust | Very fast DSP prototyping, generates C++ | Extra language, fine control of state/latency/allocations is harder | Allowed **only** as a prototyping tool or offline reference, not in the core |
+| Pure C99 | Maximum portability (even MCUs) | No MCU on the roadmap; much higher development cost | Rejected |
 
-Regole di linguaggio nel core DSP:
+Language rules in the DSP core:
 
-- C++20 senza eccezioni né RTTI nel cammino audio (`noexcept` su `process`/`reset`); le eccezioni restano ammesse nel control plane.
-- Nessuna allocazione dopo `prepare()`; `std::pmr` o pool proprio per i buffer.
-- Nessun `virtual` per campione: dispatch virtuale una volta per blocco e per nodo.
-- `float` per il segnale, `double` per coefficienti, fasi degli LFO e accumulatori lunghi.
-- FTZ/DAZ impostati all'ingresso di ogni `process()` (ARM: `FPCR.FZ`; x86: MXCSR) e ripristinati all'uscita: nel plugin il thread appartiene all'host.
-- Niente `-ffast-math`. `-O3`, `-mcpu=apple-m1` / `-mcpu=cortex-a76` per i target, con build di riferimento generica per i test golden.
+- C++20 without exceptions or RTTI in the audio path (`noexcept` on `process`/`reset`); exceptions remain allowed in the control plane.
+- No allocation after `prepare()`; `std::pmr` or our own pool for buffers.
+- No per-sample `virtual`: virtual dispatch once per block and per node.
+- `float` for the signal, `double` for coefficients, LFO phases and long accumulators.
+- FTZ/DAZ set on entry to every `process()` (ARM: `FPCR.FZ`; x86: MXCSR) and restored on exit: in the plugin the thread belongs to the host.
+- No `-ffast-math`. `-O3`, `-mcpu=apple-m1` / `-mcpu=cortex-a76` for the targets, with a generic reference build for the golden tests.
 
 ---
 
-## 3. Librerie (tutte open source, licenze permissive)
+## 3. Libraries (all open source, permissive licences)
 
-Criterio: nel **core** solo licenze permissive (MIT/BSD/ISC/zlib/Apache/MPL-2.0 file-level), così la licenza del prodotto resta una scelta libera. Niente GPL/AGPL/LGPL nel core.
+Criterion: only permissive licences in the **core** (MIT/BSD/ISC/zlib/Apache/MPL-2.0 file-level), so the product licence remains a free choice. No GPL/AGPL/LGPL in the core.
 
-### 3.1 Core DSP (portato sull'hardware)
+### 3.1 DSP core (ported to the hardware)
 
-| Ruolo | Libreria | Licenza | Note |
+| Role | Library | Licence | Notes |
 |---|---|---|---|
-| Amp neurale | [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) ≥ 0.5.4 | MIT | Supporta A1 e **A2** (vedi §3.4) |
-| Algebra lineare (per NAM) | Eigen 3.4 | MPL-2.0 | Dipendenza di NAM; NEON nativo |
-| FFT | [PFFFT](https://github.com/marton78/pffft) (fork marton78) | BSD-like | NEON + SSE, float e double; **stessa FFT su Mac e Linux** → golden identici (§3.1 chiede equivalenza) |
-| Oversampling | [HIIR](http://ldesoras.free.fr/prod.html#src_hiir) (Laurent de Soras) | WTFPL | Half-band IIR polifase con NEON, ideale per drive 2×/4×/8× a bassa latenza; FIR lineari propri dove serve fase lineare |
-| SRC (IR al caricamento, NAM nel plugin) | [r8brain-free-src](https://github.com/avaneev/r8brain-free-src) | MIT | Alta qualità offline; per il ricampionamento real-time dentro NAM, polifase proprio a latenza fissa |
-| Code lock-free | [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (SPSC) + SPSC propria | BSD-2 | Comandi parametri UI → audio, telemetria audio → UI |
-| Convoluzione | Implementazione propria (head diretta + partizioni uniformi/non uniformi) | — | [FFTConvolver](https://github.com/HiFi-LoFi/FFTConvolver) (MIT) usato **solo come reference nei test** |
-| SIMD esplicito | Nessuna all'inizio; [Highway](https://github.com/google/highway) se il profiling lo giustifica | Apache-2.0 | Prima kernel scalari + autovettorizzazione, come chiede §3.1 |
+| Neural amp | [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) ≥ 0.5.4 | MIT | Supports A1 and **A2** (see §3.4) |
+| Linear algebra (for NAM) | Eigen 3.4 | MPL-2.0 | NAM dependency; native NEON |
+| FFT | [PFFFT](https://github.com/marton78/pffft) (marton78 fork) | BSD-like | NEON + SSE, float and double; **same FFT on Mac and Linux** → identical golden files (§3.1 requires equivalence) |
+| Oversampling | [HIIR](http://ldesoras.free.fr/prod.html#src_hiir) (Laurent de Soras) | WTFPL | Polyphase half-band IIR with NEON, ideal for low-latency 2×/4×/8× drive; our own linear FIRs where linear phase is needed |
+| SRC (IRs at load time, NAM in the plugin) | [r8brain-free-src](https://github.com/avaneev/r8brain-free-src) | MIT | High offline quality; for real-time resampling inside NAM, our own fixed-latency polyphase |
+| Lock-free queues | [readerwriterqueue](https://github.com/cameron314/readerwriterqueue) (SPSC) + our own SPSC | BSD-2 | Parameter commands UI → audio, telemetry audio → UI |
+| Convolution | Own implementation (direct head + uniform/non-uniform partitions) | — | [FFTConvolver](https://github.com/HiFi-LoFi/FFTConvolver) (MIT) used **only as a reference in tests** |
+| Explicit SIMD | None at first; [Highway](https://github.com/google/highway) if profiling justifies it | Apache-2.0 | Scalar kernels + auto-vectorisation first, as §3.1 requires |
 
-Tutto il DSP vero (filtri, dinamica, drive, modulazioni, delay, reverb, pitch) è **implementazione originale** (§0, §5).
+All the actual DSP (filters, dynamics, drive, modulations, delay, reverb, pitch) is an **original implementation** (§0, §5).
 
-### 3.2 Control plane, asset, test (portati sull'hardware, fuori dal thread audio)
+### 3.2 Control plane, assets, tests (ported to the hardware, outside the audio thread)
 
-| Ruolo | Libreria | Licenza |
+| Role | Library | Licence |
 |---|---|---|
-| JSON (preset, mapping, protocollo) | [nlohmann/json](https://github.com/nlohmann/json) | MIT |
+| JSON (presets, mapping, protocol) | [nlohmann/json](https://github.com/nlohmann/json) | MIT |
 | WAV I/O | [dr_wav](https://github.com/mackron/dr_libs) | Public domain / MIT-0 |
-| Unit test | [GoogleTest](https://github.com/google/googletest) | BSD-3 |
-| Micro-benchmark | [nanobench](https://github.com/martinus/nanobench) | MIT |
-| Analisi offline | Python NumPy/SciPy (tool, non distribuiti) | BSD |
-| HTTP + WebSocket (`dspd`) | [cpp-httplib](https://github.com/yhirose/cpp-httplib) + [IXWebSocket](https://github.com/machinezone/IXWebSocket), oppure [uWebSockets](https://github.com/uNetworking/uWebSockets) | MIT / BSD-3 / Apache-2.0 — da scegliere in F2 |
+| Unit tests | [GoogleTest](https://github.com/google/googletest) | BSD-3 |
+| Micro-benchmarks | [nanobench](https://github.com/martinus/nanobench) | MIT |
+| Offline analysis | Python NumPy/SciPy (tools, not distributed) | BSD |
+| HTTP + WebSocket (`dspd`) | [cpp-httplib](https://github.com/yhirose/cpp-httplib) + [IXWebSocket](https://github.com/machinezone/IXWebSocket), or [uWebSockets](https://github.com/uNetworking/uWebSockets) | MIT / BSD-3 / Apache-2.0 — to be chosen in F2 |
 
-### 3.3 Host (non portati sull'hardware)
+### 3.3 Hosts (not ported to the hardware)
 
-| Ruolo | Libreria | Licenza | Note |
+| Role | Library | Licence | Notes |
 |---|---|---|---|
-| Formato plugin nativo | [CLAP](https://github.com/free-audio/clap) + [clap-helpers](https://github.com/free-audio/clap-helpers) | MIT | Supporta automazione per singola nota, thread pool, cambi di latenza e riscansione parametri: tutto utile per un grafo dinamico |
-| VST3 / AUv2 da CLAP | [clap-wrapper](https://github.com/free-audio/clap-wrapper) | MIT | Un solo codice plugin → CLAP + VST3 + AUv2 |
-| VST3 SDK | [vst3sdk](https://github.com/steinbergmedia/vst3sdk) ≥ 3.8 | **MIT** (dalla 3.8, ottobre 2025) | Nessun vincolo GPL |
-| AU SDK | [AudioUnitSDK](https://github.com/apple/AudioUnitSDK) | Apache-2.0 | Usato da clap-wrapper |
-| UI web nel plugin/app | [choc](https://github.com/Tracktion/choc) `choc::ui::WebView` | ISC | WKWebView su macOS, WebView2/WebKitGTK altrove; bridge JS ↔ C++ |
-| Audio/MIDI app standalone | CoreAudio HAL + CoreMIDI (backend proprio, come da §2.2) | Apple SDK | Per il dev rapido: [RtAudio](https://github.com/thestk/rtaudio)/[RtMidi](https://github.com/thestk/rtmidi) (MIT-like) |
+| Native plugin format | [CLAP](https://github.com/free-audio/clap) + [clap-helpers](https://github.com/free-audio/clap-helpers) | MIT | Supports per-note automation, thread pool, latency changes and parameter rescan: all useful for a dynamic graph |
+| VST3 / AUv2 from CLAP | [clap-wrapper](https://github.com/free-audio/clap-wrapper) | MIT | One plugin code base → CLAP + VST3 + AUv2 |
+| VST3 SDK | [vst3sdk](https://github.com/steinbergmedia/vst3sdk) ≥ 3.8 | **MIT** (since 3.8, October 2025) | No GPL constraint |
+| AU SDK | [AudioUnitSDK](https://github.com/apple/AudioUnitSDK) | Apache-2.0 | Used by clap-wrapper |
+| Web UI in the plugin/app | [choc](https://github.com/Tracktion/choc) `choc::ui::WebView` | ISC | WKWebView on macOS, WebView2/WebKitGTK elsewhere; JS ↔ C++ bridge |
+| Standalone app audio/MIDI | CoreAudio HAL + CoreMIDI (own backend, as per §2.2) | Apple SDK | For fast development: [RtAudio](https://github.com/thestk/rtaudio)/[RtMidi](https://github.com/thestk/rtmidi) (MIT-like) |
 
-**Framework scartati:**
+**Rejected frameworks:**
 
-- **JUCE 8**: AGPLv3 o licenza commerciale. Il copyleft forte si estenderebbe al prodotto; inoltre JUCE tenderebbe a entrare nel core (tipi audio, thread, file), cosa che la specifica vieta. Scartato.
-- **iPlug2** (zlib): valido, ha anche UI WebView, ma porta con sé un proprio modello di grafica/parametri; con CLAP + clap-wrapper otteniamo gli stessi formati con meno codice di framework. Resta come piano B.
-- **DPF** (ISC): ottimo su Linux/LV2, AU meno maturo. Non serve: sull'hardware non ospitiamo plugin.
+- **JUCE 8**: AGPLv3 or commercial licence. The strong copyleft would extend to the product; moreover JUCE would tend to creep into the core (audio types, threads, files), which the specification forbids. Rejected.
+- **iPlug2** (zlib): sound, it also has a WebView UI, but it brings its own graphics/parameter model; with CLAP + clap-wrapper we get the same formats with less framework code. Kept as plan B.
+- **DPF** (ISC): excellent on Linux/LV2, AU less mature. Not needed: we do not host plugins on the hardware.
 
-### 3.4 NAM / "NAM2" → architettura A2
+### 3.4 NAM / "NAM2" → A2 architecture
 
-Il "NAM2" della specifica (§5.1) corrisponde con ogni probabilità all'**architettura A2**, diventata lo standard NAM il 2 giugno 2026. NeuralAmpModelerCore la supporta dalla v0.5.3 (v0.5.4 al 24 giugno 2026). A1 (Standard/Lite/Feather/Nano) resta compatibile. **A2-Lite** è la variante pensata per l'hardware, e secondo le fonti A2-Full costa il 30–40 % di CPU in meno di A1 Standard: va **misurato** sul Pi 5 (profilo B2/B4).
-Azione: fissare la release di NAMCore, raccogliere fixture A1/A2 con licenza adatta e costruire la matrice di compatibilità prevista da §5.1 prima di dichiarare il supporto.
+The specification's "NAM2" (§5.1) most likely corresponds to the **A2 architecture**, which became the NAM standard on 2 June 2026. NeuralAmpModelerCore supports it since v0.5.3 (v0.5.4 as of 24 June 2026). A1 (Standard/Lite/Feather/Nano) remains compatible. **A2-Lite** is the variant designed for hardware, and according to the sources A2-Full costs 30–40 % less CPU than A1 Standard: this must be **measured** on the Pi 5 (profile B2/B4).
+Action: pin the NAMCore release, collect suitably licensed A1/A2 fixtures and build the compatibility matrix required by §5.1 before declaring support.
 
 ---
 
-## 4. Architettura dell'engine
+## 4. Engine architecture
 
-### 4.1 Strati
+### 4.1 Layers
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ HOST ADAPTER (uno per host, sottile)                                     │
+│ HOST ADAPTER (one per host, thin)                                        │
 │  plugin/clap  ·  apps/mac-standalone (CoreAudio)  ·  apps/dspd (ALSA)    │
 │  apps/dsp-cli (offline render/bench)                                     │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ CONTROL PLANE  (thread non-RT)                                           │
+│ CONTROL PLANE  (non-RT thread)                                           │
 │  Protocol (JSON-RPC v1) · PresetStore · AssetManager (NAM/IR/WAV)        │
 │  MidiMapper · GraphCompiler · Admission/preflight · Telemetry aggregator │
 ├──────────────── handoff: atomic snapshot + SPSC queue ───────────────────┤
-│ RT ENGINE  (thread audio dell'host, nessuna allocazione)                 │
+│ RT ENGINE  (host's audio thread, no allocation)                          │
 │  Engine::process(ProcessContext, ports)                                  │
-│   → CompiledGraph (schedule lineare) → Node::process (per blocco)        │
+│   → CompiledGraph (linear schedule) → Node::process (per block)          │
 │   → ParamSmoother · Crossfader (preset/scene) · Meters (lock-free)       │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ DSP KERNELS  (header-only, nessuna dipendenza dall'engine)               │
+│ DSP KERNELS  (header-only, no dependency on the engine)                  │
 │  biquad/TPT SVF · envelope · waveshaper · oversampler · delay line       │
-│  interpolatori · LFO · FDN · partitioned convolver · YIN · NAM wrapper   │
+│  interpolators · LFO · FDN · partitioned convolver · YIN · NAM wrapper   │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Regole di dipendenza, verificate in CMake con target separati:
+Dependency rules, enforced in CMake with separate targets:
 
-- `hep_dsp` (kernel): dipende solo da STL, PFFFT, HIIR. Nessun I/O.
-- `hep_engine` (nodi, grafo, parametri, RT): dipende da `hep_dsp`, NAMCore, Eigen.
-- `hep_control` (preset, asset, protocollo, MIDI): dipende da `hep_engine`, nlohmann/json, dr_wav, r8brain.
-- Host adapter: dipendono da `hep_control`. **Il core non conosce mai CLAP, VST3, CoreAudio o ALSA.**
+- `hep_dsp` (kernels): depends only on the STL, PFFFT, HIIR. No I/O.
+- `hep_engine` (nodes, graph, parameters, RT): depends on `hep_dsp`, NAMCore, Eigen.
+- `hep_control` (presets, assets, protocol, MIDI): depends on `hep_engine`, nlohmann/json, dr_wav, r8brain.
+- Host adapters: depend on `hep_control`. **The core never knows about CLAP, VST3, CoreAudio or ALSA.**
 
-### 4.2 API dei nodi (evoluzione di §3.2)
+### 4.2 Node API (evolution of §3.2)
 
 ```cpp
 namespace hep {
 
 struct PrepareSpec {
-    double   sampleRate;      // qualsiasi: 44.1k … 192k
-    uint32_t maxBlockFrames;  // limite per la preallocazione
+    double   sampleRate;      // any: 44.1k … 192k
+    uint32_t maxBlockFrames;  // limit for preallocation
     uint32_t numInputs, numOutputs;
 };
 
 struct ProcessContext {
     uint32_t          frames;       // ≤ maxBlockFrames
-    const EventList*  events;       // param/MIDI timestamped, ordinati per offset
-    const Transport*  transport;    // tempo, posizione, play (host o interno)
-    bool              offline;      // render non real-time
+    const EventList*  events;       // timestamped param/MIDI, sorted by offset
+    const Transport*  transport;    // tempo, position, play (host or internal)
+    bool              offline;      // non-real-time render
 };
 
 struct AudioBus { float* const* ch; uint32_t numCh; };
@@ -178,10 +178,10 @@ struct AudioBus { float* const* ch; uint32_t numCh; };
 class Node {
 public:
     virtual ~Node() = default;
-    virtual const NodeDescriptor& descriptor() const noexcept = 0; // tipo, porte, parametri
-    virtual void prepare(const PrepareSpec&) = 0;                 // NON RT: alloca
-    virtual void reset() noexcept = 0;                            // RT-safe: azzera lo stato
-    virtual void setParam(ParamId, float plainValue) noexcept = 0;// RT: solo target, lo smoothing è interno
+    virtual const NodeDescriptor& descriptor() const noexcept = 0; // type, ports, parameters
+    virtual void prepare(const PrepareSpec&) = 0;                 // NOT RT: allocates
+    virtual void reset() noexcept = 0;                            // RT-safe: clears the state
+    virtual void setParam(ParamId, float plainValue) noexcept = 0;// RT: target only, smoothing is internal
     virtual void process(const ProcessContext&, AudioBus in, AudioBus out) noexcept = 0;
     virtual uint32_t latencySamples() const noexcept = 0;
     virtual uint32_t tailSamples() const noexcept { return 0; }
@@ -190,90 +190,90 @@ public:
 } // namespace hep
 ```
 
-`NodeDescriptor` è statico e dichiarativo (ID tipo stabile, porte, lista `ParamDescriptor` con id/nome/unità/range/default/tipo/curva/smoothing/automatizzabile). Da qui derivano automaticamente il registry MIDI, gli slot host, lo schema JSON e l'inspector UI. Nessun parametro va "cablato" a mano in un host.
+`NodeDescriptor` is static and declarative (stable type ID, ports, list of `ParamDescriptor` with id/name/unit/range/default/type/curve/smoothing/automatable). The MIDI registry, the host slots, the JSON schema and the UI inspector are all derived from it automatically. No parameter is ever "wired" by hand into a host.
 
-### 4.3 Grafo e handoff RT
+### 4.3 Graph and RT handoff
 
-1. La UI (o il MIDI, o lo stato host) modifica un **GraphDocument** (JSON) nel control plane.
-2. `GraphCompiler` valida (tipi delle porte, cicli, canali), ordina topologicamente, assegna i buffer (riuso con *liveness analysis*), calcola la compensazione di latenza per ramo e chiama `prepare()` sui nodi nuovi. Tutto fuori dal thread RT.
-3. Il risultato è un `CompiledGraph` immutabile, pubblicato con `std::atomic<CompiledGraph*>`.
-4. Il thread audio scambia il puntatore all'inizio del blocco; se la topologia cambia, il vecchio e il nuovo grafo girano in **crossfade** per N ms (B7), entro il budget.
-5. Il vecchio grafo torna al control plane tramite una coda di restituzione e viene distrutto lì, mai nel callback.
+1. The UI (or MIDI, or the host state) modifies a **GraphDocument** (JSON) in the control plane.
+2. `GraphCompiler` validates (port types, cycles, channels), sorts topologically, assigns buffers (reuse via *liveness analysis*), computes the per-branch latency compensation and calls `prepare()` on new nodes. All outside the RT thread.
+3. The result is an immutable `CompiledGraph`, published with `std::atomic<CompiledGraph*>`.
+4. The audio thread swaps the pointer at the start of the block; if the topology changes, the old and the new graph run in **crossfade** for N ms (B7), within the budget.
+5. The old graph returns to the control plane through a return queue and is destroyed there, never in the callback.
 
-Le modifiche ai soli parametri non ricompilano il grafo: passano su una coda SPSC `(nodeIndex, paramId, value, sampleOffset)`.
+Parameter-only changes do not recompile the graph: they go through an SPSC queue `(nodeIndex, paramId, value, sampleOffset)`.
 
-### 4.4 Parametri host con grafo dinamico
+### 4.4 Host parameters with a dynamic graph
 
-Un plugin DAW deve dichiarare un insieme di parametri stabile, mentre il nostro grafo cambia. Soluzione a due livelli:
+A DAW plugin must declare a stable set of parameters, while our graph changes. Two-level solution:
 
-- **Slot fissi** (es. 64 "Macro" + bypass globale + input/output gain): parametri host sempre presenti, assegnabili a uno o più parametri di nodo (con min/max/curva, come il mapping MIDI di §7.2). L'automazione DAW salvata resta valida anche quando cambia il preset.
-- **CLAP**: `clap_host_params::rescan` permette inoltre di esporre i parametri reali dei nodi; VST3/AU tramite clap-wrapper ricevono solo gli slot, per non rompere l'automazione nei sequencer che non gestiscono il rescan.
+- **Fixed slots** (e.g. 64 "Macros" + global bypass + input/output gain): host parameters that are always present, assignable to one or more node parameters (with min/max/curve, like the MIDI mapping of §7.2). Saved DAW automation stays valid even when the preset changes.
+- **CLAP**: `clap_host_params::rescan` additionally allows exposing the nodes' real parameters; VST3/AU through clap-wrapper receive only the slots, so as not to break automation in sequencers that do not handle the rescan.
 
-Il mapping MIDI dell'hardware e gli slot del plugin sono lo **stesso** meccanismo (`ControlMapping`), con sorgenti diverse (CC, parametro host, expression).
+The hardware MIDI mapping and the plugin slots are the **same** mechanism (`ControlMapping`), with different sources (CC, host parameter, expression).
 
-### 4.5 Porte I/O per host
+### 4.5 I/O ports per host
 
-| Host | Porte esposte al grafo |
+| Host | Ports exposed to the graph |
 |---|---|
-| Plugin "Amp/FX" | 1 bus stereo IN (mono accettato), 1 stereo OUT, sidechain opzionale |
-| Plugin "Multi-out" (fase 2) | Fino a 8 IN / 8 OUT per reamp e 4CM con loop esterni via DAW |
-| App macOS | Canali del device CoreAudio scelto, fino a 8×8 (§2.2) |
-| `dspd` hardware | 8 analogici IN/OUT + 8 USB IN/OUT (§6.3) = 16×16 porte |
+| "Amp/FX" plugin | 1 stereo IN bus (mono accepted), 1 stereo OUT, optional sidechain |
+| "Multi-out" plugin (phase 2) | Up to 8 IN / 8 OUT for reamping and 4CM with external loops via the DAW |
+| macOS app | Channels of the chosen CoreAudio device, up to 8×8 (§2.2) |
+| `dspd` hardware | 8 analogue IN/OUT + 8 USB IN/OUT (§6.3) = 16×16 ports |
 
-Il grafo vede solo `PortId`. Il routing "canale fisico → porta" è configurazione del device (`configs/devices/*.json`), non logica DSP.
+The graph only sees `PortId`. The "physical channel → port" routing is device configuration (`configs/devices/*.json`), not DSP logic.
 
-### 4.6 Asset (NAM, IR)
+### 4.6 Assets (NAM, IR)
 
-- Caricamento, validazione (shape/architettura/dimensioni prima di allocare), ricampionamento IR e warm-up NAM in **worker thread** (nel plugin: `clap_host_thread_pool` se disponibile, altrimenti thread proprio).
-- Content-addressed: chiave SHA-256 → il preset referenzia l'hash, così lo stato plugin resta portabile tra macchine e verso l'hardware (export preset + manifest, §4).
-- Render offline: se l'host è in modalità offline, il caricamento può bloccare fino al completamento (nessun glitch da evitare).
+- Loading, validation (shape/architecture/sizes before allocating), IR resampling and NAM warm-up on a **worker thread** (in the plugin: `clap_host_thread_pool` if available, otherwise our own thread).
+- Content-addressed: SHA-256 key → the preset references the hash, so the plugin state stays portable across machines and to the hardware (preset export + manifest, §4).
+- Offline render: if the host is in offline mode, loading may block until completion (no glitch to avoid).
 
-### 4.7 Telemetria
+### 4.7 Telemetry
 
-Meter peak/RMS, clip counter, tempo di `process()` per nodo (opzionale, campionato), xrun: scritti in strutture lock-free a singolo scrittore, letti dal control plane a 10–30 Hz (§7) e inoltrati alla UI.
+Peak/RMS meters, clip counter, `process()` time per node (optional, sampled), xruns: written into single-writer lock-free structures, read by the control plane at 10–30 Hz (§7) and forwarded to the UI.
 
 ---
 
-## 5. Interfaccia: un solo protocollo, un'unica UI web
+## 5. Interface: one protocol, one web UI
 
-Per Claude Design questo è il punto chiave: **la UI è un'applicazione web (HTML/CSS/JS) che parla un protocollo JSON versionato**. Cambia solo il trasporto:
+For Claude Design this is the key point: **the UI is a web application (HTML/CSS/JS) that speaks a versioned JSON protocol**. Only the transport changes:
 
-| Host | Dove gira la UI | Trasporto |
+| Host | Where the UI runs | Transport |
 |---|---|---|
-| Plugin VST3/AU/CLAP | `choc::ui::WebView` nella finestra dell'editor | Bridge JS ↔ C++ (`window.hep.send()` / callback) |
-| App macOS | WebView nella finestra dell'app | Stesso bridge |
-| Hardware | Browser su Mac/telefono in LAN | WebSocket su `dspd` (opt-in, autenticato, §7) |
+| VST3/AU/CLAP plugin | `choc::ui::WebView` in the editor window | JS ↔ C++ bridge (`window.hep.send()` / callback) |
+| macOS app | WebView in the app window | Same bridge |
+| Hardware | Browser on a Mac/phone on the LAN | WebSocket on `dspd` (opt-in, authenticated, §7) |
 
-Messaggi (bozza, da formalizzare in `docs/architecture/protocol-v1.md`):
+Messages (draft, to be formalised in `docs/architecture/protocol-v1.md`):
 
-- `graph.get` / `graph.apply` (documento grafo completo, validato → errori strutturati)
-- `node.catalog` (tutti i `NodeDescriptor`: la UI genera inspector e libreria effetti da qui)
-- `param.set` / `param.changed` (con coalescing e rate limit)
+- `graph.get` / `graph.apply` (full graph document, validated → structured errors)
+- `node.catalog` (all `NodeDescriptor`s: the UI generates inspectors and the effects library from it)
+- `param.set` / `param.changed` (with coalescing and rate limiting)
 - `preset.list|load|save`, `scene.select`
-- `asset.list|import` (NAM/IR, con metadati e tag cab-included/preamp/full-rig)
+- `asset.list|import` (NAM/IR, with metadata and cab-included/preamp/full-rig tags)
 - `midi.mapping.get|set|learn`
-- `meters` (stream 10–30 Hz), `engine.status` (CPU, latenza, xrun, SR, block)
+- `meters` (10–30 Hz stream), `engine.status` (CPU, latency, xruns, SR, block)
 
-Conseguenza: la UI che verrà disegnata con Claude Design è **una sola** per plugin, app e hardware. L'engine non dipende dalla UI: plugin e `dspd` funzionano anche con l'editor chiuso o scollegato.
+Consequence: the UI that will be designed with Claude Design is **a single one** for plugin, app and hardware. The engine does not depend on the UI: the plugin and `dspd` work even with the editor closed or disconnected.
 
 ---
 
-## 6. Portabilità verso l'hardware: cosa garantire fin dal giorno zero
+## 6. Portability to the hardware: what to guarantee from day zero
 
-| Rischio | Contromisura nel core |
+| Risk | Countermeasure in the core |
 |---|---|
-| Codice che gira bene su M-series ma non sta nei 666 µs del Cortex-A76 | Benchmark per nodo in CI su Linux ARM64 (runner GitHub `ubuntu-24.04-arm`) oltre che su Mac; budget per nodo dichiarato nel descriptor |
-| Divergenze numeriche Mac/Linux | Stessa FFT (PFFFT) e stesso codice ovunque; niente Accelerate nel core; golden con tolleranze documentate |
-| Dipendenze dal thread audio dell'host | L'engine non crea mai il proprio thread audio; `dspd` crea il thread SCHED_FIFO e chiama lo stesso `Engine::process()` |
-| Comportamento dipendente da SR/blocco | Test di ogni nodo a 44,1/48/96 kHz e blocchi 1/16/32/64/128/4096/variabili; continuità tra blocchi |
-| Denormali | FTZ/DAZ per chiamata, più test con rumore a −300 dB |
-| Allocazioni nascoste | Allocator guard nei test RT (hook su `malloc` attivo durante `process()` in debug) |
-| Stato globale | Test con 2 istanze in parallelo nello stesso processo (anche lato plugin) |
-| Cross-compilazione | CMake toolchain `linux-arm64` + build nativa su Pi (F0) |
+| Code that runs well on M-series but does not fit in the Cortex-A76's 666 µs | Per-node benchmarks in CI on Linux ARM64 (GitHub runner `ubuntu-24.04-arm`) as well as on Mac; per-node budget declared in the descriptor |
+| Mac/Linux numerical divergence | Same FFT (PFFFT) and same code everywhere; no Accelerate in the core; golden files with documented tolerances |
+| Dependencies on the host's audio thread | The engine never creates its own audio thread; `dspd` creates the SCHED_FIFO thread and calls the same `Engine::process()` |
+| SR/block-dependent behaviour | Every node tested at 44.1/48/96 kHz and with blocks of 1/16/32/64/128/4096/variable size; continuity across blocks |
+| Denormals | FTZ/DAZ per call, plus tests with noise at −300 dB |
+| Hidden allocations | Allocator guard in RT tests (hook on `malloc` active during `process()` in debug) |
+| Global state | Tests with 2 instances in parallel in the same process (plugin side too) |
+| Cross-compilation | CMake toolchain `linux-arm64` + native build on the Pi (F0) |
 
 ---
 
-## 7. Struttura del repository (aggiornata rispetto a §3.2)
+## 7. Repository structure (updated with respect to §3.2)
 
 ```text
 CMakeLists.txt  CMakePresets.json  README.md  LICENSE
@@ -285,34 +285,34 @@ core/
 backends/{offline,coreaudio,alsa,usb-gadget}/
 plugin/clap/                  # entry CLAP + clap-wrapper → VST3/AUv2
 apps/{dsp-cli,mac-standalone,dspd}/
-ui/                           # app web (output di Claude Design) — servita da WebView e da dspd
+ui/                           # web app (Claude Design output) — served by the WebView and by dspd
 configs/{devices,presets,benchmarks}/
 tests/{unit,golden,integration,rt,performance,hardware}/
 tools/{analysis,benchmark,measure,build-image}/
-third_party/                  # CPM/FetchContent con versioni e hash fissati
+third_party/                  # CPM/FetchContent with pinned versions and hashes
 ```
 
 ---
 
-## 8. Roadmap engine-first (allineata a F0–F2)
+## 8. Engine-first roadmap (aligned with F0–F2)
 
-| Milestone | Contenuto | Uscita verificabile |
+| Milestone | Content | Verifiable output |
 |---|---|---|
-| **E0 — Skeleton** | CMake presets mac/linux arm64, `hep_dsp`/`hep_engine`, `Node`/`Graph`/`CompiledGraph`, offline backend, WAV I/O, gain/router/meter, GoogleTest, CI Mac + Linux ARM64 | `dsp-cli render` bit-exact su passthrough; test di determinismo |
-| **E1 — Plugin shell** | CLAP + clap-wrapper (CLAP/VST3/AUv2), slot macro, stato = preset JSON, latenza all'host, WebView con UI placeholder e protocollo v1 minimo | Plugin caricabile in Logic/Reaper/Ableton, validato con `clap-validator`, `pluginval`, `auval` |
-| **E2 — P0** | Utility, biquad/SVF, EQ parametrico, gate, compressore, tuner | Unit test di risposta (< 0,1 dB), curva statica, ±1 cent |
-| **E3 — Suono** | Drive con OS 2×/4×/8×, NAM (A1+A2) con SRC interno, IR head+tail partizionata | Equivalenza NAM con reference, IR vs FIR diretta, alias energy misurata |
-| **E4 — Spazio** | Chorus/flanger/phaser/tremolo, delay (digital/tape/ping-pong), reverb FDN | Test impulse/RT60/stabilità; preset B1 completo nel plugin |
-| **E5 — App + HW** | App macOS CoreAudio 8×8; `dspd` ALSA su Pi 5 con lo stesso engine; benchmark B0/B1 | Report CPU per nodo Mac vs Pi, primi dati RTL |
+| **E0 — Skeleton** | CMake presets mac/linux arm64, `hep_dsp`/`hep_engine`, `Node`/`Graph`/`CompiledGraph`, offline backend, WAV I/O, gain/router/meter, GoogleTest, CI Mac + Linux ARM64 | `dsp-cli render` bit-exact on passthrough; determinism tests |
+| **E1 — Plugin shell** | CLAP + clap-wrapper (CLAP/VST3/AUv2), macro slots, state = JSON preset, latency to the host, WebView with placeholder UI and minimal protocol v1 | Plugin loadable in Logic/Reaper/Ableton, validated with `clap-validator`, `pluginval`, `auval` |
+| **E2 — P0** | Utility, biquad/SVF, parametric EQ, gate, compressor, tuner | Response unit tests (< 0.1 dB), static curve, ±1 cent |
+| **E3 — Sound** | Drive with OS 2×/4×/8×, NAM (A1+A2) with internal SRC, IR head+partitioned tail | NAM equivalence with reference, IR vs direct FIR, measured alias energy |
+| **E4 — Space** | Chorus/flanger/phaser/tremolo, delay (digital/tape/ping-pong), FDN reverb | Impulse/RT60/stability tests; full B1 preset in the plugin |
+| **E5 — App + HW** | macOS CoreAudio 8×8 app; ALSA `dspd` on Pi 5 with the same engine; B0/B1 benchmarks | Per-node CPU report Mac vs Pi, first RTL data |
 
-La UI con Claude Design può partire subito dopo E1: da lì esistono il protocollo, il catalogo nodi e una WebView in cui caricarla.
+The UI with Claude Design can start right after E1: from that point the protocol, the node catalogue and a WebView to load it into all exist.
 
 ---
 
-## 9. Decisioni da chiudere
+## 9. Open decisions
 
-1. **Licenza del progetto**: con dipendenze tutte permissive, sia MIT/Apache (massima libertà) sia GPLv3 (copyleft sul prodotto) sono possibili. Da decidere prima del primo commit pubblico.
-2. **Formati plugin**: CLAP + VST3 + AUv2 su macOS come baseline. Servono anche AUv3 (iPad, Logic sandbox) o LV2 (Linux/MOD)?
-3. **Varianti plugin**: un solo plugin "rig completo" o anche plugin singoli (es. solo NAM+IR, solo reverb) costruiti dallo stesso engine?
-4. **Fixture NAM**: modelli A1/A2 con licenza per i test e per i preset factory.
-5. **Distribuzione macOS**: firma e notarizzazione richiedono un Apple Developer ID (a pagamento): servono per distribuire plugin e app fuori dalla propria macchina.
+1. **Project licence**: with all-permissive dependencies, both MIT/Apache (maximum freedom) and GPLv3 (copyleft on the product) are possible. To be decided before the first public commit.
+2. **Plugin formats**: CLAP + VST3 + AUv2 on macOS as the baseline. Are AUv3 (iPad, Logic sandbox) or LV2 (Linux/MOD) also needed?
+3. **Plugin variants**: a single "full rig" plugin, or also individual plugins (e.g. NAM+IR only, reverb only) built from the same engine?
+4. **NAM fixtures**: licensed A1/A2 models for the tests and for the factory presets.
+5. **macOS distribution**: signing and notarisation require an Apple Developer ID (paid): needed to distribute the plugin and the app beyond one's own machine.

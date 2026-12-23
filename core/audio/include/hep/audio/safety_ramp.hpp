@@ -1,7 +1,7 @@
 #pragma once
 
-// Output safety for live streaming (spec §3.3: "default mute finché streaming e
-// preset stabili"): outputs stay muted for holdMs after start, then fade in
+// Output safety for live streaming (spec §3.3: "muted by default until streaming
+// and preset are stable"): outputs stay muted for holdMs after start, then fade in
 // linearly over rampMs. Applied by the device host after the engine.
 
 #include <algorithm>
