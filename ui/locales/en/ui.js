@@ -118,6 +118,7 @@
         noOutputs: '{name} has no outputs: it cannot go on a cable',
       },
       ports: {
+        title: 'Input and output levels',
         inputs: 'Inputs · dBFS peak',
         outputs: 'Outputs · dBFS peak',
         in: 'IN {n}',

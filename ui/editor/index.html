@@ -26,6 +26,10 @@
       <small id="preset-sub">—</small>
       <strong id="preset-name">—</strong>
     </div>
+    <div class="lcd ports-box" role="group" data-i18n-aria="ports.title">
+      <div class="port-group"><span class="etch" data-i18n="ports.inputs">Ingressi · dBFS peak</span><div class="ports" id="ports-in"></div></div>
+      <div class="port-group"><span class="etch" data-i18n="ports.outputs">Uscite · dBFS peak</span><div class="ports" id="ports-out"></div></div>
+    </div>
     <div class="spacer"></div>
     <div class="lcd status" aria-live="off">
       <span id="st-rate">— kHz</span><span id="st-block">— fr</span><span id="st-lat">—</span><span id="st-conn"><span class="conn-dot" id="conn-dot"></span><span data-i18n="status.disconnected">disconnesso</span></span>
@@ -74,10 +78,6 @@
     <aside class="plate inspector" id="inspector" data-i18n-aria="inspector.title"></aside>
   </div>
 
-  <footer class="plate">
-    <div class="port-group"><span class="etch sub" style="font-size:10px" data-i18n="ports.inputs">Ingressi · dBFS peak</span><div class="ports" id="ports-in"></div></div>
-    <div class="port-group"><span class="etch sub" style="font-size:10px" data-i18n="ports.outputs">Uscite · dBFS peak</span><div class="ports" id="ports-out"></div></div>
-  </footer>
 </div>
 <div class="toast" id="toast" role="alert"></div>
 

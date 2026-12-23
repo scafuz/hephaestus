@@ -117,6 +117,7 @@
         noOutputs: '{name} non ha uscite: non si inserisce su un cavo',
       },
       ports: {
+        title: 'Livelli di ingressi e uscite',
         inputs: 'Ingressi · dBFS peak',
         outputs: 'Uscite · dBFS peak',
         in: 'IN {n}',

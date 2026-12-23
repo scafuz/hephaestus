@@ -39,15 +39,18 @@
   const dbSamples = () => [fmtDb(FLOOR_DB + 1), fmtDb(-Infinity), fmtDb(24.9), fmtDb(-0.1)];
 
   /** Segmented level bar: peak cover, optional peak-hold line. */
-  function levelBar(width, height, withHold) {
+  /** Peak bar, vertical (fills upwards) or horizontal (fills to the right), with optional hold line. */
+  function levelBar(width, height, withHold, horizontal = false) {
     const cover = el('div', { class: 'cover' });
     const hold = withHold ? el('div', { class: 'hold' }) : null;
-    const root = el('div', { class: 'vbar', style: `width:${width}px;height:${height}px` }, cover, el('div', { class: 'seg' }), hold);
+    const root = el('div', { class: horizontal ? 'vbar hz' : 'vbar', style: `width:${width}px;height:${height}px` }, cover, el('div', { class: 'seg' }), hold);
+    const size = horizontal ? 'width' : 'height';
+    const at = horizontal ? 'left' : 'bottom';
     return {
       root,
       set(level) {
-        cover.style.height = 100 - pct(level.peak) + '%';
-        if (hold) hold.style.bottom = pct(level.hold) + '%';
+        cover.style[size] = 100 - pct(level.peak) + '%';
+        if (hold) hold.style[at] = pct(level.hold) + '%';
       },
     };
   }
@@ -59,12 +62,12 @@
     return { root, set(db) { fill.style.height = Math.max(0, Math.min(100, (db / minDb) * 100)) + '%'; } };
   }
 
-  /** Port meter with clip LED (click to reset), dB readout and name. */
+  /** Port meter for the header, one row: name, horizontal bar, dB readout, clip LED (click to reset). */
   function portMeter(name, onResetClip) {
-    const bar = levelBar(14, 150, true);
+    const bar = levelBar(120, 8, true, true);
     const clip = el('button', { class: 'clip', title: I18n.t('meters.clipTitle'), 'aria-label': I18n.t('meters.clipReset', { name }), onclick: onResetClip });
-    const db = fixedWidth(el('span', { class: 'lcd db', text: '−∞' }), dbSamples());
-    const root = el('div', { class: 'port' }, clip, bar.root, db, el('span', { class: 'pname etch pp', text: name }));
+    const db = fixedWidth(el('span', { class: 'db', text: '−∞' }), dbSamples());
+    const root = el('div', { class: 'port', title: name }, el('span', { class: 'pname etch pp', text: name }), bar.root, db, clip);
     return {
       root,
       set(level) {
