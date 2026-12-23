@@ -101,6 +101,7 @@
         hint: 'Drag a block onto a cable to insert it; drag a block of the graph onto another cable to move it. Parallel makes parallel branches (split and mix). Click: adds it after the selected block. Double click a block to open its editor. Delete removes the selected block. T = tap tempo.',
         empty: 'No blocks',
         collapse: 'Hide the library: more room for the graph', expand: 'Show the block library',
+        sections: { drive: 'Drive & dynamics', sim: 'Amp & cab sims', mod: 'Modulation', time: 'Delay & reverb', util: 'Utility', other: 'Other' },
       },
       graph: {
         branch: 'Branch {n}', emptyBranch: 'empty · drop a block', emptyBranchTitle: 'Empty branch: the signal passes unchanged. Drop a block here to put it in this branch',

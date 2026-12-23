@@ -303,38 +303,30 @@
     try { return localStorage.getItem(LIB_COLLAPSED_KEY) === '1'; } catch (e) { return false; }
   }
 
+  const sectionName = (id) => t(`library.sections.${id}`);
+
   function renderLibrary() {
+    const L = window.HepLibraryModel;
     const filter = $('lib-search').value.trim().toLowerCase();
-    const byCat = new Map();
-    for (const engine of client.state.catalog.nodeTypes) {
-      const d = I18n.localizeDescriptor(engine);
-      // Search both the translated and the engine's English words.
-      const hay = [d.name, d.type, d.categoryName, d.description, engine.name, engine.category].join(' ').toLowerCase();
-      if (filter && !hay.includes(filter)) continue;
-      if (!byCat.has(d.categoryName)) byCat.set(d.categoryName, []);
-      byCat.get(d.categoryName).push(d);
-    }
-    const items = [];
-    // Split and mix are not dropped alone: the library offers the pair as "Parallel".
-    const routing = I18n.category('routing');
+    // Search both the translated and the engine's English words, and the section name.
+    const matches = (words) => !filter || words.join(' ').toLowerCase().includes(filter);
+    const blocks = client.state.catalog.nodeTypes
+      .filter((engine) => !G.isRouting(engine)) // split and mix come as the "Parallel" pair
+      .map((engine) => ({ engine, d: I18n.localizeDescriptor(engine) }))
+      .filter(({ engine, d }) => matches([d.name, d.type, d.categoryName, d.description, engine.name, engine.category, sectionName(L.sectionOf(d.category))]))
+      .map(({ d }) => d);
     const types = new Set(client.state.catalog.nodeTypes.map((d) => d.type));
-    for (const [cat, list] of byCat) {
-      const kept = list.filter((d) => !G.isRouting(d));
-      if (kept.length) byCat.set(cat, kept);
-      else byCat.delete(cat);
-    }
-    const parallelHay = [t('library.parallel'), t('library.parallelTitle'), routing, 'parallel split mix'].join(' ').toLowerCase();
-    const offerParallel = types.has(G.SPLIT) && types.has(G.MIX) && (!filter || parallelHay.includes(filter));
-    if (offerParallel && !byCat.has(routing)) byCat.set(routing, []);
-    for (const [cat, list] of [...byCat].sort((a, b) => a[0].localeCompare(b[0], I18n.lang()))) {
-      items.push(el('div', { class: 'lib-cat etch', text: cat }));
-      if (cat === routing && offerParallel) {
-        items.push(libTile({ type: PARALLEL, name: t('library.parallel'), title: t('library.parallelTitle'), parallel: true }));
-      }
-      for (const d of list.sort((a, b) => a.name.localeCompare(b.name, I18n.lang()))) {
-        items.push(libTile({ type: d.type, name: d.name, title: d.description, badge: window.HepWidgets.channelBadge(G.capability(d)) }));
-      }
-    }
+    const offerParallel = types.has(G.SPLIT) && types.has(G.MIX)
+      && matches([t('library.parallel'), t('library.parallelTitle'), sectionName('util'), 'parallel split mix']);
+    const parallel = offerParallel ? [{ type: PARALLEL, category: 'routing', name: t('library.parallel'), description: t('library.parallelTitle'), parallel: true }] : [];
+    // Parallel first in its section, then by name.
+    const byName = (a, b) => (b.parallel ? 1 : 0) - (a.parallel ? 1 : 0) || a.name.localeCompare(b.name, I18n.lang());
+    const items = L.group([...parallel, ...blocks], byName).flatMap((g) => [
+      el('div', { class: 'lib-cat etch', text: sectionName(g.id) }),
+      ...g.items.map((d) => libTile(d.parallel
+        ? { type: d.type, name: d.name, title: d.description, parallel: true }
+        : { type: d.type, name: d.name, title: d.description, badge: window.HepWidgets.channelBadge(G.capability(d)) })),
+    ]);
     $('lib-list').replaceChildren(...(items.length ? items : [el('div', { class: 'sub', text: t('library.empty') })]));
   }
 
