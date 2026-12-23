@@ -6,6 +6,17 @@ DSP multi-effects for guitar and bass: a single C++20 engine for plugins (CLAP/V
 - Engine analysis: [`docs/architecture/engine-analysis.md`](docs/architecture/engine-analysis.md)
 - Decisions: [`docs/adr/`](docs/adr/) · Licenses: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md)
 
+## Screenshots
+
+![The editor: a rig with two cabinets in parallel, the block library and the inspector](docs/images/editor.png)
+
+| | |
+|---|---|
+| ![Amp block in the extended editor, with its tone-stack response](docs/images/amp-editor.png) | ![Sidechain: the delay mix follows the output level of another block](docs/images/sidechain.png) |
+| **Amp** · six voicings, tone-stack response, power-amp sag | **Sidechain** · any knob follows a block's level, with its own attack and release |
+| ![Graphic EQ with 11 bands](docs/images/graphic-eq.png) | ![Rig library: 100 ready-made rigs in 16 styles](docs/images/rig-browser.png) |
+| **Graphic EQ** · 5, 7 or 11 bands, guitar and bass voicings | **Rig library** · 100 ready-made rigs, searchable by style |
+
 ## Status: E0 (skeleton)
 
 | Component | Status |
