@@ -59,6 +59,27 @@ header { border-radius: 12px; border: 1px solid #060708; padding: 12px 16px; dis
 .library { flex: 1 1 190px; max-width: 230px; display: flex; flex-direction: column; gap: 10px; }
 .graph-panel { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .inspector { flex: 1 1 320px; max-width: 400px; display: flex; flex-direction: column; gap: 12px; }
+/* Like the library, the inspector never sets the page height: it takes the row's height
+   (the graph's, or the viewport's on a full-page editor) and scrolls inside. */
+.inspector { contain: size; min-height: 420px; overflow-y: auto; overscroll-behavior: contain;
+             scrollbar-width: thin; scrollbar-color: #4a5058 transparent; }
+.inspector > * { flex: none; }
+.inspector::-webkit-scrollbar { width: 8px; }
+.inspector::-webkit-scrollbar-thumb { background: #4a5058; border-radius: 4px; }
+
+/* Full-page editor: when the three columns fit side by side, the editor is exactly the
+   viewport; the graph, library and inspector share the height left and scroll inside.
+   Smaller windows (or a short one, where the port meters would squeeze the graph)
+   keep a page that scrolls. */
+@media (min-width: 1180px) and (min-height: 820px) {
+  .app { height: 100vh; }
+  .app > header, .app > footer { flex: none; }
+  .columns { flex: 1 1 0; min-height: 0; flex-wrap: nowrap; }
+  .graph-panel { min-height: 0; }
+  .graph-panel > * { flex: none; }
+  .graph-panel > .graph-well { flex: 1 1 0; min-height: 200px; overflow: auto; }
+  .inspector, .lib-list { min-height: 0; }
+}
 
 /* --- library -------------------------------------------------------------- */
 /* The list never sets the page height: `contain: size` keeps its content out of the
