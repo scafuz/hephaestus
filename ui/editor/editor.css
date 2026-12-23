@@ -64,7 +64,8 @@ header { border-radius: 12px; border: 1px solid #060708; padding: 12px 16px; dis
 /* The list never sets the page height: `contain: size` keeps its content out of the
    row's height, so it takes the height the graph and inspector give the row and scrolls. */
 .lib-list { flex: 1 1 0; min-height: 260px; contain: size; overflow-y: auto; overscroll-behavior: contain;
-            display: flex; flex-direction: column; gap: 6px; padding-right: 4px; margin-right: -4px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); grid-auto-rows: min-content;
+            align-content: start; gap: 5px; padding-right: 4px; margin-right: -4px;
             scrollbar-width: thin; scrollbar-color: #4a5058 transparent; }
 .lib-list > * { flex: none; }
 .lib-list::-webkit-scrollbar { width: 8px; }
@@ -75,9 +76,35 @@ header { border-radius: 12px; border: 1px solid #060708; padding: 12px 16px; dis
 .lib-help > summary:hover { color: var(--label); }
 .lib-help[open] > summary { margin-bottom: 6px; }
 .library input { border: 0; height: 36px; padding: 0 10px; font-size: 13px; width: 100%; }
-.lib-cat { font-size: 10px; color: var(--dim); margin-top: 4px; }
-.lib-item { display: flex; align-items: center; justify-content: space-between; text-align: left; height: 34px; min-height: 34px; width: 100%; cursor: grab; }
-.lib-item .mono { color: var(--amber); font-size: 10px; }
+.lib-cat { grid-column: 1 / -1; font-size: 10px; color: var(--dim); margin-top: 4px; }
+/* Tiles: icon over the name (two lines at most); the channel badge sits in the corner. */
+.lib-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
+            height: 72px; padding: 15px 2px 3px; cursor: grab; text-transform: none; letter-spacing: .02em; }
+.lib-item .ico { flex: none; color: var(--amber); }
+.lib-item:hover .ico, .lib-item:focus-visible .ico { filter: drop-shadow(0 0 4px rgba(255,176,32,.7)); }
+.lib-name { font: 600 9.5px/11px 'Chakra Petch', sans-serif; text-align: center; color: var(--text); overflow: hidden;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; hyphens: auto; overflow-wrap: break-word; }
+.lib-item .ch-badge { position: absolute; top: 3px; right: 3px; margin: 0; height: 12px; padding: 0 3px; font-size: 8px; line-height: 11px; }
+
+/* Icons (js/icons.js): stroke only, colour from `color`. */
+.ico { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+
+/* Header with the fold button; folded, the library is a rail of icons (names in tooltips). */
+.lib-search { display: flex; flex-direction: column; gap: 4px; }
+.lib-head { display: flex; align-items: center; gap: 8px; }
+.lib-head .title { flex: 1 1 auto; }
+.lib-toggle { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; }
+.lib-toggle .ico { width: 16px; height: 16px; stroke-width: 1.9; transition: transform .2s; }
+.library { transition: flex-basis .2s, max-width .2s; }
+.library.collapsed { flex: 0 0 64px; max-width: 64px; padding-left: 8px; padding-right: 8px; }
+.library.collapsed .lib-head { justify-content: center; }
+.library.collapsed .lib-head .title, .library.collapsed .lib-search, .library.collapsed .lib-help,
+.library.collapsed .lib-name, .library.collapsed .ch-badge { display: none; }
+.library.collapsed .lib-toggle .ico { transform: scaleX(-1); }
+.library.collapsed .lib-list { grid-template-columns: 1fr; gap: 6px; }
+.library.collapsed .lib-cat { margin: 2px 6px 0; height: 1px; overflow: hidden; color: transparent; background: rgba(255,255,255,.1); }
+.library.collapsed .lib-item { height: 44px; padding: 0; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .library, .lib-toggle .ico { transition: none; } }
 .hint { padding: 8px 10px; font-size: 11px; line-height: 16px; color: var(--label); }
 
 /* --- graph ---------------------------------------------------------------- */
@@ -109,11 +136,11 @@ header { border-radius: 12px; border: 1px solid #060708; padding: 12px 16px; dis
 .ch-badge.ch-monoToStereo, .ch-badge.cap-monoToStereo { color: var(--amber); border-color: var(--amber); }
 .ch-badge.cap-adaptive { color: var(--label); }
 .block .name .id { overflow: hidden; text-overflow: ellipsis; }
-.lib-item .ch-badge { margin-left: 8px; }
 .insp-ch { display: flex; align-items: center; gap: 4px; }
 .insp-ch .ch-badge { margin-left: 0; }
 .block .led { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
-.block .kind { font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block .kind .ico { flex: none; color: var(--amber); }
+.block .kind { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .block .body { display: flex; gap: 8px; align-items: flex-end; flex: 1; }
 .block .meters { display: flex; gap: 2px; align-items: flex-end; }
 .block .read { display: flex; flex-direction: column; font-size: 9.5px; line-height: 13px; color: var(--label); min-width: 0; }
@@ -201,7 +228,6 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 .pp-on { text-overflow: clip !important; /* beats per-place ellipsis rules */ animation: pp var(--pp-time, 4s) ease-in-out infinite alternate; }
 @keyframes pp { 0%, 15% { text-indent: 0; } 85%, 100% { text-indent: var(--pp-shift, 0); } }
 @media (prefers-reduced-motion: reduce) { .pp-on { animation: none; text-overflow: ellipsis; } }
-.lib-item > .pp { flex: 1 1 auto; }
 
 /* Live numbers keep the width of their widest value (widgets.fixedWidth); digits are equal width. */
 .num, .lcd, .mono { font-variant-numeric: tabular-nums; }

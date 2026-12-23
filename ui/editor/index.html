@@ -48,9 +48,12 @@
   </header>
 
   <div class="columns">
-    <aside class="plate library" data-i18n-aria="library.title">
-      <div class="title etch" data-i18n="library.title">Libreria blocchi</div>
-      <label style="display:flex;flex-direction:column;gap:4px"><span class="etch" style="font-size:10px;color:var(--dim)" data-i18n="library.search">Cerca</span>
+    <aside class="plate library" id="library" data-i18n-aria="library.title">
+      <div class="lib-head">
+        <div class="title etch" data-i18n="library.title">Libreria blocchi</div>
+        <button class="mbtn lib-toggle" id="lib-toggle" type="button" aria-controls="lib-list" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M15 5L8 12L15 19 M20 5V19"/></svg></button>
+      </div>
+      <label class="lib-search"><span class="etch" style="font-size:10px;color:var(--dim)" data-i18n="library.search">Cerca</span>
         <input class="lcd" id="lib-search" data-i18n-placeholder="library.searchPlaceholder" autocomplete="off"></label>
       <div id="lib-list" class="lib-list"></div>
       <details class="lib-help"><summary class="etch" data-i18n="library.howTo">Come si usa</summary><div class="lcd hint" data-i18n="library.hint"></div></details>
@@ -104,6 +107,7 @@
 <script src="js/graph-model.js"></script>
 <script src="js/graph-parallel.js"></script>
 <script src="js/graph-layout.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/widgets.js"></script>
 <script src="js/graph-view.js"></script>
 <script src="js/asset-model.js"></script>

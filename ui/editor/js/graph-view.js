@@ -90,8 +90,8 @@
         },
       },
       el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), d ? channelBadge(ch) : null),
-      el('span', { class: 'kind pp', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
-        : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) }),
+      el('span', { class: 'kind' }, window.HepIcons.svg(node.type, 18), el('span', { class: 'pp', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
+        : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) })),
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
         el('span', { class: 'read mono' }, read, cpu)));

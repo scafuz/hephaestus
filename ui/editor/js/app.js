@@ -277,6 +277,32 @@
     inspector.show(node, d);
   }
 
+  /** One library tile: icon over the name; click adds after the selection, drag drops on a cable. */
+  function libTile({ type, name, title, badge = null, parallel = false }) {
+    return el('button', {
+      class: 'mbtn lib-item' + (parallel ? ' parallel' : ''), type: 'button', draggable: 'true', title: `${name} — ${title}`,
+      'aria-label': name,
+      onclick: () => insert((g) => G.cableAfter(g, selected), type),
+      ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, type); e.dataTransfer.effectAllowed = 'copy'; },
+    }, window.HepIcons.svg(type, 24), el('span', { class: 'lib-name', text: name }), badge);
+  }
+
+  /** The library folds into a rail of icons; the choice is remembered on this browser. */
+  const LIB_COLLAPSED_KEY = 'hep.editor.libraryCollapsed';
+  function setLibraryCollapsed(collapsed) {
+    const lib = $('library');
+    lib.classList.toggle('collapsed', collapsed);
+    const toggle = $('lib-toggle');
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    const label = t(collapsed ? 'library.expand' : 'library.collapse');
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+    try { localStorage.setItem(LIB_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (e) { /* storage disabled: lasts this page only */ }
+  }
+  function savedLibraryCollapsed() {
+    try { return localStorage.getItem(LIB_COLLAPSED_KEY) === '1'; } catch (e) { return false; }
+  }
+
   function renderLibrary() {
     const filter = $('lib-search').value.trim().toLowerCase();
     const byCat = new Map();
@@ -303,19 +329,10 @@
     for (const [cat, list] of [...byCat].sort((a, b) => a[0].localeCompare(b[0], I18n.lang()))) {
       items.push(el('div', { class: 'lib-cat etch', text: cat }));
       if (cat === routing && offerParallel) {
-        items.push(el('button', {
-          class: 'mbtn lib-item parallel', type: 'button', draggable: 'true', title: t('library.parallelTitle'),
-          onclick: () => insert((g) => G.cableAfter(g, selected), PARALLEL),
-          ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, PARALLEL); e.dataTransfer.effectAllowed = 'copy'; },
-        }, el('span', { text: t('library.parallel') }), el('span', { class: 'badge', text: '⑂' })));
+        items.push(libTile({ type: PARALLEL, name: t('library.parallel'), title: t('library.parallelTitle'), parallel: true }));
       }
       for (const d of list.sort((a, b) => a.name.localeCompare(b.name, I18n.lang()))) {
-        const b = el('button', {
-          class: 'mbtn lib-item', type: 'button', draggable: 'true', title: d.description,
-          onclick: () => insert((g) => G.cableAfter(g, selected), d.type),
-          ondragstart: (e) => { e.dataTransfer.setData(window.HepGraphView.DRAG_TYPE, d.type); e.dataTransfer.effectAllowed = 'copy'; },
-        }, el('span', { class: 'pp', text: d.name }), window.HepWidgets.channelBadge(G.capability(d)));
-        items.push(b);
+        items.push(libTile({ type: d.type, name: d.name, title: d.description, badge: window.HepWidgets.channelBadge(G.capability(d)) }));
       }
     }
     $('lib-list').replaceChildren(...(items.length ? items : [el('div', { class: 'sub', text: t('library.empty') })]));
@@ -403,6 +420,8 @@
 
   // --- controls ---------------------------------------------------------------
   $('lib-search').oninput = renderLibrary;
+  $('lib-toggle').onclick = () => setLibraryCollapsed(!$('library').classList.contains('collapsed'));
+  setLibraryCollapsed(savedLibraryCollapsed());
   $('btn-reset').onclick = () => client.resetPeaks().catch((e) => toast(describeError(e)));
   $('btn-save').onclick = () => {
     const g = graphDoc();
