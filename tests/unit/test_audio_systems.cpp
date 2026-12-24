@@ -14,6 +14,10 @@ TEST(AudioSystems, ThePlatformBackendsAreListed) {
     EXPECT_EQ(systems[0]->driver(), "coreaudio");
     EXPECT_EQ(systems[0]->name(), "CoreAudio");
     EXPECT_TRUE(systems[0]->canPairDevices()) << "CoreAudio joins two devices in a private aggregate";
+#elif defined(_WIN32)
+    ASSERT_GE(systems.size(), 1u);
+    EXPECT_EQ(systems.back()->driver(), "wasapi");
+    EXPECT_TRUE(systems.back()->canPairDevices()) << "a USB interface is a capture and a render endpoint";
 #else
     for (const auto& s : systems) EXPECT_FALSE(s->driver().empty());
 #endif

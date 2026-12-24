@@ -28,6 +28,8 @@ add_subdirectory(core/control)
 add_subdirectory(backends/offline)
 if(APPLE)
     add_subdirectory(backends/coreaudio)
+elseif(WIN32)
+    add_subdirectory(backends/wasapi)
 endif()
 add_subdirectory(backends/audio_systems)
 

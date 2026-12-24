@@ -14,8 +14,7 @@ jobs:
           - { os: macos-15, preset: macos-arm64-asan }
           - { os: ubuntu-24.04-arm, preset: linux-arm64-release }
           - { os: ubuntu-24.04-arm, preset: linux-arm64-debug }
-          # MSVC warnings are not errors yet: the Windows port is being cleaned up.
-          - { os: windows-2022, preset: windows-x64-release, werror: 'OFF' }
+          - { os: windows-2022, preset: windows-x64-release }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +33,7 @@ jobs:
         with:
           arch: x64
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DHEP_WERROR=${{ matrix.werror || 'ON' }}
+        run: cmake --preset ${{ matrix.preset }} -DHEP_WERROR=ON
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} -- -k 0
       - name: Test

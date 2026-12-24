@@ -53,6 +53,7 @@ add_executable(hep_tests
     unit/test_desktop_resources.cpp
     unit/test_user_dirs.cpp
     unit/test_sample_format.cpp
+    unit/test_capture_fifo.cpp
 )
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::audio_systems hep::desktop_support hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json

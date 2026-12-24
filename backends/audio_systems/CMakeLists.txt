@@ -5,4 +5,6 @@ target_include_directories(hep_audio_systems PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(hep_audio_systems PUBLIC hep::audio PRIVATE hep::compile_options)
 if(APPLE)
     target_link_libraries(hep_audio_systems PRIVATE hep::coreaudio)
+elseif(WIN32)
+    target_link_libraries(hep_audio_systems PRIVATE hep::wasapi)
 endif()
