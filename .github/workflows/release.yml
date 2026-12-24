@@ -142,8 +142,9 @@ jobs:
           mkdir -p "$stage" build/dist
           cp "$app/Hephaestus.exe" "$app"/*.md "$stage/"
           cp -R "$app/ui" "$app/graphs" "$stage/"
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q \
-            "-DAppVersion=$VERSION" "-DSourceDir=$(cygpath -w "$stage")" "-DOutputDir=$(cygpath -w build/dist)" \
+          # Absolute paths: Inno Setup resolves relative ones from the script's folder.
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
+            "-DAppVersion=$VERSION" "-DSourceDir=$(cygpath -w "$stage")" "-DOutputDir=$(cygpath -w "$PWD/build/dist")" \
             installer/windows/hephaestus.iss
           ls -la build/dist
 
