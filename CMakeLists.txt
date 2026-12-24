@@ -14,6 +14,9 @@ option(HEP_BUILD_TESTS "Build unit tests" ON)
 option(HEP_BUILD_APPS "Build command line apps" ON)
 option(HEP_WERROR "Treat warnings as errors" OFF)
 option(HEP_SANITIZE "Build with AddressSanitizer + UBSan" OFF)
+# ASIO (Windows) needs the Steinberg ASIO SDK, downloaded at configure time.
+# Distributing a build with it needs Steinberg's countersigned license agreement.
+option(HEP_ASIO "Build the ASIO backend (Windows)" ON)
 option(HEP_NATIVE_TUNING "Tune for the host CPU (never for golden/reference builds)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -31,6 +34,7 @@ if(APPLE)
 elseif(WIN32)
     add_subdirectory(backends/wasapi)
 endif()
+add_subdirectory(backends/asio)
 add_subdirectory(backends/audio_systems)
 
 if(HEP_BUILD_APPS)

@@ -93,6 +93,18 @@ if(HEP_BUILD_APPS)
     target_include_directories(hep_choc SYSTEM INTERFACE "${choc_SOURCE_DIR}")
 endif()
 
+if(WIN32 AND HEP_ASIO)
+    # Steinberg ASIO SDK 2.3.5 — proprietary Steinberg ASIO license (not GPL) —
+    # ASIO backend. Fetched, never committed or redistributed as source; a
+    # distributed build needs the countersigned Steinberg license agreement.
+    FetchContent_Declare(asiosdk
+        URL https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip
+        URL_HASH SHA256=ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR hep-not-a-directory)
+    FetchContent_MakeAvailable(asiosdk)
+endif()
+
 if(HEP_BUILD_TESTS)
     # GoogleTest — BSD-3-Clause — unit tests.
     FetchContent_Declare(googletest

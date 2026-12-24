@@ -4,6 +4,9 @@
 #include "hep/coreaudio/coreaudio.hpp"
 #elif defined(_WIN32)
 #include "hep/wasapi/wasapi.hpp"
+#if HEP_HAS_ASIO
+#include "hep/asio/asio.hpp"
+#endif
 #endif
 
 namespace hep::audio_systems {
@@ -13,7 +16,10 @@ Systems create() {
 #if defined(__APPLE__)
     systems.push_back(coreaudio::createSystem());
 #elif defined(_WIN32)
-    systems.push_back(wasapi::createSystem()); // ASIO joins first once available
+#if HEP_HAS_ASIO
+    systems.push_back(asio::createSystem()); // first: the default for audio interfaces
+#endif
+    systems.push_back(wasapi::createSystem());
 #endif
     return systems;
 }

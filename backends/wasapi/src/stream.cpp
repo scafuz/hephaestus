@@ -127,7 +127,7 @@ struct WasapiStream::Impl {
     bool inputPrimed = false; // the first capture packet arrived: missing frames count from now on
     std::vector<std::vector<float>> inBuf;
     std::vector<std::vector<float>> outBuf;
-    std::vector<const float*> inPtrs;
+    std::vector<float*> inPtrs; // written by the fifo, read by the callback
     std::vector<float*> outPtrs;
 
     std::atomic<std::uint64_t> callbacks{0};
