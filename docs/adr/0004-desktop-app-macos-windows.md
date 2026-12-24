@@ -1,4 +1,4 @@
-# ADR-0004 — Desktop app for macOS and Windows: native shell, audio backends, signed releases
+# ADR-0004 — Desktop app for macOS and Windows: native shell, audio backends, releases
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
@@ -26,11 +26,13 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 - **Windows:** **ASIO** (the vendor drivers of USB interfaces, lowest latency) and **WASAPI** (any device, shared or exclusive mode). The selector shows the driver type on Windows. ASIO uses the Steinberg ASIO SDK under Steinberg's proprietary license (the GPL-3 option is incompatible with our license); the SDK is fetched at build time, not committed.
 - Windows port: MSVC flags next to the Clang/GCC ones, x86 flush-to-zero in `denormals.hpp`, CMake presets `windows-x64-release` and `macos-universal-release` (Apple Silicon and Intel in one app).
 
-### Signed from the first alpha
+### Signing: none paid for the alpha
 
-- **macOS:** Apple Developer Program, *Developer ID Application* certificate, hardened runtime, notarization and stapling in CI; `NSMicrophoneUsageDescription` and the audio-input entitlement. Delivered as a `.dmg`.
-- **Windows:** code-signing certificate for an individual (cloud or token based, as CAs now require), signing the app and the installer; installer built with Inno Setup. SmartScreen reputation still builds up over downloads, signed or not.
-- Certificates live only in GitHub Actions secrets, never in the repository.
+- A self-signed certificate is not trusted by either system, so it changes nothing for the user; the alpha ships without paid certificates.
+- **macOS:** the app is ad-hoc signed (free, required on Apple Silicon), with the hardened runtime, `NSMicrophoneUsageDescription` and the audio-input entitlement. Gatekeeper blocks the first launch: the tester opens *System Settings → Privacy & Security → Open Anyway* once. Without a stable signing identity macOS may ask again for the microphone permission after an update. Delivered as a `.dmg`.
+- **Windows:** unsigned installer (Inno Setup). SmartScreen shows "Windows protected your PC": the tester clicks *More info → Run anyway*.
+- Every release links an install page with screenshots of these steps.
+- The release workflow already has the signing and notarization steps, skipped while the secrets are absent: adding an Apple *Developer ID* (with notarization) and a Windows code-signing certificate later needs no other change. Certificates live only in GitHub Actions secrets, never in the repository.
 
 ### Releases
 
@@ -42,11 +44,11 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 1. `AudioBackend` interface; CoreAudio behind it, behaviour and tests unchanged.
 2. Windows build (MSVC) with WASAPI and ASIO; CI on both systems running every test.
 3. `hephaestus-app`: choc WebView, embedded editor, data folders, microphone permission.
-4. Packaging, signing, notarization, release workflow.
-5. After the alpha: auto-update (Sparkle on macOS, WinSparkle on Windows), crash reports.
+4. Packaging and release workflow, with the signing steps ready but off; the install page for testers.
+5. After the alpha: paid signing and notarization, auto-update (Sparkle on macOS, WinSparkle on Windows), crash reports.
 
 ## Consequences
 
 - The engine and the editor have a single code path on every host; the app is a thin shell.
-- Two paid accounts are needed before the first public download: Apple Developer Program and a Windows code-signing certificate; the Steinberg ASIO license agreement must be signed.
+- The alpha costs nothing; testers go through one system warning on first launch. Signing (Apple Developer Program, Windows code-signing certificate) is a later, budgeted step. The Steinberg ASIO license agreement (free) must be signed before the first Windows build is shared.
 - Windows joins CI: platform-specific code must stay behind `AudioBackend` or small, tested helpers.
