@@ -37,7 +37,7 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 ### Releases
 
 - A tag `vX.Y.Z-alpha.N` triggers a GitHub Actions workflow on macOS and Windows runners: build, all tests, sign, package, and a GitHub Release marked *pre-release* with the `.dmg`, the Windows installer and the release notes.
-- The source repository stays private; installers are published to a separate public repository (`hephaestus-releases`) so players can download them without a GitHub account.
+- The source repository is public, so installers are published in its own GitHub Releases (`scafuz/hephaestus`): players download them without a GitHub account, and no second repository is needed. (An earlier version of this ADR planned a separate `hephaestus-releases` repository while the source was private.)
 
 ## Phases
 
