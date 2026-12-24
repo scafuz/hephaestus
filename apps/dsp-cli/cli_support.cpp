@@ -16,7 +16,9 @@ extern "C" void onSignal(int) { g_stopRequested.store(true); }
 void installSignalHandlers() {
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
+#ifdef SIGHUP // not on Windows
     std::signal(SIGHUP, onSignal);
+#endif
 }
 
 bool stopRequested() { return g_stopRequested.load(); }

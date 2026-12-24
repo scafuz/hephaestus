@@ -1,4 +1,5 @@
 #include "hep/control/device_json.hpp"
+#include "hep/control/user_dirs.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -258,17 +259,8 @@ std::string profileToJson(const audio::IoProfile& p, int indent) {
 }
 
 std::string userProfileDirectory() {
-#if defined(__APPLE__)
-    const char* home = std::getenv("HOME");
-    return home != nullptr && *home != '\0' ? std::string(home) + "/Library/Application Support/Hephaestus/devices"
-                                            : std::string();
-#else
-    if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg != nullptr && *xdg != '\0') {
-        return std::string(xdg) + "/hephaestus/devices";
-    }
-    const char* home = std::getenv("HOME");
-    return home != nullptr && *home != '\0' ? std::string(home) + "/.config/hephaestus/devices" : std::string();
-#endif
+    const auto dirs = userDirectories();
+    return dirs ? (dirs->config / "devices").string() : std::string();
 }
 
 std::vector<std::string> defaultProfileDirectories() {

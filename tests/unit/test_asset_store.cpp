@@ -266,7 +266,9 @@ TEST(AssetStore, ReimportRepairsAMissingFile) {
 }
 
 TEST(AssetStore, ErrorsDoNotRevealPaths) {
-#ifndef _WIN32
+#ifdef _WIN32
+    GTEST_SKIP() << "Windows has no read-only folders in the POSIX sense";
+#else
     if (geteuid() == 0) GTEST_SKIP() << "root ignores the read-only folder this test needs";
 #endif
     const auto dir = freshDir("ro");

@@ -26,7 +26,7 @@ public:
     static bool isFlushEnabled() noexcept { return (read() & kFlushBits) == kFlushBits; }
 
 private:
-#if defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__aarch64__) // GCC/Clang inline assembly (MSVC on ARM64 is not a target yet)
     static constexpr std::uint64_t kFlushBits = std::uint64_t{1} << 24; // FPCR.FZ
     static std::uint64_t read() noexcept {
         std::uint64_t v = 0;

@@ -2,6 +2,7 @@
 add_library(hep_control STATIC
     src/graph_json.cpp
     src/device_json.cpp
+    src/user_dirs.cpp
     src/telemetry_json.cpp
     src/protocol.cpp
     src/protocol_assets.cpp

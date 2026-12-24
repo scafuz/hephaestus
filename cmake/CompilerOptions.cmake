@@ -9,7 +9,14 @@ target_compile_options(hep_compile_options INTERFACE
         -Wold-style-cast -Wcast-align -Wnull-dereference -Wdouble-promotion
         -fno-fast-math>
     $<$<AND:$<CXX_COMPILER_ID:Clang,AppleClang,GNU>,$<BOOL:${HEP_WERROR}>>:-Werror>
+    # MSVC: standard conformance, UTF-8 sources, strict IEEE floating point.
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise /EHsc>
+    $<$<AND:$<CXX_COMPILER_ID:MSVC>,$<BOOL:${HEP_WERROR}>>:/WX>
 )
+if(MSVC)
+    # min/max macros and the rest of <windows.h> stay out of our code.
+    target_compile_definitions(hep_compile_options INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES)
+endif()
 
 # Apple ld warns when a static library reaches the link line twice through
 # separate targets (hep_control and hep_offline both depend on hep_engine).

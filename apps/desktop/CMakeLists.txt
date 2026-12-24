@@ -33,6 +33,8 @@ if(APPLE)
 else()
     add_executable(hephaestus-app WIN32 main.cpp app_menu_none.cpp)
     set_target_properties(hephaestus-app PROPERTIES OUTPUT_NAME "Hephaestus")
+    # A GUI program (no console window) that still starts at main().
+    target_link_options(hephaestus-app PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/ENTRY:mainCRTStartup>)
     set(HEP_APP_RES_DIR "$<TARGET_FILE_DIR:hephaestus-app>")
 endif()
 

@@ -6,7 +6,11 @@
 
 #include "cli_common.hpp"
 
+#if defined(_WIN32)
+#include <cstdlib>
+#else
 #include <sys/utsname.h>
+#endif
 
 #include <nlohmann/json.hpp>
 
@@ -32,9 +36,18 @@ double percentile(const std::vector<double>& sorted, double p) {
 }
 
 std::string platformName() {
+#if defined(_WIN32)
+    char* arch = nullptr;
+    std::size_t size = 0;
+    std::string name = "Windows";
+    if (_dupenv_s(&arch, &size, "PROCESSOR_ARCHITECTURE") == 0 && arch != nullptr) name += std::string(" ") + arch;
+    std::free(arch);
+    return name;
+#else
     utsname u{};
     if (uname(&u) != 0) return "unknown";
     return std::string(u.sysname) + " " + u.release + " " + u.machine;
+#endif
 }
 
 struct Signal {

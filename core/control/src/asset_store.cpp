@@ -4,6 +4,7 @@
 #include "asset_decode.hpp"
 #include "hep/control/asset_categories.hpp"
 #include "hep/control/encoding.hpp"
+#include "hep/control/user_dirs.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -299,15 +300,9 @@ AssetRef AssetStore::find(std::string_view id) const {
 std::string assetInfoJson(const AssetInfo& info) { return toJson(info).dump(-1, ' ', false, json::error_handler_t::replace); }
 
 fs::path AssetStore::defaultDirectory() {
-    const char* home = std::getenv("HOME");
-    if (!home || !*home) throw std::runtime_error("HOME is not set: pass the asset folder explicitly (--assets DIR)");
-    const fs::path base(home);
-#ifdef __APPLE__
-    return base / "Library" / "Application Support" / "Hephaestus" / "assets";
-#else
-    const char* xdg = std::getenv("XDG_DATA_HOME");
-    return (xdg && *xdg ? fs::path(xdg) : base / ".local" / "share") / "hephaestus" / "assets";
-#endif
+    const auto dirs = userDirectories();
+    if (!dirs) throw std::runtime_error("no home folder found: pass the asset folder explicitly (--assets DIR)");
+    return dirs->data / "assets";
 }
 
 } // namespace hep::control
