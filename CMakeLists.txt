@@ -29,6 +29,7 @@ add_subdirectory(backends/offline)
 if(APPLE)
     add_subdirectory(backends/coreaudio)
 endif()
+add_subdirectory(backends/audio_systems)
 
 if(HEP_BUILD_APPS)
     add_subdirectory(apps/dsp-cli)

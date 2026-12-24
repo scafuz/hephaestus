@@ -32,6 +32,7 @@ struct DeviceInfo {
     std::string name; // display name
     std::string manufacturer;
     std::string transport; // "USB", "Built-in", "Bluetooth", "Aggregate", "I2S", ...
+    std::string driver;    // the audio system that reports it: "coreaudio", "asio", "wasapi", "alsa"
     std::uint32_t inputChannels = 0;
     std::uint32_t outputChannels = 0;
     std::vector<SampleRateRange> sampleRates;

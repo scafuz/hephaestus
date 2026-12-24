@@ -6,6 +6,7 @@
 
 #include "cli_common.hpp"
 
+#include "hep/audio_systems/audio_systems.hpp"
 #include "hep/control/audio_host.hpp"
 #include "hep/control/protocol.hpp"
 #include "hep/control/telemetry_json.hpp"
@@ -86,6 +87,8 @@ private:
     Engine& engine_;
     GraphDesc initialGraph_;
     control::ControlPlane* plane_ = nullptr;
+    audio_systems::Systems systems_;
+    audio::AudioSystem* system_ = nullptr; // --driver, else the platform's first; nullptr: simulation only
     std::unique_ptr<Backend> backend_;
     control::AudioRequest current_;
     bool currentFromCommandLine_ = true; // --map / --strict-sr apply to the stream named on the command line

@@ -171,6 +171,7 @@ json deviceJson(const audio::DeviceInfo& d) {
             {"name", d.name},
             {"manufacturer", d.manufacturer},
             {"transport", d.transport},
+            {"driver", d.driver},
             {"inputs", d.inputChannels},
             {"outputs", d.outputChannels},
             {"fullDuplex", d.isFullDuplex()},

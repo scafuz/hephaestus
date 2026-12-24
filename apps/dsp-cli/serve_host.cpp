@@ -7,9 +7,6 @@
 #include "hep/dsp/resample.hpp"
 #include "hep/offline/wav_io.hpp"
 
-#if defined(__APPLE__)
-#include "hep/coreaudio/coreaudio.hpp"
-#endif
 
 #include <nlohmann/json.hpp>
 
@@ -30,9 +27,6 @@ constexpr std::uint32_t kSimMinFrames = 16;
 constexpr std::uint32_t kSimMaxFrames = 4096;
 constexpr double kSimMinRate = 8000.0;
 constexpr double kSimMaxRate = 192000.0;
-
-const char* const kDeviceLost = "device disconnected";
-const char* const kRateChanged = "device sample rate changed";
 
 class SimBackend final : public Backend {
 public:
@@ -71,12 +65,12 @@ private:
     SimDriver driver_;
 };
 
-#if defined(__APPLE__)
 class LiveBackend final : public Backend {
 public:
     // loop: optional input channels played instead of the device inputs ("play" mode).
-    LiveBackend(Engine& engine, Setup setup, std::vector<std::vector<float>> loop)
-        : setup_(std::move(setup)), host_(engine), stream_(setup_.config, host_), playing_(!loop.empty()) {
+    LiveBackend(audio::AudioSystem& system, Engine& engine, Setup setup, std::vector<std::vector<float>> loop)
+        : setup_(std::move(setup)), host_(engine), opened_(system.openStream(setup_.config, host_)),
+          stream_(*opened_), playing_(!loop.empty()) {
         if (playing_) {
             player_.load(std::move(loop), stream_.maxFrames());
             host_.setPlayer(&player_);
@@ -108,20 +102,19 @@ public:
         return {true, setup_.config.sampleRate, stream_.bufferFrames(), last_.callbacks, last_.overloads, last_.maxCallbackUs};
     }
     const char* failure() override {
-        if (!last_.deviceAlive) return kDeviceLost;
-        if (last_.sampleRateChanged) return kRateChanged;
-        return nullptr;
+        const char* reason = audio::streamFailure(last_);
+        return reason == audio::kOversizedBuffer ? nullptr : reason; // a glitch, not a dead stream
     }
 
 private:
     Setup setup_;
     LiveHost host_;
-    coreaudio::HalStream stream_;
+    std::unique_ptr<audio::AudioStream> opened_;
+    audio::AudioStream& stream_;
     audio::LoopPlayer player_;
     bool playing_ = false;
-    coreaudio::StreamStatus last_{};
+    audio::StreamStatus last_{};
 };
-#endif
 
 // The simulation as one more device in the list: any rate, any buffer.
 audio::DeviceInfo simulationDevice(std::uint32_t inputs, std::uint32_t outputs, const control::ServerInfo& running) {
@@ -165,7 +158,9 @@ struct ServeHost::LoopFile {
 };
 
 ServeHost::ServeHost(const Args& args, Engine& engine, const GraphDesc& graph)
-    : args_(args), engine_(engine), initialGraph_(graph) {
+    : args_(args), engine_(engine), initialGraph_(graph), systems_(audio_systems::create()),
+      system_(audio_systems::find(systems_, args.text("driver", ""))) {
+    if (system_ == nullptr && !systems_.empty()) throw std::invalid_argument("unknown --driver '" + args.text("driver", "") + "'");
     if (args.has("play")) {
         loop_ = std::make_unique<LoopFile>(LoopFile{args.text("play", ""), offline::readWav(args.text("play", ""))});
         if (loop_->file.numFrames() == 0) throw std::runtime_error(loop_->path + ": no audio");
@@ -207,7 +202,6 @@ ServeHost::Opened ServeHost::openSimulation(const control::AudioRequest& request
     return {std::make_unique<SimBackend>(engine_, graphInputs(), graphOutputs(), rate, frames, std::move(notes)), {}};
 }
 
-#if defined(__APPLE__)
 ServeHost::Opened ServeHost::openLive(const control::AudioRequest& request, bool fromCommandLine,
                                       std::vector<Diagnostic> notes) {
     const bool play = loop_ != nullptr;
@@ -219,7 +213,8 @@ ServeHost::Opened ServeHost::openLive(const control::AudioRequest& request, bool
     // --map is for the device named on the command line, not for one picked later.
     const Args args = fromCommandLine ? args_ : args_.with("map", "");
     std::vector<Diagnostic> errors;
-    auto setup = negotiateSetup(args, wanted, graphInputs(), graphOutputs(), errors);
+    if (system_ == nullptr) return {nullptr, {{Severity::Error, "/device", "no live audio backend on this platform yet"}}};
+    auto setup = negotiateSetup(*system_, args, wanted, graphInputs(), graphOutputs(), errors);
     if (!setup) return {nullptr, std::move(errors)};
     setup->notes.insert(setup->notes.begin(), notes.begin(), notes.end());
     std::vector<std::vector<float>> loop;
@@ -233,17 +228,12 @@ ServeHost::Opened ServeHost::openLive(const control::AudioRequest& request, bool
         setup->notes.insert(setup->notes.end(), checks.begin(), checks.end());
     }
     try {
-        return {std::make_unique<LiveBackend>(engine_, std::move(*setup), std::move(loop)), {}};
+        return {std::make_unique<LiveBackend>(*system_, engine_, std::move(*setup), std::move(loop)), {}};
     } catch (const std::exception& e) {
         std::cerr << "serve: cannot open the device: " << e.what() << "\n";
         return {nullptr, {{Severity::Error, "/device", std::string("cannot open the device: ") + e.what()}}};
     }
 }
-#else
-ServeHost::Opened ServeHost::openLive(const control::AudioRequest&, bool, std::vector<Diagnostic>) {
-    return {nullptr, {{Severity::Error, "/device", "no live audio backend on this platform yet"}}};
-}
-#endif
 
 std::string ServeHost::adopt(std::unique_ptr<Backend> backend, const control::AudioRequest& request,
                              bool fromCommandLine) {
@@ -320,16 +310,14 @@ bool ServeHost::recover() {
     backend_.reset();
     std::vector<Diagnostic> notes{{Severity::Warning, "/device", reason}};
     try {
-#if defined(__APPLE__)
-        if (reason == kRateChanged) { // someone changed the rate elsewhere: follow the device
+        if (reason == audio::kRateChanged && system_ != nullptr) { // someone changed the rate elsewhere: follow the device
             control::AudioRequest follow{uid, 0.0, current_.bufferFrames, inputUid == uid ? std::string() : inputUid};
-            for (const auto& d : coreaudio::enumerateDevices()) {
+            for (const auto& d : system_->enumerateDevices()) {
                 if (d.uid == uid) follow.sampleRate = d.currentSampleRate;
             }
             Opened again = open(follow, currentFromCommandLine_, notes);
             if (again.backend && adopt(std::move(again.backend), follow, currentFromCommandLine_).empty()) return true;
         }
-#endif
     } catch (const std::exception& e) {
         notes.push_back({Severity::Warning, "/device", std::string("cannot reopen the device: ") + e.what()});
     }
@@ -340,14 +328,14 @@ bool ServeHost::recover() {
 
 std::string ServeHost::devicesJson() {
     std::vector<audio::DeviceInfo> devices{simulationDevice(graphInputs(), graphOutputs(), backend_->info())};
-#if defined(__APPLE__)
     try {
-        const auto real = coreaudio::enumerateDevices();
-        devices.insert(devices.end(), real.begin(), real.end());
+        if (system_ != nullptr) {
+            const auto real = system_->enumerateDevices();
+            devices.insert(devices.end(), real.begin(), real.end());
+        }
     } catch (const std::exception& e) {
         std::cerr << "serve: cannot list devices: " << e.what() << "\n";
     }
-#endif
     auto doc = nlohmann::json::parse(control::devicesToJson(devices, -1));
     doc["current"] = backend_->uid();
     doc["currentInput"] = backend_->inputUid();

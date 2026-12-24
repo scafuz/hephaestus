@@ -15,9 +15,7 @@
 #include "hep/control/graph_json.hpp"
 #include "hep/dsp/gain.hpp"
 
-#if defined(__APPLE__)
-#include "hep/coreaudio/coreaudio.hpp"
-#endif
+#include "hep/audio_systems/audio_systems.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -30,8 +28,6 @@
 #include <thread>
 
 namespace hep::cli {
-
-#if defined(__APPLE__)
 
 namespace {
 
@@ -108,9 +104,9 @@ std::optional<audio::ChannelMap> resolveMap(const Args& args, const audio::Strea
 
 namespace {
 
-std::optional<std::vector<audio::DeviceInfo>> listDevices(std::vector<Diagnostic>& errors) {
+std::optional<std::vector<audio::DeviceInfo>> listDevices(audio::AudioSystem& system, std::vector<Diagnostic>& errors) {
     try {
-        return coreaudio::enumerateDevices();
+        return system.enumerateDevices();
     } catch (const std::exception& e) {
         errors.push_back({Diagnostic::Severity::Error, "/device", std::string("cannot list devices: ") + e.what()});
         printDiagnostics("device", errors);
@@ -144,9 +140,16 @@ const audio::DeviceInfo* pick(const std::vector<audio::DeviceInfo>& devices, con
 
 // Inputs from one device, outputs to another: negotiated on the pair's shared
 // rates and buffers, mapped on each half, then opened as a private aggregate.
-std::optional<Setup> negotiatePair(const Args& args, const audio::StreamRequest& request, std::uint32_t graphInputs,
-                                   std::uint32_t graphOutputs, std::vector<Diagnostic>& errors) {
-    const auto devices = listDevices(errors);
+std::optional<Setup> negotiatePair(audio::AudioSystem& system, const Args& args, const audio::StreamRequest& request,
+                                   std::uint32_t graphInputs, std::uint32_t graphOutputs,
+                                   std::vector<Diagnostic>& errors) {
+    if (!system.canPairDevices()) {
+        errors.push_back({Diagnostic::Severity::Error, "/inputDevice",
+                          system.name() + " cannot join an input device and an output device: choose one device"});
+        printDiagnostics("device", errors);
+        return std::nullopt;
+    }
+    const auto devices = listDevices(system, errors);
     if (!devices) return std::nullopt;
     const auto* in = pick(*devices, request.inputDevice, true, errors);
     const auto* out = pick(*devices, request.device, false, errors);
@@ -158,7 +161,7 @@ std::optional<Setup> negotiatePair(const Args& args, const audio::StreamRequest&
         audio::StreamRequest single = request;
         single.device = out->uid;
         single.inputDevice.clear();
-        return negotiateSetup(args, single, graphInputs, graphOutputs, errors);
+        return negotiateSetup(system, args, single, graphInputs, graphOutputs, errors);
     }
     const audio::DeviceInfo pair = audio::pairDevices(*in, *out);
     auto selection = audio::selectDevice({pair}, {pair.uid, request.sampleRate, request.bufferFrames, false, request.strictRate});
@@ -177,7 +180,7 @@ std::optional<Setup> negotiatePair(const Args& args, const audio::StreamRequest&
     if (!map) return std::nullopt;
     Setup setup{*selection.config, {}, std::move(notes), nullptr};
     try {
-        setup.pair = std::make_unique<coreaudio::PairedDevice>(in->uid, out->uid, setup.config.sampleRate);
+        setup.pair = system.pairDevices(in->uid, out->uid, setup.config.sampleRate);
     } catch (const std::exception& e) {
         errors.push_back({Diagnostic::Severity::Error, "/device", e.what()});
         printDiagnostics("device", errors);
@@ -192,12 +195,13 @@ std::optional<Setup> negotiatePair(const Args& args, const audio::StreamRequest&
 
 } // namespace
 
-std::optional<Setup> negotiateSetup(const Args& args, const audio::StreamRequest& request, std::uint32_t graphInputs,
-                                    std::uint32_t graphOutputs, std::vector<Diagnostic>& errors) {
+std::optional<Setup> negotiateSetup(audio::AudioSystem& system, const Args& args, const audio::StreamRequest& request,
+                                    std::uint32_t graphInputs, std::uint32_t graphOutputs,
+                                    std::vector<Diagnostic>& errors) {
     if (!request.inputDevice.empty() && request.inputDevice != request.device) {
-        return negotiatePair(args, request, graphInputs, graphOutputs, errors);
+        return negotiatePair(system, args, request, graphInputs, graphOutputs, errors);
     }
-    const auto devices = listDevices(errors);
+    const auto devices = listDevices(system, errors);
     if (!devices) return std::nullopt;
     auto selection = audio::selectDevice(*devices, request);
     printDiagnostics("device", selection.notes);
@@ -212,13 +216,13 @@ std::optional<Setup> negotiateSetup(const Args& args, const audio::StreamRequest
     return Setup{*selection.config, std::move(*map), std::move(notes), nullptr};
 }
 
-std::optional<Setup> resolveSetup(const Args& args, std::uint32_t graphInputs, std::uint32_t graphOutputs,
-                                  bool outputOnly, double defaultRate) {
+std::optional<Setup> resolveSetup(audio::AudioSystem& system, const Args& args, std::uint32_t graphInputs,
+                                  std::uint32_t graphOutputs, bool outputOnly, double defaultRate) {
     const audio::StreamRequest request{args.text("device", ""), args.number("sr", defaultRate),
                                        args.uint("block", outputOnly ? 256 : 32, 1, 8192), outputOnly,
                                        args.text("strict-sr", "no") != "no", args.text("input-device", "")};
     std::vector<Diagnostic> errors;
-    return negotiateSetup(args, request, graphInputs, graphOutputs, errors);
+    return negotiateSetup(system, args, request, graphInputs, graphOutputs, errors);
 }
 
 namespace {
@@ -236,16 +240,14 @@ std::string peakText(Engine& engine, const audio::ChannelMap& map) {
     return s;
 }
 
-const char* failureReason(const coreaudio::StreamStatus& st, int stalledReports) {
-    if (!st.deviceAlive) return "device disconnected";
-    if (st.sampleRateChanged) return "device sample rate changed";
-    if (st.oversizedBuffers != 0) return "oversized device buffer";
+const char* failureReason(const audio::StreamStatus& st, int stalledReports) {
+    if (const char* reason = audio::streamFailure(st)) return reason;
     if (stalledReports >= kStalledReports) return "device stopped delivering audio";
     return nullptr;
 }
 
 // Streams until stop is requested, the time is up or the device fails.
-int monitor(coreaudio::HalStream& stream, Engine& engine, const audio::ChannelMap& map, double seconds,
+int monitor(audio::AudioStream& stream, Engine& engine, const audio::ChannelMap& map, double seconds,
             double budgetUs) {
     const auto started = std::chrono::steady_clock::now();
     std::uint64_t lastCallbacks = 0;
@@ -271,11 +273,25 @@ int monitor(coreaudio::HalStream& stream, Engine& engine, const audio::ChannelMa
     return kExitOk;
 }
 
+// The audio system --driver names (default: the platform's first). Throws when there is none.
+struct System {
+    audio_systems::Systems all = audio_systems::create();
+    audio::AudioSystem& use(const Args& args) const {
+        const std::string driver = args.text("driver", "");
+        if (auto* s = audio_systems::find(all, driver)) return *s;
+        if (all.empty()) throw std::runtime_error("no live audio backend on this platform yet");
+        std::string names;
+        for (const auto& s : all) names += (names.empty() ? "" : ", ") + s->driver();
+        throw std::invalid_argument("unknown --driver '" + driver + "' (available: " + names + ")");
+    }
+};
+
 } // namespace
 
 int cmdDevices(const Args& args) {
     if (!args.positional().empty()) throw std::invalid_argument("devices takes no positional arguments");
-    const auto devices = coreaudio::enumerateDevices();
+    const System systems;
+    const auto devices = systems.use(args).enumerateDevices();
     const auto profiles = loadProfilesFor(args);
     std::cout << control::devicesToJson(devices) << "\n";
     for (const auto& d : devices) {
@@ -295,7 +311,8 @@ int cmdProfile(const Args& args) {
     const bool save = !pos.empty() && pos[0] == "save";
     if (pos.size() > 1 || (!pos.empty() && !save)) throw std::invalid_argument("usage: profile [save]");
     const std::uint32_t ports = args.uint("ports", audio::kReferencePorts, 1, kMaxGraphPorts);
-    const auto setup = resolveSetup(args, ports, ports);
+    const System systems;
+    const auto setup = resolveSetup(systems.use(args), args, ports, ports);
     if (!setup) return kExitInvalid;
     audio::IoProfile profile = audio::profileForDevice(setup->map, setup->config.device);
     if (const std::string id = args.text("id", ""); !id.empty()) profile.id = id;
@@ -315,7 +332,9 @@ int cmdRun(const Args& args) {
         printDiagnostics("graph", parsed.errors);
         return kExitInvalid;
     }
-    const auto setup = resolveSetup(args, parsed.graph->numInputs, parsed.graph->numOutputs);
+    const System systems;
+    audio::AudioSystem& system = systems.use(args);
+    const auto setup = resolveSetup(system, args, parsed.graph->numInputs, parsed.graph->numOutputs);
     if (!setup) return kExitInvalid;
     const audio::StreamConfig& cfg = setup->config;
     printDiagnostics("graph", audio::checkGraphAgainstMap(*parsed.graph, setup->map));
@@ -323,7 +342,8 @@ int cmdRun(const Args& args) {
     installSignalHandlers();
     Engine engine;
     LiveHost host(engine);
-    coreaudio::HalStream stream(cfg, host);
+    const auto opened = system.openStream(cfg, host);
+    audio::AudioStream& stream = *opened;
     const auto assets = openAssets(args, &*parsed.graph);
     auto compiled = compileGraph(*parsed.graph, NodeRegistry::withBuiltins(),
                                  PrepareSpec{cfg.sampleRate, stream.bufferFrames()}, assets.get());
@@ -344,17 +364,5 @@ int cmdRun(const Args& args) {
     stream.stop();
     return exitCode;
 }
-
-#else
-
-int cmdDevices(const Args&) {
-    std::cerr << "no live audio backend on this platform yet (ALSA backend: F1)\n";
-    return kExitUsage;
-}
-
-int cmdProfile(const Args& args) { return cmdDevices(args); }
-int cmdRun(const Args& args) { return cmdDevices(args); }
-
-#endif
 
 } // namespace hep::cli

@@ -84,6 +84,7 @@ audio::DeviceInfo describeDevice(AudioDeviceID device) {
     d.name = stringProperty(device, kAudioObjectPropertyName);
     d.manufacturer = stringProperty(device, kAudioObjectPropertyManufacturer);
     d.transport = transportName(uintProperty(device, kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal));
+    d.driver = kDriver;
     d.inputChannels = channelCount(device, kAudioObjectPropertyScopeInput);
     d.outputChannels = channelCount(device, kAudioObjectPropertyScopeOutput);
     for (const AudioValueRange& r : getArray<AudioValueRange>(device, kAudioDevicePropertyAvailableNominalSampleRates)) {

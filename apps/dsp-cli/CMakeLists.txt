@@ -11,8 +11,6 @@ add_executable(dsp-cli
     asset_cmd.cpp
 )
 target_link_libraries(dsp-cli PRIVATE
-    hep::engine hep::audio hep::control hep::offline
+    hep::engine hep::audio hep::audio_systems hep::control hep::offline
     nlohmann_json::nlohmann_json ixwebsocket::ixwebsocket hep::compile_options)
-if(APPLE)
-    target_link_libraries(dsp-cli PRIVATE hep::coreaudio)
-endif()
+

@@ -224,6 +224,7 @@ DeviceInfo pairDevices(const DeviceInfo& input, const DeviceInfo& output) {
     pair.uid = "pair:" + input.uid + "|" + output.uid;
     pair.name = input.name + " \u2192 " + output.name;
     pair.transport = "Aggregate";
+    pair.driver = output.driver;
     pair.inputChannels = input.inputChannels;
     pair.outputChannels = output.outputChannels;
     const auto outputRates = candidateRates(output);

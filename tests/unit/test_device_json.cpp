@@ -134,3 +134,13 @@ TEST(DeviceJson, DeviceListCarriesTheCommonRatesEachDeviceOffers) {
     const auto j = nlohmann::json::parse(devicesToJson({d}));
     EXPECT_EQ(j["devices"][0]["commonSampleRates"], nlohmann::json::array({44100.0, 88200.0, 96000.0}));
 }
+
+TEST(DeviceJson, DeviceListSaysWhichDriver) {
+    audio::DeviceInfo d;
+    d.uid = "BuiltIn";
+    d.name = "MacBook Pro Speakers";
+    d.driver = "coreaudio";
+    const auto doc = nlohmann::json::parse(devicesToJson({d}));
+    ASSERT_TRUE(doc.contains("devices"));
+    EXPECT_EQ(doc["devices"][0]["driver"], "coreaudio");
+}

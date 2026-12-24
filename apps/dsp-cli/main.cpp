@@ -138,6 +138,8 @@ commands:
   tones <out.wav> [--channels 8] [--seconds 2] [--sr 48000] [--format s24]
                                       fixture: distinct tone + staggered impulse per channel
   devices                             real devices: channels, rates, buffers, mapping in use
+                                      --driver <id> (devices, run, serve, profile): the audio
+                                      system, e.g. coreaudio; default: the platform's first
   run <graph.json> [--device <uid|name>] [--sr <Hz>] [--strict-sr yes] [--block 32] [--seconds 0] [--map ...]
                                       live: negotiate device, map ports to real channels, stream
                                       (outputs start muted and fade in; Ctrl-C to stop)
