@@ -5,6 +5,7 @@ add_library(hep_audio STATIC
     src/device.cpp
     src/io_profile.cpp
     src/port_router.cpp
+    src/sample_format.cpp
 )
 add_library(hep::audio ALIAS hep_audio)
 target_include_directories(hep_audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
