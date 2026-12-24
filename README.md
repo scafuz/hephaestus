@@ -1,4 +1,5 @@
 # Hephaestus
+![Hephaestus RIG](docs/images/hephaestus_cover_1920x1080.png)
 
 **Real-time multi-effect engine for guitar, bass and live production.**  
 A single C++20 DSP core powering two editions:
@@ -14,6 +15,8 @@ Currently available as desktop/browser application (macOS + Linux ARM64). Plugin
 > We are looking for guitarists, bassists and live engineers to test it in real conditions and give feedback.  
 > This is still early: expect rough edges, missing features and rapid iteration.
 
+![Hephaestus RIG](docs/images/hephaestus_editions_rig_live.png)
+
 ---
 
 ## Hephaestus RIG
@@ -21,7 +24,6 @@ Currently available as desktop/browser application (macOS + Linux ARM64). Plugin
 Pedalboard-oriented edition for guitar and bass.  
 Focus on tone crafting, preset/banks, A/B comparison and classic multi-effect workflow.
 
-![Hephaestus RIG](docs/images/header-rig.png)
 
 **Typical use:** practice, recording, replacing a physical pedalboard.
 
@@ -32,7 +34,6 @@ Focus on tone crafting, preset/banks, A/B comparison and classic multi-effect wo
 Live and production oriented edition.  
 Designed for shows, snapshot navigation, scene changes and mixer-style control.
 
-![Hephaestus LIVE](docs/images/header-live.png)
 
 **Typical use:** stage, live shows, production boards, snapshot recall.
 
