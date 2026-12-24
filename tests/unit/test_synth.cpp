@@ -94,7 +94,7 @@ TEST(PitchTracker, FindsGuitarAndBassNotesWithinFiveCents) {
 
 TEST(PitchTracker, AnswersFastOnGuitarNotes) {
     // Low E from silence: a usable estimate in < 30 ms; high E in < 20 ms.
-    for (const auto [hz, limitMs] : {std::pair{82.41, 30.0}, std::pair{329.63, 20.0}}) {
+    for (const auto& [hz, limitMs] : {std::pair{82.41, 30.0}, std::pair{329.63, 20.0}}) {
         dsp::PitchTracker t;
         t.prepare(kSr);
         double at = -1.0;
@@ -192,7 +192,7 @@ TEST(SynthNode, PlaysThePitchYouPlay) {
 
 TEST(SynthNode, SoundsSoonAfterThePick) {
     // From the pick to the synth at −40 dBFS: < 35 ms on a low E, < 25 ms on a high E.
-    for (const auto [hz, limitMs] : {std::pair{82.41, 35.0}, std::pair{329.63, 25.0}}) {
+    for (const auto& [hz, limitMs] : {std::pair{82.41, 35.0}, std::pair{329.63, 25.0}}) {
         SynthNode s(1);
         initNode(s);
         const auto y = renderMono(s, [hz](double t) { return pluck(hz, t - 0.1); }, 0.3);
@@ -332,7 +332,7 @@ TEST(SynthGuitarVoice, PlaysChordsAndStartsOnThePickWithoutWaitingForPitch) {
 }
 
 TEST(SynthGuitarVoice, OctaveDownAndUpShiftThePitch) {
-    for (const auto [id, ratio] : {std::pair{"octave_down", 0.5}, std::pair{"octave_up", 2.0}}) {
+    for (const auto& [id, ratio] : {std::pair{"octave_down", 0.5}, std::pair{"octave_up", 2.0}}) {
         SynthNode s(1);
         initNode(s);
         guitarOnly(s);

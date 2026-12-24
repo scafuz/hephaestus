@@ -55,6 +55,12 @@ add_executable(hep_tests
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::audio_systems hep::desktop_support hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
     GTest::gtest_main hep::compile_options)
+# GCC 13 at -O3 reports null dereferences inside inlined GoogleTest and
+# libstdc++ stream code (false positives); the product code keeps the warning.
+# Linked after hep::compile_options so the flag comes after -Wnull-dereference.
+add_library(hep_tests_gcc_quirks INTERFACE)
+target_compile_options(hep_tests_gcc_quirks INTERFACE $<$<CXX_COMPILER_ID:GNU>:-Wno-null-dereference>)
+target_link_libraries(hep_tests PRIVATE hep_tests_gcc_quirks)
 target_compile_definitions(hep_tests PRIVATE
     HEP_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp"
     HEP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

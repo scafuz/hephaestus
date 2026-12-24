@@ -16,6 +16,10 @@
 #include <string>
 #include <vector>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
+
 using namespace hep;
 using namespace hep::control;
 namespace fs = std::filesystem;
@@ -262,6 +266,9 @@ TEST(AssetStore, ReimportRepairsAMissingFile) {
 }
 
 TEST(AssetStore, ErrorsDoNotRevealPaths) {
+#ifndef _WIN32
+    if (geteuid() == 0) GTEST_SKIP() << "root ignores the read-only folder this test needs";
+#endif
     const auto dir = freshDir("ro");
     AssetStore store(dir);
     fs::permissions(dir, fs::perms::owner_read | fs::perms::owner_exec, fs::perm_options::replace);

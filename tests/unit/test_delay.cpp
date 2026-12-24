@@ -302,7 +302,7 @@ double crossingsHz(const std::vector<float>& x, std::size_t from, std::size_t to
 } // namespace
 
 TEST(DelayMix, DryStaysAtUnityUpToHalfAndTheWetComesUp) {
-    for (const auto [mix, dry, wet] : {std::tuple{25.0, 1.0f, 0.5f}, std::tuple{50.0, 1.0f, 1.0f}, std::tuple{75.0, 0.5f, 1.0f}}) {
+    for (const auto& [mix, dry, wet] : {std::tuple{25.0, 1.0f, 0.5f}, std::tuple{50.0, 1.0f, 1.0f}, std::tuple{75.0, 0.5f, 1.0f}}) {
         auto node = makeWet(DelayNode::kDigital, 100.0);
         set(*node, "mix", mix);
         node->reset();
