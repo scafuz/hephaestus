@@ -1,0 +1,110 @@
+# A tag vX.Y.Z or vX.Y.Z-alpha.N builds, tests and publishes the installers as a
+# GitHub Release of this repository (ADR-0004). Tags with a suffix are marked
+# pre-release. Run it by hand (Actions → Release → Run workflow) to get the
+# .dmg as a build artifact without publishing anything.
+#
+# Signing is off until the secrets exist; adding them needs no other change:
+#   MACOS_CERT_P12, MACOS_CERT_PASSWORD   Developer ID Application certificate (base64 .p12)
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   notarization
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS installer
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: brew list ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: Version
+        id: version
+        run: |
+          project="$(sed -nE 's/^ *VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt | head -1)"
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [[ "${version%%-*}" != "$project" ]]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match the project version $project (CMakeLists.txt)"
+              exit 1
+            fi
+          else
+            version="$project-dev.${GITHUB_SHA::7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [[ "$version" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+
+      - name: Tests (Apple Silicon)
+        run: |
+          cmake --preset macos-arm64-release -DHEP_WERROR=ON
+          cmake --build --preset macos-arm64-release
+          ctest --preset macos-arm64-release
+
+      - name: Build the app (Apple Silicon + Intel)
+        run: |
+          cmake --preset macos-universal-release
+          cmake --build --preset macos-universal-release
+
+      - name: Signing certificate
+        if: env.MACOS_CERT_P12 != ''
+        env:
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 16)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security list-keychain -d user -s "$keychain"
+          rm "$RUNNER_TEMP/cert.p12"
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"(Developer ID Application[^"]*)".*/\1/p' | head -1)"
+          echo "HEP_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Sign and package
+        env:
+          HEP_DMG_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dmg="$(tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app build/dist | tail -1)"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Notarize
+        if: env.MACOS_CERT_P12 != '' && env.APPLE_ID != ''
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$DMG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hephaestus-macos-${{ steps.version.outputs.version }}
+          path: build/dist/*.dmg
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          flags=()
+          [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "$DMG" "${flags[@]}" \
+            --title "Hephaestus $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md \
+            --generate-notes

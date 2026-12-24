@@ -14,6 +14,8 @@ Currently available as desktop/browser application (macOS + Linux ARM64). Plugin
 > The core engine, editor, effects and offline rendering are working.  
 > We are looking for guitarists, bassists and live engineers to test it in real conditions and give feedback.  
 > This is still early: expect rough edges, missing features and rapid iteration.
+>
+> **Try it:** download the macOS app (Apple Silicon and Intel) from [Releases](https://github.com/scafuz/hephaestus/releases) and follow the [install guide](docs/install.md).
 
 ![Hephaestus RIG](docs/images/hephaestus_editions_rig_live.png)
 
