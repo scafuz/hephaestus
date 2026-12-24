@@ -1,7 +1,11 @@
 # A tag vX.Y.Z or vX.Y.Z-alpha.N builds, tests and publishes the installers as a
 # GitHub Release of this repository (ADR-0004). Tags with a suffix are marked
 # pre-release. Run it by hand (Actions → Release → Run workflow) to get the
-# .dmg as a build artifact without publishing anything.
+# installers as build artifacts without publishing anything.
+#
+# ASIO: the Windows installer includes the ASIO backend only when the repository
+# variable ASIO_LICENSED is 'true', which must wait for Steinberg's countersigned
+# ASIO license agreement. Until then it ships with WASAPI.
 #
 # Signing is off until the secrets exist; adding them needs no other change:
 #   MACOS_CERT_P12, MACOS_CERT_PASSWORD   Developer ID Application certificate (base64 .p12)
@@ -14,22 +18,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  macos:
-    name: macOS installer
-    runs-on: macos-15
-    timeout-minutes: 90
-    env:
-      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Tools
-        run: brew list ninja >/dev/null 2>&1 || brew install ninja
-
       - name: Version
         id: version
         run: |
@@ -45,6 +44,20 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           [[ "$version" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS installer
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: brew list ninja >/dev/null 2>&1 || brew install ninja
 
       - name: Tests (Apple Silicon)
         run: |
@@ -76,7 +89,7 @@ jobs:
 
       - name: Sign and package
         env:
-          HEP_DMG_VERSION: ${{ steps.version.outputs.version }}
+          HEP_DMG_VERSION: ${{ needs.version.outputs.version }}
         run: |
           dmg="$(tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app build/dist | tail -1)"
           echo "DMG=$dmg" >> "$GITHUB_ENV"
@@ -92,19 +105,81 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hephaestus-macos-${{ steps.version.outputs.version }}
+          name: hephaestus-macos
           path: build/dist/*.dmg
           if-no-files-found: error
 
-      - name: Publish the release
-        if: github.ref_type == 'tag'
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      HEP_ASIO: ${{ vars.ASIO_LICENSED == 'true' && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build and test (ASIO ${{ env.HEP_ASIO }})
+        run: |
+          cmake --preset windows-x64-release -DHEP_WERROR=ON -DHEP_ASIO=${{ env.HEP_ASIO }}
+          cmake --build --preset windows-x64-release
+          ctest --preset windows-x64-release
+
+      - name: Installer
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          app=build/windows-x64-release/apps/desktop
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage" build/dist
+          cp "$app/Hephaestus.exe" "$app"/*.md "$stage/"
+          cp -R "$app/ui" "$app/graphs" "$stage/"
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q \
+            "-DAppVersion=$VERSION" "-DSourceDir=$(cygpath -w "$stage")" "-DOutputDir=$(cygpath -w build/dist)" \
+            installer/windows/hephaestus.iss
+          ls -la build/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hephaestus-windows
+          path: build/dist/*.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          ASIO_LICENSED: ${{ vars.ASIO_LICENSED }}
         run: |
           flags=()
           [[ "$PRERELEASE" == "true" ]] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" "$DMG" "${flags[@]}" \
+          notes="$RUNNER_TEMP/notes.md"
+          cp .github/release-notes.md "$notes"
+          if [[ "$ASIO_LICENSED" != "true" ]]; then
+            printf '\n> **Windows:** this build uses WASAPI. ASIO support arrives in a later alpha.\n\n---\n' >> "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}" \
             --title "Hephaestus $GITHUB_REF_NAME" \
-            --notes-file .github/release-notes.md \
+            --notes-file "$notes" \
             --generate-notes

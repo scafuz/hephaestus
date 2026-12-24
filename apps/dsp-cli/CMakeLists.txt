@@ -19,5 +19,8 @@ target_link_libraries(hep_cli
     PRIVATE hep::compile_options)
 
 add_executable(dsp-cli main.cpp)
+if(WIN32) # UTF-8 code page for file names with accents
+    target_sources(dsp-cli PRIVATE "${PROJECT_SOURCE_DIR}/apps/desktop/windows/hephaestus.manifest")
+endif()
 target_link_libraries(dsp-cli PRIVATE hep::cli hep::compile_options)
 

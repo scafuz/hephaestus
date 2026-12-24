@@ -31,7 +31,10 @@ if(APPLE)
             COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/macos/Hephaestus.icns" "${HEP_APP_RES_DIR}/Hephaestus.icns")
     endif()
 else()
-    add_executable(hephaestus-app WIN32 main.cpp app_menu_none.cpp)
+    set(HEP_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/windows/Hephaestus.ico")
+    configure_file(windows/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+    add_executable(hephaestus-app WIN32 main.cpp app_menu_none.cpp
+        "${CMAKE_CURRENT_BINARY_DIR}/app.rc" windows/hephaestus.manifest)
     set_target_properties(hephaestus-app PROPERTIES OUTPUT_NAME "Hephaestus")
     # A GUI program (no console window) that still starts at main().
     target_link_options(hephaestus-app PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/ENTRY:mainCRTStartup>)

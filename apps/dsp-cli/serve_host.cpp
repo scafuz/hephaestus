@@ -214,7 +214,25 @@ ServeHost::Opened ServeHost::openLive(const control::AudioRequest& request, bool
     const Args args = fromCommandLine ? args_ : args_.with("map", "");
     std::vector<Diagnostic> errors;
     if (system_ == nullptr) return {nullptr, {{Severity::Error, "/device", "no live audio backend on this platform yet"}}};
-    auto setup = negotiateSetup(*system_, args, wanted, graphInputs(), graphOutputs(), errors);
+    // A named device opens with its own system; the automatic choice tries each in turn.
+    std::vector<audio::AudioSystem*> candidates = liveSystems();
+    if (!request.device.empty()) {
+        audio::AudioSystem* owner = ownerOf(request.device);
+        candidates = {owner != nullptr ? owner : system_};
+        if (!wanted.inputDevice.empty() && wanted.inputDevice != request.device && ownerOf(wanted.inputDevice) != candidates[0]) {
+            return {nullptr, {{Severity::Error, "/inputDevice", "input and output must use the same driver"}}};
+        }
+    }
+    std::optional<Setup> setup;
+    audio::AudioSystem* system = nullptr;
+    for (audio::AudioSystem* candidate : candidates) {
+        errors.clear();
+        setup = negotiateSetup(*candidate, args, wanted, graphInputs(), graphOutputs(), errors);
+        if (setup) {
+            system = candidate;
+            break;
+        }
+    }
     if (!setup) return {nullptr, std::move(errors)};
     setup->notes.insert(setup->notes.begin(), notes.begin(), notes.end());
     std::vector<std::vector<float>> loop;
@@ -228,7 +246,7 @@ ServeHost::Opened ServeHost::openLive(const control::AudioRequest& request, bool
         setup->notes.insert(setup->notes.end(), checks.begin(), checks.end());
     }
     try {
-        return {std::make_unique<LiveBackend>(*system_, engine_, std::move(*setup), std::move(loop)), {}};
+        return {std::make_unique<LiveBackend>(*system, engine_, std::move(*setup), std::move(loop)), {}};
     } catch (const std::exception& e) {
         std::cerr << "serve: cannot open the device: " << e.what() << "\n";
         return {nullptr, {{Severity::Error, "/device", std::string("cannot open the device: ") + e.what()}}};
@@ -310,9 +328,10 @@ bool ServeHost::recover() {
     backend_.reset();
     std::vector<Diagnostic> notes{{Severity::Warning, "/device", reason}};
     try {
-        if (reason == audio::kRateChanged && system_ != nullptr) { // someone changed the rate elsewhere: follow the device
+        audio::AudioSystem* owner = ownerOf(uid);
+        if (reason == audio::kRateChanged && owner != nullptr) { // someone changed the rate elsewhere: follow the device
             control::AudioRequest follow{uid, 0.0, current_.bufferFrames, inputUid == uid ? std::string() : inputUid};
-            for (const auto& d : system_->enumerateDevices()) {
+            for (const auto& d : owner->enumerateDevices()) {
                 if (d.uid == uid) follow.sampleRate = d.currentSampleRate;
             }
             Opened again = open(follow, currentFromCommandLine_, notes);
@@ -326,17 +345,47 @@ bool ServeHost::recover() {
     return true;
 }
 
+std::vector<audio::AudioSystem*> ServeHost::liveSystems() const {
+    if (system_ == nullptr) return {};
+    if (args_.has("driver")) return {system_};
+    std::vector<audio::AudioSystem*> all;
+    for (const auto& s : systems_) all.push_back(s.get());
+    return all;
+}
+
+audio::AudioSystem* ServeHost::ownerOf(const std::string& uid) {
+    if (const auto it = owners_.find(uid); it != owners_.end()) return it->second;
+    for (audio::AudioSystem* s : liveSystems()) {
+        try {
+            for (const auto& d : s->enumerateDevices()) owners_[d.uid] = s;
+        } catch (const std::exception&) {
+            // a system that cannot list its devices owns none
+        }
+    }
+    const auto it = owners_.find(uid);
+    return it != owners_.end() ? it->second : nullptr;
+}
+
 std::string ServeHost::devicesJson() {
     std::vector<audio::DeviceInfo> devices{simulationDevice(graphInputs(), graphOutputs(), backend_->info())};
-    try {
-        if (system_ != nullptr) {
-            const auto real = system_->enumerateDevices();
-            devices.insert(devices.end(), real.begin(), real.end());
+    std::vector<audio::AudioSystem*> sources{nullptr}; // per device: its system (none for the simulation)
+    for (audio::AudioSystem* s : liveSystems()) {
+        try {
+            for (auto& d : s->enumerateDevices()) {
+                owners_[d.uid] = s;
+                devices.push_back(std::move(d));
+                sources.push_back(s);
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "serve: cannot list " << s->name() << " devices: " << e.what() << "\n";
         }
-    } catch (const std::exception& e) {
-        std::cerr << "serve: cannot list devices: " << e.what() << "\n";
     }
     auto doc = nlohmann::json::parse(control::devicesToJson(devices, -1));
+    auto& list = doc["devices"];
+    for (std::size_t i = 0; i < list.size() && i < sources.size(); ++i) {
+        list[i]["driverName"] = sources[i] != nullptr ? sources[i]->name() : std::string();
+        list[i]["pairable"] = sources[i] != nullptr && sources[i]->canPairDevices();
+    }
     doc["current"] = backend_->uid();
     doc["currentInput"] = backend_->inputUid();
     doc["inputsFromFile"] = loop_ ? nlohmann::json(loop_->path) : nlohmann::json(nullptr);

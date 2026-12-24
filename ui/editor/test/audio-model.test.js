@@ -86,3 +86,45 @@ test('with the inputs played from a file only the output matters', () => {
 test('buffer duration in milliseconds', () => {
   assert.equal(A.bufferMs(64, 48000).toFixed(2), '1.33');
 });
+
+// Windows: ASIO drivers (one interface, inputs and outputs together, never paired)
+// next to WASAPI endpoints (capture or render only, paired freely).
+const win = {
+  current: 'hep.sim', currentInput: 'hep.sim', inputsFromFile: null,
+  devices: [
+    dev('hep.sim', 1, 2, [44100, 48000], { transport: 'Simulation', pairable: false }),
+    dev('asio:Focusrite', 2, 4, [44100, 48000], { driver: 'asio', driverName: 'ASIO', pairable: false }),
+    dev('asio:Generic', 2, 2, [44100, 48000], { driver: 'asio', driverName: 'ASIO', pairable: false }),
+    dev('w-mic', 2, 0, [44100, 48000], { driver: 'wasapi', driverName: 'WASAPI', pairable: true, defaultInput: true }),
+    dev('w-out', 0, 2, [44100, 48000], { driver: 'wasapi', driverName: 'WASAPI', pairable: true, defaultOutput: true }),
+  ],
+};
+
+test('inputs for an output: its own, or ones of the same driver it can be paired with', () => {
+  assert.deepEqual(A.inputsFor(win, 'asio:Focusrite').map((d) => d.uid), ['hep.sim', 'asio:Focusrite']);
+  assert.deepEqual(A.inputsFor(win, 'w-out').map((d) => d.uid), ['hep.sim', 'w-mic']);
+  assert.deepEqual(A.inputsFor(list, 'speakers').map((d) => d.uid), A.inputs(list).map((d) => d.uid),
+    'devices without driver information pair as before');
+});
+
+test('outputs for an input mirror it', () => {
+  assert.deepEqual(A.outputsFor(win, 'w-mic').map((d) => d.uid), ['hep.sim', 'w-out']);
+  assert.deepEqual(A.outputsFor(win, 'asio:Generic').map((d) => d.uid), ['hep.sim', 'asio:Generic']);
+});
+
+test('changing driver brings the other end along', () => {
+  const wasapi = { output: 'w-out', input: 'w-mic', rate: null, buffer: 64 };
+  assert.equal(A.withOutput(win, wasapi, 'asio:Focusrite').input, 'asio:Focusrite');
+  const asio = { output: 'asio:Focusrite', input: 'asio:Focusrite', rate: 48000, buffer: 64 };
+  assert.equal(A.withOutput(win, asio, 'w-out').input, 'w-mic', 'the default WASAPI input');
+  assert.equal(A.withInput(win, asio, 'w-mic').output, 'w-out');
+  assert.equal(A.withInput(win, wasapi, 'asio:Generic').output, 'asio:Generic');
+  assert.equal(A.withOutput(win, asio, 'asio:Generic').input, 'asio:Generic', 'ASIO never pairs two drivers');
+});
+
+test('the driver is named only when there is more than one', () => {
+  assert.equal(A.showDrivers(win), true);
+  assert.equal(A.showDrivers(list), false);
+  const macOnly = Object.assign({}, list, { devices: list.devices.map((d) => Object.assign({}, d, { driver: 'coreaudio', driverName: 'CoreAudio' })) });
+  assert.equal(A.showDrivers(macOnly), false);
+});

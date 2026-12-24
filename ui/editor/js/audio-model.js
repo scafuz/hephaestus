@@ -5,6 +5,8 @@
  *
  * A choice: { output: uid, input: uid ('' = none yet, or inputs from a file),
  *             rate: Hz | null (automatic), buffer: frames }.
+ * Two different devices run together only when both are `pairable` and share
+ * a `driver` (Windows: ASIO drives one interface, WASAPI endpoints pair).
  * Plain script: window.HepAudioModel; also a CommonJS module for the tests.
  */
 (function (global) {
@@ -21,6 +23,22 @@
   function inputs(list) { return list.devices.filter((d) => d.inputs > 0); }
   /** Devices with outputs. */
   function outputs(list) { return list.devices.filter((d) => d.outputs > 0); }
+
+  const isSim = (d) => d.uid === SIM;
+  // Missing fields (an older engine) mean: pairable, one driver.
+  const canJoin = (a, b) => a.uid === b.uid || (!isSim(a) && !isSim(b) && a.pairable !== false
+    && b.pairable !== false && (a.driver || '') === (b.driver || ''));
+  const joinable = (devs, other) => devs.filter((d) => isSim(d) || !other || canJoin(d, other));
+
+  /** Inputs that can run with this output (the simulation is always offered). */
+  function inputsFor(list, outputUid) { return joinable(inputs(list), find(list, outputUid)); }
+  /** Outputs that can run with this input. */
+  function outputsFor(list, inputUid) { return joinable(outputs(list), find(list, inputUid)); }
+
+  /** More than one driver among the real devices: name it next to each device. */
+  function showDrivers(list) {
+    return new Set(list.devices.filter((d) => !isSim(d) && d.driver).map((d) => d.driver)).size > 1;
+  }
 
   /** The devices a choice runs on: one, or the input and the output one. */
   function ends(list, choice) {
@@ -80,9 +98,13 @@
     let input = choice.input;
     if (fromFile(list)) input = '';
     else if (uid === SIM) input = SIM;
-    else if (!input || input === SIM) {
+    else {
       const own = find(list, uid);
-      input = own && own.inputs > 0 ? uid : defaultOf(inputs(list), 'defaultInput', own ? sharesRate(own) : () => true);
+      const current = find(list, input);
+      if (!input || input === SIM || (own && current && !canJoin(own, current))) {
+        input = own && own.inputs > 0 ? uid
+          : defaultOf(inputsFor(list, uid), 'defaultInput', own ? sharesRate(own) : () => true);
+      }
     }
     return settle(list, { output: uid, input, rate: choice.rate, buffer: choice.buffer });
   }
@@ -91,9 +113,12 @@
   function withInput(list, choice, uid) {
     let output = choice.output;
     if (uid === SIM) output = SIM;
-    else if (output === SIM) {
+    else {
       const own = find(list, uid);
-      output = own && own.outputs > 0 ? uid : defaultOf(outputs(list), 'defaultOutput', () => true);
+      const current = find(list, output);
+      if (output === SIM || (own && current && !canJoin(own, current))) {
+        output = own && own.outputs > 0 ? uid : defaultOf(outputsFor(list, uid), 'defaultOutput', () => true);
+      }
     }
     return settle(list, { output, input: uid, rate: choice.rate, buffer: choice.buffer });
   }
@@ -111,7 +136,7 @@
 
   const bufferMs = (frames, rate) => (frames / rate) * 1000;
 
-  const api = { SIM, inputs, outputs, rates, buffers, initial, withOutput, withInput, usable, request, bufferMs };
+  const api = { SIM, inputs, outputs, inputsFor, outputsFor, showDrivers, rates, buffers, initial, withOutput, withInput, usable, request, bufferMs };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepAudioModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

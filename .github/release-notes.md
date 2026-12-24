@@ -2,8 +2,8 @@
 
 ### Install
 - **macOS** (Apple Silicon and Intel, macOS 13 or later): download the `.dmg` below, open it and drag **Hephaestus** into **Applications**.
-- The app is not yet signed with a paid Apple certificate, so macOS blocks the first launch once. Follow the **[install guide](https://github.com/scafuz/hephaestus/blob/main/docs/install.md)** (one minute, done once).
-- Windows: coming in a later alpha.
+- **Windows** (10 or 11, 64-bit): download `Hephaestus-…-windows-x64-setup.exe` below and run it. No administrator rights needed.
+- The installers are not yet signed with paid certificates, so macOS and Windows warn once before the first launch. Follow the **[install guide](https://github.com/scafuz/hephaestus/blob/main/docs/install.md)** (one minute, done once).
 
 ### Feedback
 Open an [issue](https://github.com/scafuz/hephaestus/issues) with your audio interface model, what you played and what went wrong.

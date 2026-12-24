@@ -29,8 +29,23 @@ Without an interface the app runs in **simulation**: everything works, but no so
 
 ## Windows
 
-Coming in a later alpha. Windows SmartScreen will show *"Windows protected your PC"*: click **More info → Run anyway**.
+Works on Windows 10 (version 1809 or later) and Windows 11, 64-bit.
+
+1. Run the downloaded `Hephaestus-…-windows-x64-setup.exe`.
+2. Windows SmartScreen says *"Windows protected your PC"*. Click **More info**, then **Run anyway**.
+3. Follow the installer. It needs no administrator rights and installs for your user only.
+4. Open **Hephaestus** from the Start menu.
+5. Check that Windows lets desktop apps use the microphone: **Settings → Privacy & security → Microphone**, turn on **Microphone access** and **Let desktop apps access your microphone**. This is how the app hears your instrument; nothing is recorded or sent anywhere.
+
+### Audio drivers
+
+- **ASIO** (the driver from your interface's maker, e.g. installed with its control software) gives the lowest latency. Pick the device marked ASIO in **AUDIO**.
+- **WASAPI** works with every device, including built-in sound. Hephaestus uses it in exclusive mode, so other programs go quiet on that device while it plays. If Hephaestus says exclusive mode is off: **Control Panel → Sound**, the device's **Properties → Advanced**, tick **Allow applications to take exclusive control of this device**.
+- With WASAPI, the input and the output are separate devices: choose your interface for both.
+
+An alpha build may ship without ASIO while its license is being finalised; the release notes say so.
 
 ## Uninstall
 
-Drag **Hephaestus** from Applications to the Trash. Your presets, rigs and imported cabinets stay in `~/Library/Application Support/Hephaestus`; delete that folder too to remove everything.
+- **macOS:** drag **Hephaestus** from Applications to the Trash. Your presets, rigs and imported cabinets stay in `~/Library/Application Support/Hephaestus`; delete that folder too to remove everything.
+- **Windows:** **Settings → Apps → Installed apps → Hephaestus → Uninstall**. Your files stay in `%APPDATA%\Hephaestus`; delete that folder too to remove everything.

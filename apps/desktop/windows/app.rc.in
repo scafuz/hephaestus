@@ -1,0 +1,30 @@
+// Windows resources of Hephaestus.exe: icon and version information.
+#include <winver.h>
+
+IDI_APP ICON "@HEP_ICON_PATH@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Gabriele Cafaro"
+            VALUE "FileDescription", "Hephaestus"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "InternalName", "Hephaestus"
+            VALUE "LegalCopyright", "(c) 2026 Gabriele Cafaro. PolyForm Noncommercial License 1.0.0."
+            VALUE "OriginalFilename", "Hephaestus.exe"
+            VALUE "ProductName", "Hephaestus"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

@@ -50,14 +50,16 @@
         hint, el('div', { class: 'ap-actions' }, running, applyBtn),
         el('div', { class: 'ap-notes-box' }, el('span', { class: 'etch', text: t('audio.notes') }), notes)));
 
+    // The driver (ASIO, WASAPI) is a product name, shown as the engine reports it.
     const deviceLabel = (d) => (d.uid === A.SIM ? t('audio.simulation')
-      : `${d.name} · ${t('audio.channels', { inputs: d.inputs, outputs: d.outputs })}`);
+      : [d.name, A.showDrivers(list) && d.driverName, t('audio.channels', { inputs: d.inputs, outputs: d.outputs })]
+        .filter(Boolean).join(' · '));
     const option = (value, text, selected) => el('option', { value, text, selected: selected || undefined });
 
     function fill(sel, options) { sel.replaceChildren(...options); }
 
     function renderDevices() {
-      const devs = (kind) => (kind === 'in' ? A.inputs(list) : A.outputs(list));
+      const devs = (kind) => (kind === 'in' ? A.inputsFor(list, choice.output) : A.outputs(list));
       fill(outSel, devs('out').map((d) => option(d.uid, deviceLabel(d), d.uid === choice.output)));
       const chosen = devs('in').some((d) => d.uid === choice.input);
       fill(inSel, [...(chosen ? [] : [option('', t('audio.choose'), true)]),

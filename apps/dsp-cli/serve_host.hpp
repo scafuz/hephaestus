@@ -11,6 +11,7 @@
 #include "hep/control/protocol.hpp"
 #include "hep/control/telemetry_json.hpp"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -80,6 +81,10 @@ private:
     std::string adopt(std::unique_ptr<Backend> backend, const control::AudioRequest& request, bool fromCommandLine);
     // Last resort: the simulation, like `like` (rate, buffer). Never leaves backend_ empty.
     void runSimulation(const control::AudioRequest& like, std::vector<Diagnostic> notes);
+    // The audio systems devices come from: the --driver one, else all of them (ASIO before WASAPI).
+    std::vector<audio::AudioSystem*> liveSystems() const;
+    // The system that lists `uid` (from the last device list, else asked again); nullptr if none.
+    audio::AudioSystem* ownerOf(const std::string& uid);
     std::uint32_t graphInputs() const;
     std::uint32_t graphOutputs() const;
 
@@ -89,6 +94,7 @@ private:
     control::ControlPlane* plane_ = nullptr;
     audio_systems::Systems systems_;
     audio::AudioSystem* system_ = nullptr; // --driver, else the platform's first; nullptr: simulation only
+    std::map<std::string, audio::AudioSystem*> owners_; // device uid → its system, from the last device list
     std::unique_ptr<Backend> backend_;
     control::AudioRequest current_;
     bool currentFromCommandLine_ = true; // --map / --strict-sr apply to the stream named on the command line
