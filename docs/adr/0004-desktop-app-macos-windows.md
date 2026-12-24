@@ -42,9 +42,9 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 ## Phases
 
 1. `AudioBackend` interface; CoreAudio behind it, behaviour and tests unchanged.
-2. Windows build (MSVC) with WASAPI and ASIO; CI on both systems running every test.
+2. Windows build (MSVC) with WASAPI and ASIO; CI on both systems running every test. Done in code and CI (`backends/wasapi`, `backends/asio`, preset `windows-x64-release`); waiting for a test on real hardware. WASAPI runs exclusive and event-driven, a capture and a render endpoint paired with a drift-absorbing fifo; ASIO runs on a dedicated STA thread, one driver at a time. The device list carries every system with `driverName` and `pairable`.
 3. `hephaestus-app`: choc WebView, editor served from the app's resources, data folders, microphone permission. macOS done: `Hephaestus.app` (presets `macos-arm64-release`, `macos-universal-release`) and `tools/make_dmg.sh` (ad-hoc signature, `.dmg`).
-4. Packaging and release workflow, with the signing steps ready but off; the install page for testers.
+4. Packaging and release workflow, with the signing steps ready but off; the install page for testers. Done: `.github/workflows/release.yml` (dmg + Inno Setup installer in one GitHub Release), `docs/install.md`. The Windows installer includes ASIO only once the repository variable `ASIO_LICENSED` is `true`, after Steinberg countersigns the license agreement.
 5. After the alpha: paid signing and notarization, auto-update (Sparkle on macOS, WinSparkle on Windows), crash reports.
 
 ## Consequences
