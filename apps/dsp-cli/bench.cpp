@@ -50,6 +50,14 @@ std::string platformName() {
 #endif
 }
 
+std::string compilerName() {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return "MSVC " + std::to_string(_MSC_FULL_VER);
+#else
+    return __VERSION__;
+#endif
+}
+
 struct Signal {
     std::vector<std::vector<float>> data;
     std::vector<const float*> in;
@@ -113,7 +121,7 @@ int cmdBench(const Args& args) {
         {"kind", "offline-dsp-bench"},
         {"note", "DSP cost only, no audio device: not a real-time qualification"},
         {"platform", platformName()},
-        {"compiler", __VERSION__},
+        {"compiler", compilerName()},
         {"graph", args.positional()[0]},
         {"nodes", nodes},
         {"sample_rate", sr},

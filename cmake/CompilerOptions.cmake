@@ -10,12 +10,15 @@ target_compile_options(hep_compile_options INTERFACE
         -fno-fast-math>
     $<$<AND:$<CXX_COMPILER_ID:Clang,AppleClang,GNU>,$<BOOL:${HEP_WERROR}>>:-Werror>
     # MSVC: standard conformance, UTF-8 sources, strict IEEE floating point.
-    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise /EHsc>
+    # C4324: padding added by alignas, which is what alignas is for (cache lines).
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /fp:precise /EHsc /wd4324>
     $<$<AND:$<CXX_COMPILER_ID:MSVC>,$<BOOL:${HEP_WERROR}>>:/WX>
 )
 if(MSVC)
     # min/max macros and the rest of <windows.h> stay out of our code.
-    target_compile_definitions(hep_compile_options INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES)
+    # _CRT_SECURE_NO_WARNINGS: the standard C functions (fopen...) are used as the standard defines them.
+    target_compile_definitions(hep_compile_options INTERFACE
+        NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
 endif()
 
 # Apple ld warns when a static library reaches the link line twice through

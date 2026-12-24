@@ -36,7 +36,7 @@ jobs:
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DHEP_WERROR=${{ matrix.werror || 'ON' }}
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset ${{ matrix.preset }} -- -k 0
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
       - name: UI unit tests (graph editing)
