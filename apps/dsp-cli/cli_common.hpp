@@ -5,6 +5,7 @@
 #include "hep/engine/engine.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -70,6 +71,14 @@ int cmdDevices(const Args& args);
 int cmdRun(const Args& args);
 int cmdProfile(const Args& args);
 int cmdServe(const Args& args);
+
+// `serve` for an embedding host (the desktop app): `ready` is called with the
+// port once the server listens, before streaming starts. Returns when
+// requestStop() is called (or a signal arrives), like cmdServe.
+struct ServeHooks {
+    std::function<void(int port)> ready;
+};
+int runServe(const Args& args, const ServeHooks& hooks);
 int cmdAsset(const Args& args);
 
 } // namespace hep::cli

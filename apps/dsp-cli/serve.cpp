@@ -101,7 +101,9 @@ std::string listenHost(const Args& args) {
 
 } // namespace
 
-int cmdServe(const Args& args) {
+int cmdServe(const Args& args) { return runServe(args, {}); }
+
+int runServe(const Args& args, const ServeHooks& hooks) {
     if (args.positional().size() != 1) throw std::invalid_argument("expected <graph.json>");
     auto parsed = control::parseGraphJson(readTextFile(args.positional()[0]));
     if (!parsed.graph) {
@@ -135,6 +137,7 @@ int cmdServe(const Args& args) {
         std::cerr << "serve: cannot listen: " << error << "\n";
         return kExitUsage;
     }
+    if (hooks.ready) hooks.ready(server.port());
     audio.start();
     const auto info = audio.info();
     const std::string address = host + ":" + std::to_string(server.port());

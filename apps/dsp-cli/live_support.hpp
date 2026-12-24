@@ -25,6 +25,8 @@ void printDiagnostics(const char* title, const std::vector<Diagnostic>& ds);
 // are stopped and devices restored on the way out.
 void installSignalHandlers();
 bool stopRequested();
+void requestStop(); // the same as a signal: loops return, streams stop, devices are restored
+void clearStop();   // before serving again in the same process
 
 // Negotiated device + resolved port map for a graph with the given port counts.
 struct Setup {

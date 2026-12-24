@@ -29,6 +29,11 @@
       "inherits": "macos-base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "HEP_SANITIZE": "ON" }
     },
+    {
+      "name": "macos-universal-release",
+      "inherits": "macos-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64", "HEP_BUILD_TESTS": "OFF" }
+    },
     { "name": "linux-arm64-debug", "inherits": "linux-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
     { "name": "linux-arm64-release", "inherits": "linux-base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
   ],
@@ -36,6 +41,7 @@
     { "name": "macos-arm64-debug", "configurePreset": "macos-arm64-debug" },
     { "name": "macos-arm64-release", "configurePreset": "macos-arm64-release" },
     { "name": "macos-arm64-asan", "configurePreset": "macos-arm64-asan" },
+    { "name": "macos-universal-release", "configurePreset": "macos-universal-release", "targets": ["hephaestus-app"] },
     { "name": "linux-arm64-debug", "configurePreset": "linux-arm64-debug" },
     { "name": "linux-arm64-release", "configurePreset": "linux-arm64-release" }
   ],

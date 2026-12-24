@@ -262,6 +262,7 @@ bool uriHasToken(std::string_view uri, std::string_view token) {
 
 bool isAllowedOrigin(std::string_view origin) {
     if (origin.empty() || origin == "null" || origin == "file://") return true;
+    if (origin == kAppOriginMac || origin == kAppOriginWindows) return true;
     std::string_view rest;
     if (origin.substr(0, 7) == "http://") {
         rest = origin.substr(7);

@@ -1,5 +1,6 @@
-add_executable(dsp-cli
-    main.cpp
+# hep_cli — the commands and the protocol server, shared by dsp-cli and the desktop app.
+add_library(hep_cli STATIC
+    cli_args.cpp
     commands.cpp
     bench.cpp
     live.cpp
@@ -10,7 +11,13 @@ add_executable(dsp-cli
     ws_server.cpp
     asset_cmd.cpp
 )
-target_link_libraries(dsp-cli PRIVATE
-    hep::engine hep::audio hep::audio_systems hep::control hep::offline
-    nlohmann_json::nlohmann_json ixwebsocket::ixwebsocket hep::compile_options)
+add_library(hep::cli ALIAS hep_cli)
+target_include_directories(hep_cli PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(hep_cli
+    PUBLIC hep::engine hep::audio hep::audio_systems hep::control hep::offline
+           nlohmann_json::nlohmann_json ixwebsocket::ixwebsocket
+    PRIVATE hep::compile_options)
+
+add_executable(dsp-cli main.cpp)
+target_link_libraries(dsp-cli PRIVATE hep::cli hep::compile_options)
 

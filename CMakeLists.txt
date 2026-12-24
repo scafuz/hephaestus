@@ -33,6 +33,7 @@ add_subdirectory(backends/audio_systems)
 
 if(HEP_BUILD_APPS)
     add_subdirectory(apps/dsp-cli)
+    add_subdirectory(apps/desktop)
 endif()
 
 if(HEP_BUILD_TESTS)

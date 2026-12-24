@@ -20,6 +20,8 @@ void installSignalHandlers() {
 }
 
 bool stopRequested() { return g_stopRequested.load(); }
+void requestStop() { g_stopRequested.store(true); }
+void clearStop() { g_stopRequested.store(false); }
 
 void printDiagnostics(const char* title, const std::vector<Diagnostic>& ds) {
     for (const auto& d : ds) {

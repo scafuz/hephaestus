@@ -89,3 +89,8 @@ cmake --preset linux-arm64-release
 cmake --build --preset linux-arm64-release
 
 ./start.sh guitar-rig --play
+
+# macOS desktop app (Apple Silicon + Intel) and its .dmg
+cmake --preset macos-universal-release
+cmake --build --preset macos-universal-release
+tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app

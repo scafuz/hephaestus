@@ -10,9 +10,10 @@ License register (spec §3.1). Versions and SHA-256 hashes are pinned in `cmake/
 | [IXWebSocket](https://github.com/machinezone/IXWebSocket) | 13.0.0 | BSD-3-Clause | WebSocket transport for the UI protocol (loopback only, without TLS or zlib) | Yes (app, dspd) |
 | [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) | 0.6.2 | MIT | NAM A1/A2 inference (`hep_nam_core`, wrapped by `hep::dsp::NamProcessor`), float samples (`NAM_SAMPLE_FLOAT`) | Yes |
 | [Eigen](https://gitlab.com/libeigen/eigen) | 5.0.1 | MPL-2.0 (`EIGEN_MPL2_ONLY`) | Linear algebra for NeuralAmpModelerCore (the version NAM 0.6.2 pins as a submodule) | Yes |
+| [choc](https://github.com/Tracktion/choc) | commit `80dac82` | ISC | Native window and WebView of the desktop app (`hephaestus-app`), header-only. On Windows its WebView2 loader embeds Microsoft code under its own permissive license | Yes (desktop app) |
 | [GoogleTest](https://github.com/google/googletest) | 1.18.0 | BSD-3-Clause | Unit tests | No |
 
-Planned by [ADR-0001](adr/0001-language-and-libraries.md) and not yet integrated: HIIR (WTFPL), r8brain-free-src (MIT), CLAP / clap-helpers / clap-wrapper (MIT), VST3 SDK ≥ 3.8 (MIT), AudioUnitSDK (Apache-2.0), choc (ISC).
+Planned by [ADR-0001](adr/0001-language-and-libraries.md) and not yet integrated: HIIR (WTFPL), r8brain-free-src (MIT), CLAP / clap-helpers / clap-wrapper (MIT), VST3 SDK ≥ 3.8 (MIT), AudioUnitSDK (Apache-2.0).
 
 GPL, AGPL and LGPL licenses are forbidden in the core.
 

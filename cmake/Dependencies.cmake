@@ -79,6 +79,18 @@ if(HEP_BUILD_APPS)
     set(USE_ZLIB OFF CACHE BOOL "" FORCE)
     set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(ixwebsocket)
+
+    # choc — ISC — native window and WebView of the desktop app (header-only;
+    # upstream's CMakeLists, tests and examples, is never added).
+    FetchContent_Declare(choc
+        URL https://github.com/Tracktion/choc/archive/80dac825ed75fc0d44dfe5cf79439f7b5344cbb4.tar.gz
+        URL_HASH SHA256=559af95102f9f85b56537d9cdda3b33f18a1c8cd00ae0cde960c7f77cba04bd3
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR hep-not-a-directory)
+    FetchContent_MakeAvailable(choc)
+    add_library(hep_choc INTERFACE)
+    add_library(hep::choc ALIAS hep_choc)
+    target_include_directories(hep_choc SYSTEM INTERFACE "${choc_SOURCE_DIR}")
 endif()
 
 if(HEP_BUILD_TESTS)

@@ -1,0 +1,24 @@
+#pragma once
+
+// What the desktop app's WebView may load: files of the editor, copied into
+// the app (Resources/ui on macOS, ui next to the .exe on Windows), and the
+// start page that opens the editor on the in-process server.
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace hep::desktop {
+
+// The file a page path ("/editor/index.html?x") names inside `root`; empty when
+// the path is malformed or would leave `root` (.., backslashes, NUL, encoded tricks).
+std::optional<std::filesystem::path> resourceFile(const std::filesystem::path& root, std::string_view urlPath);
+
+// MIME type from the file extension (case-insensitive).
+std::string mimeType(const std::filesystem::path& file);
+
+// "/": a page that moves on to the editor with the server's address and token.
+std::string startPage(int port, const std::string& token);
+
+} // namespace hep::desktop

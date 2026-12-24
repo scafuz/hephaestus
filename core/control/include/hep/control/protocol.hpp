@@ -127,10 +127,13 @@ private:
 
 // Access control for the local transport, two layers:
 //  1. Origin: only local pages (no header = native client, "null"/file:// =
-//     local file, http(s)://localhost|127.0.0.1|[::1]:port).
+//     local file, http(s)://localhost|127.0.0.1|[::1]:port, and the desktop
+//     app's own page, kAppOriginMac / kAppOriginWindows).
 //  2. Session token, required in the connection URL (?token=...): an origin
 //     can be faked by sandboxed iframes ("null") or by any page served on
 //     another local port, the token cannot. It is printed by the server at start.
+inline constexpr const char* kAppOriginMac = "hephaestus://app";            // WKWebView custom scheme
+inline constexpr const char* kAppOriginWindows = "https://hephaestus.localhost"; // WebView2 virtual host
 bool isAllowedOrigin(std::string_view origin);
 
 // 128 random bits as 32 hex characters.

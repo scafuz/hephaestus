@@ -15,7 +15,7 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 
 - New executable `hephaestus-app`: the engine, the WebSocket server (loopback only, random token per launch) and a native window showing the editor. Protocol and UI are unchanged.
 - The window is a system WebView through **choc** (`choc::ui::WebView`, ISC, already chosen in ADR-0001): WKWebView on macOS, WebView2 on Windows (part of Windows 10/11). No Electron, no Tauri.
-- The editor files are embedded in the executable and served to the WebView from memory.
+- The editor files ship next to the executable (`Contents/Resources/ui` in the `.app`, `ui\` beside the `.exe`) and reach the WebView through a custom scheme served by the app (`hephaestus://app` on macOS, `https://hephaestus.localhost` on Windows), never from disk URLs; only files inside that folder are served. The server accepts exactly these two page origins besides the local ones.
 - Per-OS data folders: `~/Library/Application Support/Hephaestus` on macOS, `%APPDATA%\Hephaestus` on Windows. The factory cabinets are installed on first launch.
 - An About window carries the license (PolyForm Noncommercial) and the third-party notices.
 
@@ -43,7 +43,7 @@ Today Hephaestus runs as `dsp-cli serve` plus the editor opened in a browser (`s
 
 1. `AudioBackend` interface; CoreAudio behind it, behaviour and tests unchanged.
 2. Windows build (MSVC) with WASAPI and ASIO; CI on both systems running every test.
-3. `hephaestus-app`: choc WebView, embedded editor, data folders, microphone permission.
+3. `hephaestus-app`: choc WebView, editor served from the app's resources, data folders, microphone permission. macOS done: `Hephaestus.app` (presets `macos-arm64-release`, `macos-universal-release`) and `tools/make_dmg.sh` (ad-hoc signature, `.dmg`).
 4. Packaging and release workflow, with the signing steps ready but off; the install page for testers.
 5. After the alpha: paid signing and notarization, auto-update (Sparkle on macOS, WinSparkle on Windows), crash reports.
 

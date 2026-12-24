@@ -334,3 +334,12 @@ TEST_F(AssetFixture, ImportKeepsTheOriginAndListsTheNamTree) {
     EXPECT_EQ(only(handler.handle(json{{"type", "asset.import"}, {"id", 2}, {"name", "cab.wav"}, {"data", irBase64()},
                                        {"origin", {{"creator", 5}}}}.dump()))["code"], "bad_request");
 }
+
+TEST(Origin, TheDesktopAppPageIsAllowedExactly) {
+    EXPECT_TRUE(isAllowedOrigin(kAppOriginMac));
+    EXPECT_TRUE(isAllowedOrigin(kAppOriginWindows));
+    for (const char* bad : {"hephaestus://evil", "hephaestus://app.evil", "https://hephaestus.localhost.evil.com",
+                            "https://evil.localhost", "choc://choc.choc"}) {
+        EXPECT_FALSE(isAllowedOrigin(bad)) << bad;
+    }
+}
