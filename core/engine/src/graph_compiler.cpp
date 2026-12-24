@@ -364,6 +364,7 @@ struct GraphBuilder {
         g->maxBlockFrames_ = spec.maxBlockFrames;
         g->tempoBpm_ = std::clamp(desc.tempoBpm, kMinTempoBpm, kMaxTempoBpm);
         g->sampleRate_ = spec.sampleRate;
+        g->bypassStep_ = static_cast<float>(1.0 / std::max(1.0, kBypassFadeMs * 0.001 * spec.sampleRate));
 
         // Buffers: [0] silence, [1..numInputs] graph inputs, then node outputs.
         std::uint32_t nextBuffer = 1 + desc.numInputs;
@@ -420,6 +421,8 @@ struct GraphBuilder {
             const NodeDescriptor& d = node.descriptor();
             CompiledGraph::NodeSlot slot;
             slot.id = ns.id;
+            slot.bypassed = ns.bypass;
+            slot.dry = ns.bypass ? 1.0f : 0.0f;
             slot.numInputs = d.numInputs;
             slot.numOutputs = d.numOutputs;
             slot.firstInputPlan = static_cast<std::uint32_t>(g->inputPlans_.size());

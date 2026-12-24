@@ -36,6 +36,7 @@ struct NodeSpec {
     std::map<std::string, double, std::less<>> params; // plain values; missing → default
     std::map<std::string, std::string, std::less<>> assets = {}; // slot id → asset id ("sha256:…")
     std::map<std::string, SidechainSpec, std::less<>> sidechains = {}; // param id → its sidechain
+    bool bypass = false; // inputs go straight to the outputs (the node does not run)
 };
 
 struct Connection {

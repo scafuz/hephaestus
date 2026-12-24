@@ -225,6 +225,10 @@ private:
             readNumberMap(n, "params", path, spec.params);
             readAssets(n, path, spec);
             readSidechains(n, path, spec);
+            if (const auto b = n.find("bypass"); b != n.end()) {
+                if (b->is_boolean()) spec.bypass = b->get<bool>();
+                else error(path + "/bypass", "'bypass' must be true or false");
+            }
             g.nodes.push_back(std::move(spec));
         }
     }
@@ -409,6 +413,9 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
                 if (s.map.releaseMs != kSidechainReleaseMs) sc[param]["release"] = s.map.releaseMs;
             }
             jn["sidechain"] = std::move(sc);
+        }
+        if (n.bypass) {
+            jn["bypass"] = true;
         }
         nodes.push_back(std::move(jn));
     }

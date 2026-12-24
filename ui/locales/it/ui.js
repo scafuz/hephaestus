@@ -103,6 +103,7 @@
         sections: { drive: 'Drive e dinamica', sim: 'Simulatori', mod: 'Modulazioni', time: 'Delay e riverberi', util: 'Utilità', other: 'Altro' },
       },
       graph: {
+        bypassed: 'escluso',
         branch: 'Ramo {n}', emptyBranch: 'vuoto · trascina un blocco', emptyBranchTitle: 'Ramo vuoto: il segnale passa invariato. Trascina qui un blocco per metterlo in questo ramo',
         dragToMove: 'Trascina su un cavo per spostare il blocco', branches: '{n} rami', maxBranches: 'Al massimo {max} rami', cannotMoveRouting: 'Split e mix non si spostano: eliminali per togliere il parallelo',
         title: 'Grafo · {inputs} IN · {outputs} OUT',
@@ -155,6 +156,9 @@
         editor: 'Editor',
         editorTitle: 'Apri l\'editor del blocco (doppio clic sul blocco)',
         remove: 'Rimuovi',
+        active: 'Attivo',
+        bypassed: 'Bypass',
+        bypassTitle: 'Escludi il blocco: il segnale passa senza effetto (tasto B)',
         cpu: 'CPU media {mean} µs · max {max} µs',
         cpuShare: '{pct} % del budget',
       },

@@ -111,6 +111,8 @@
         return { m, root: el('div', { class: 'mcol' }, el('span', { class: 'lab pp', text: m.name }), txt),
           set(v) { txt.textContent = formatMeter(m, v); } };
       });
+      const bypassBtn = el('button', { class: 'mbtn bypass-btn', type: 'button', title: t('inspector.bypassTitle'),
+        'aria-keyshortcuts': 'B', onclick: () => api.setBypass(node.id, !api.isBypassed(node.id)) });
       const cpu = el('span', { text: 'CPU —' });
       const chEl = el('span', { class: 'insp-ch' });
       const meterBox = el('div', { class: 'lcd insp-meters' },
@@ -130,15 +132,17 @@
           el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono pp', text: `${node.id} · ${d.categoryName || d.category}` })),
           el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
-        el('p', { class: 'sub', style: 'margin:0', text: d.description }),
+        el('div', { class: 'insp-bypass' }, el('span', { class: 'led' }), bypassBtn,
+          el('p', { class: 'sub', style: 'margin:0', text: d.description })),
         ...[presets && presets.root].filter(Boolean),
         // branchBox is null for blocks that are not split/mix: never print it.
         ...[branchBox(node)].filter(Boolean),
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, mods: {} };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, bypassBtn, mods: {} };
       showChannels();
+      showBypass();
     }
 
     /** A hooked parameter: SC badge, highlight. Hooks are made and removed in the block editor only. */
@@ -157,9 +161,18 @@
       view.chEl.replaceChildren(channelBadge(info), ' ' + t('inspector.channels', { mode: channelText(info) }));
     }
 
+    function showBypass() {
+      if (!view) return;
+      const off = api.isBypassed(view.nodeId);
+      view.bypassBtn.textContent = off ? t('inspector.bypassed') : t('inspector.active');
+      view.bypassBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+      view.bypassBtn.classList.toggle('off', off);
+    }
+
     function refreshParams() {
       showChannels();
       if (!view) return;
+      showBypass();
       for (const p of view.pickers) p.refresh();
       if (view.presets) view.presets.refresh();
       for (const [pid, c] of view.controls) if (!c.isActive()) c.refresh(view.mods[pid] ?? api.valueOf(view.nodeId, pid));

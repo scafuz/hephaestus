@@ -104,6 +104,7 @@
         sections: { drive: 'Drive & dynamics', sim: 'Amp & cab sims', mod: 'Modulation', time: 'Delay & reverb', util: 'Utility', other: 'Other' },
       },
       graph: {
+        bypassed: 'bypassed',
         branch: 'Branch {n}', emptyBranch: 'empty · drop a block', emptyBranchTitle: 'Empty branch: the signal passes unchanged. Drop a block here to put it in this branch',
         dragToMove: 'Drag onto a cable to move this block', branches: '{n} branches', maxBranches: 'At most {max} branches', cannotMoveRouting: 'A split or mix cannot be moved: delete it to undo the parallel',
         title: 'Graph · {inputs} IN · {outputs} OUT',
@@ -156,6 +157,9 @@
         editor: 'Editor',
         editorTitle: 'Open the block editor (double click the block)',
         remove: 'Remove',
+        active: 'On',
+        bypassed: 'Bypassed',
+        bypassTitle: 'Bypass the block: its input goes straight through (key B)',
         cpu: 'CPU mean {mean} µs · max {max} µs',
         cpuShare: '{pct} % of budget',
       },

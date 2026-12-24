@@ -89,6 +89,16 @@ ControlPlane::ParamOutcome ControlPlane::setParam(const std::string& nodeId, con
     return {true, applied, {}, {}};
 }
 
+ControlPlane::ParamOutcome ControlPlane::setBypass(const std::string& nodeId, bool bypassed) {
+    const auto node = std::find_if(nodes_.begin(), nodes_.end(), [&](const NodeInfo& n) { return n.id == nodeId; });
+    if (node == nodes_.end()) return {false, 0.0, "unknown_node", "no node '" + nodeId + "'"};
+    if (!engine_.setBypass(generation_, node->index, bypassed)) return {false, 0.0, "busy", "parameter queue full, retry"};
+    for (NodeSpec& spec : graph_.nodes) {
+        if (spec.id == nodeId) spec.bypass = bypassed;
+    }
+    return {true, bypassed ? 1.0 : 0.0, {}, {}};
+}
+
 double ControlPlane::setTempo(double bpm) {
     graph_.tempoBpm = std::clamp(bpm, kMinTempoBpm, kMaxTempoBpm);
     engine_.setTempo(graph_.tempoBpm);
@@ -141,6 +151,18 @@ ProtocolHandler::Outgoing ProtocolHandler::handleParam(const std::string& text, 
     if (!outcome.ok) return {{errorMessage(idJson, outcome.code, outcome.message)}, {}};
     const json changed = {{"type", "param"}, {"node", *node}, {"param", *param}, {"value", outcome.value}};
     return {{ack(idJson, {{"value", outcome.value}})}, {changed.dump()}};
+}
+
+ProtocolHandler::Outgoing ProtocolHandler::handleBypass(const std::string& text, const std::string& idJson) {
+    const json msg = json::parse(text);
+    const auto node = msg.find("node");
+    const auto bypass = msg.find("bypass");
+    if (node == msg.end() || !node->is_string() || bypass == msg.end() || !bypass->is_boolean()) {
+        return {{errorMessage(idJson, "bad_request", "node.bypass needs string 'node', boolean 'bypass'")}, {}};
+    }
+    const auto outcome = plane_.setBypass(node->get<std::string>(), bypass->get<bool>());
+    if (!outcome.ok) return {{errorMessage(idJson, outcome.code, outcome.message)}, {}};
+    return {{ack(idJson)}, {json{{"type", "bypass"}, {"node", *node}, {"bypass", *bypass}}.dump()}};
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleTempo(const std::string& text, const std::string& idJson) {
@@ -207,6 +229,7 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "param.set") return handleParam(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
     if (t == "tempo.set") return handleTempo(text, idJson);
+    if (t == "node.bypass") return handleBypass(text, idJson);
     if (t == "device.list") return {{ack(idJson, json::parse(host_.devicesJson()))}, {}};
     if (t == "device.select") return handleDeviceSelect(text, idJson);
     if (t == "asset.list") return {{assetsMessage()}, {}};

@@ -19,6 +19,11 @@ struct ParamAddress {
     std::uint32_t paramIndex = 0;
 };
 
+// paramIndex that addresses a node's bypass (value 0 or 1) instead of a parameter.
+inline constexpr std::uint32_t kBypassParam = 0xFFFFFFFFu;
+// Bypass crossfade: long enough not to click, short enough for a footswitch.
+inline constexpr double kBypassFadeMs = 10.0;
+
 // Immutable, fully prepared graph: nodes in topological order, every buffer
 // preallocated. Built by compileGraph() on the control thread, then handed to
 // the Engine, which runs it on the audio thread.
@@ -36,6 +41,7 @@ public:
     // outputs beyond numOutputs() are left untouched (the Engine clears them).
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept;
     // A parameter that follows a sidechain ignores this until the route is removed.
+    // paramIndex == kBypassParam: bypass on (value ≥ 0.5) or off, with a crossfade.
     void setParam(ParamAddress address, double value) noexcept;
 
     // --- any thread (immutable after compilation) -------------------------
@@ -53,6 +59,7 @@ public:
 
     // --- control thread ---------------------------------------------------
     std::optional<ParamAddress> findParam(std::string_view nodeId, std::string_view paramId) const;
+    std::optional<std::uint32_t> findNode(std::string_view nodeId) const;
     const NodeDescriptor& nodeDescriptor(std::uint32_t nodeIndex) const;
     const std::string& nodeId(std::uint32_t nodeIndex) const;
     // Levels, CPU time and node meters, read while the graph is alive.
@@ -83,6 +90,8 @@ private:
         std::uint32_t numOutputs = 0;
         std::uint32_t firstRoute = 0; // sidechains driving this node's parameters
         std::uint32_t numRoutes = 0;
+        bool bypassed = false; // target
+        float dry = 0.0f;      // 0 = the node, 1 = its inputs; moves toward the target
     };
     // A parameter of a node that follows another node's level (sidechain.hpp).
     struct SidechainRoute {
@@ -97,6 +106,9 @@ private:
     float* buffer(std::uint32_t index) noexcept;
     void applySidechains(NodeSlot& slot, std::uint32_t frames) noexcept;
     void measurePeak(std::uint32_t slot, std::uint32_t frames) noexcept;
+    void runNode(NodeSlot& slot, const ProcessContext& ctx) noexcept;
+    void passInputs(const NodeSlot& slot, std::uint32_t frames) noexcept;
+    void mixDry(NodeSlot& slot, std::uint32_t frames) noexcept;
     bool isDriven(ParamAddress address) const noexcept;
 
     static constexpr std::uint32_t kSilenceBuffer = 0;
@@ -107,6 +119,7 @@ private:
     double sampleRate_ = 0.0;
     std::uint32_t latencySamples_ = 0;
     double tempoBpm_ = 120.0;
+    float bypassStep_ = 1.0f; // dry change per sample during a crossfade
     std::uint32_t firstGraphInputBuffer_ = 1;
     std::uint64_t generation_ = 0;
 

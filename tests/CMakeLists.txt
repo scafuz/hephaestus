@@ -11,6 +11,7 @@ add_executable(hep_tests
     unit/test_nam_node.cpp
     unit/test_asset_store.cpp
     unit/test_engine.cpp
+    unit/test_bypass.cpp
     unit/test_graph_json.cpp
     unit/test_offline.cpp
     unit/test_device_selection.cpp

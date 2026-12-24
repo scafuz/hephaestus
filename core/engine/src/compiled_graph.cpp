@@ -64,8 +64,7 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         }
         applySidechains(slot, frames);
         const auto started = Clock::now();
-        slot.node->process(nodeCtx, ConstAudioBus{nodeInPtrs_.data(), slot.numInputs},
-                           AudioBus{nodeOutPtrs_.data(), slot.numOutputs});
+        runNode(slot, nodeCtx);
         const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - started).count();
         NodeTelemetry& t = telemetry_[n];
         t.timing.add(static_cast<std::uint64_t>(std::max<std::int64_t>(elapsed, 0)));
@@ -82,6 +81,43 @@ void CompiledGraph::process(const ProcessContext& ctx, ConstAudioBus in, AudioBu
         const float* src = resolveInput(outputPlans_[ch], frames);
         std::memcpy(out.channels[ch], src, bytes);
     }
+}
+
+// Fully bypassed nodes do not run; while fading, the node runs and its inputs are mixed in.
+void CompiledGraph::runNode(NodeSlot& slot, const ProcessContext& ctx) noexcept {
+    const float target = slot.bypassed ? 1.0f : 0.0f;
+    if (slot.dry == 1.0f && target == 1.0f) {
+        passInputs(slot, ctx.frames);
+        return;
+    }
+    slot.node->process(ctx, ConstAudioBus{nodeInPtrs_.data(), slot.numInputs}, AudioBus{nodeOutPtrs_.data(), slot.numOutputs});
+    if (slot.dry != 0.0f || target != 0.0f) mixDry(slot, ctx.frames);
+}
+
+// Output k gets input k, cycling when there are more outputs than inputs; silence with no input.
+void CompiledGraph::passInputs(const NodeSlot& slot, std::uint32_t frames) noexcept {
+    for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
+        if (slot.numInputs == 0) {
+            std::memset(nodeOutPtrs_[k], 0, sizeof(float) * frames);
+        } else {
+            std::memcpy(nodeOutPtrs_[k], nodeInPtrs_[k % slot.numInputs], sizeof(float) * frames);
+        }
+    }
+}
+
+void CompiledGraph::mixDry(NodeSlot& slot, std::uint32_t frames) noexcept {
+    const float target = slot.bypassed ? 1.0f : 0.0f;
+    float dry = slot.dry;
+    for (std::uint32_t k = 0; k < slot.numOutputs; ++k) {
+        const float* in = slot.numInputs == 0 ? readPtrs_[kSilenceBuffer] : nodeInPtrs_[k % slot.numInputs];
+        float* out = nodeOutPtrs_[k];
+        dry = slot.dry;
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            dry = target > dry ? std::min(target, dry + bypassStep_) : std::max(target, dry - bypassStep_);
+            out[i] = out[i] + dry * (in[i] - out[i]);
+        }
+    }
+    slot.dry = dry;
 }
 
 // Each route follows its source's latest peak with its own times, then drives its parameter.
@@ -119,7 +155,14 @@ bool CompiledGraph::isDriven(ParamAddress address) const noexcept {
 }
 
 void CompiledGraph::setParam(ParamAddress address, double value) noexcept {
-    if (address.nodeIndex >= nodes_.size() || !std::isfinite(value) || isDriven(address)) {
+    if (address.nodeIndex >= nodes_.size() || !std::isfinite(value)) {
+        return;
+    }
+    if (address.paramIndex == kBypassParam) {
+        nodes_[address.nodeIndex].bypassed = value >= 0.5;
+        return;
+    }
+    if (isDriven(address)) {
         return;
     }
     Node& node = *nodes_[address.nodeIndex].node;
@@ -140,6 +183,13 @@ std::optional<ParamAddress> CompiledGraph::findParam(std::string_view nodeId, st
             return ParamAddress{n, *p};
         }
         return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+std::optional<std::uint32_t> CompiledGraph::findNode(std::string_view nodeId) const {
+    for (std::uint32_t n = 0; n < nodes_.size(); ++n) {
+        if (nodes_[n].id == nodeId) return n;
     }
     return std::nullopt;
 }

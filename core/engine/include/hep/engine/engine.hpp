@@ -51,6 +51,10 @@ public:
     // false if the generation was never published, the value is not finite,
     // or the queue is full (the caller may coalesce and retry).
     bool setParam(std::uint64_t generation, ParamAddress address, double value);
+    // Bypass on or off for a node of that graph (CompiledGraph::findNode), same queue and rules.
+    bool setBypass(std::uint64_t generation, std::uint32_t nodeIndex, bool bypassed) {
+        return setParam(generation, ParamAddress{nodeIndex, kBypassParam}, bypassed ? 1.0 : 0.0);
+    }
 
     // Destroys graphs released by the audio thread. Call regularly (publish()
     // also calls it): if the retire queue fills up, new graphs are not adopted

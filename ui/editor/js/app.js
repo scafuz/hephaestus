@@ -151,7 +151,12 @@
     onMove: move,
     onRemove: remove,
     onOpen: (id) => openEditor(id),
+    onBypass: (id) => toggleBypass(id),
   });
+
+  function toggleBypass(id) {
+    client.setBypass(id, !client.isBypassed(id)).catch((e) => toast(describeError(e)));
+  }
 
   function setParam(n, p, v) {
       client.setParam(n, p, v);
@@ -240,6 +245,8 @@
     importAsset,
     valueOf: (n, p) => client.valueOf(n, p),
     setParam,
+    setBypass: (n, on) => client.setBypass(n, on).catch((e) => toast(describeError(e))),
+    isBypassed: (n) => client.isBypassed(n),
     onRemove: remove,
     onOpen: openEditor,
     budgetUs: () => budgetUs(),
@@ -385,6 +392,7 @@
     .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); audio.onStream(); })
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
+    .on('bypass', () => renderGraph())
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
     .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
     .on('param', (m) => {
@@ -453,10 +461,11 @@
   // Delete with nothing focused removes the selected block; a focused block
   // handles Delete itself. Other controls (knobs, buttons, search) keep their keys.
   document.addEventListener('keydown', (e) => {
-    if (!selected || e.key !== 'Delete') return;
+    if (!selected || (e.key !== 'Delete' && e.key.toLowerCase() !== 'b') || e.metaKey || e.ctrlKey || e.altKey) return;
     const a = document.activeElement;
     if (a && a !== document.body) return;
     e.preventDefault();
-    remove(selected);
+    if (e.key === 'Delete') remove(selected);
+    else if (!G.isRouting(graphDoc().nodes.find((n) => n.id === selected) || {})) toggleBypass(selected);
   });
 })();

@@ -77,6 +77,19 @@ TEST_F(Fixture, ParamSetQuantisesBoolAndStep) {
     EXPECT_DOUBLE_EQ(only(handler.handle(R"({"type":"param.set","node":"g1","param":"gain_db","value":-3.04})"))["value"].get<double>(), -3.0);
 }
 
+TEST_F(Fixture, NodeBypassAcksBroadcastsAndIsSaved) {
+    const auto out = handler.handle(R"({"type":"node.bypass","id":3,"node":"p1","bypass":true})");
+    EXPECT_EQ(only(out)["type"], "ack");
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    const json changed = json::parse(out.broadcast[0]);
+    EXPECT_EQ(changed["type"], "bypass");
+    EXPECT_EQ(changed["node"], "p1");
+    EXPECT_EQ(changed["bypass"], true);
+    EXPECT_TRUE(plane.graph().nodes[1].bypass);
+    EXPECT_EQ(only(handler.handle(R"({"type":"node.bypass","node":"zz","bypass":true})"))["code"], "unknown_node");
+    EXPECT_EQ(only(handler.handle(R"({"type":"node.bypass","node":"p1","bypass":1})"))["code"], "bad_request");
+}
+
 TEST_F(Fixture, ReportsStructuredErrors) {
     auto code = [&](const char* m) { return only(handler.handle(m))["code"].get<std::string>(); };
     EXPECT_EQ(code("{nope"), "bad_request");

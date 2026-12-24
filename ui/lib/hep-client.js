@@ -74,6 +74,13 @@
       return m;
     }
 
+    function applyBypass(msg) {
+      const node = state.graph && state.graph.graph.nodes.find((n) => n.id === msg.node);
+      if (!node) return;
+      if (msg.bypass) node.bypass = true;
+      else delete node.bypass;
+    }
+
     function applyParam(msg) {
       const node = state.graph && state.graph.graph.nodes.find((n) => n.id === msg.node);
       if (node) node.params = Object.assign({}, node.params, { [msg.param]: msg.value });
@@ -93,6 +100,8 @@
         state.presets = msg.presets && typeof msg.presets === 'object' ? msg.presets : {};
       } else if (msg.type === 'param') {
         applyParam(msg);
+      } else if (msg.type === 'bypass') {
+        applyBypass(msg);
       } else if (msg.type === 'tempo' && state.graph) {
         state.graph = Object.assign({}, state.graph, { graph: Object.assign({}, state.graph.graph, { tempo: msg.bpm }) });
       }
@@ -160,6 +169,12 @@
       setParam(node, p, value) {
         queued.set(node + '/' + p, value);
         if (!flushTimer) flushTimer = setTimeout(flush, SEND_INTERVAL_MS);
+      },
+      // Bypass on or off (the engine crossfades); every client then gets 'bypass'.
+      setBypass(node, bypass) { return request({ type: 'node.bypass', node, bypass }); },
+      isBypassed(nodeId) {
+        const node = state.graph && state.graph.graph.nodes.find((n) => n.id === nodeId);
+        return Boolean(node && node.bypass);
       },
       loadGraph(graph) { return request({ type: 'graph.load', graph }); },
       // Global tempo in BPM (saved with the graph; 120 when the graph has none).

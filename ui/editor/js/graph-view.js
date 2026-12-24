@@ -82,7 +82,7 @@
       const read = el('span', { class: 'pp', text: readout });
       const routing = G.isRouting(node);
       const root = el('button', {
-        class: 'block' + (selected ? ' sel' : '') + (routing ? ' junction' : ''), type: 'button', 'data-node': node.id,
+        class: 'block' + (selected ? ' sel' : '') + (routing ? ' junction' : '') + (node.bypass ? ' off' : ''), type: 'button', 'data-node': node.id,
         draggable: routing ? 'false' : 'true', title: routing ? '' : I18n.t('graph.dragToMove'),
         ondragstart: (e) => {
           e.dataTransfer.setData(NODE_DRAG, node.id);
@@ -91,11 +91,13 @@
           root.classList.add('dragging');
         },
         ondragend: () => { host.classList.remove('moving'); root.classList.remove('dragging'); },
-        'aria-pressed': selected ? 'true' : 'false', 'aria-keyshortcuts': 'Delete',
+        'aria-pressed': selected ? 'true' : 'false', 'aria-keyshortcuts': 'Delete B',
+        'aria-description': node.bypass ? I18n.t('graph.bypassed') : undefined,
         // A click re-renders the graph (new elements), so the browser's dblclick never fires: e.detail counts clicks.
         onclick: (e) => (e.detail >= 2 ? actions.onOpen(node.id) : actions.onSelect(node.id)),
         onkeydown: (e) => {
           if (e.key === 'Delete') { e.preventDefault(); actions.onRemove(node.id); }
+          if ((e.key === 'b' || e.key === 'B') && !routing && actions.onBypass) { e.preventDefault(); actions.onBypass(node.id); }
           if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
         },
       },

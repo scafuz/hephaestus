@@ -49,6 +49,7 @@ Error codes: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `in
 | `preset.remove` | `nodeType`, `name` | Deletes a user preset (`not_found` if it does not exist). Everyone receives `presets`. |
 | `preset.list` | | Resends `presets`. |
 | `telemetry.reset` | | Resets the clip counters and the peak hold. |
+| `node.bypass` | `node`, `bypass` (boolean) | Bypass on or off: the block's inputs go straight to its outputs (output k gets input k, cycling when the block has more outputs than inputs; silence with no input), with a 10 ms crossfade; a fully bypassed block does not run. Saved in the graph as `"bypass": true` on the node (omitted when off). Everyone receives `bypass`. Errors: `unknown_node`, `bad_request`. |
 | `tempo.set` | `bpm` | Global tempo (30–300 BPM, clamped). The ack carries the applied value; everyone receives `tempo`. It is saved in the graph (`"tempo"`, optional, default 120). The graph also has an optional `"name"` (string, at most 64 bytes without control characters, surrounding spaces stripped) that comes back in the `graph` message. |
 | `device.list` | | The `ack` carries `devices` (the device documents as in `setup.device`, plus `commonSampleRates`, the common rates it offers, in order, `driver`, the audio system that reports the device: `coreaudio`, `asio`, `wasapi`, later `alsa`; empty for the simulation, `driverName`, the same for people (`CoreAudio`, `ASIO`, `WASAPI`), and `pairable`, whether the device can run with another one of the same driver: false for ASIO and the simulation). Devices of every audio system are listed (Windows: ASIO drivers, then WASAPI endpoints) unless the engine was started with `--driver`; a device opens with the system that listed it, and an input device of another driver is refused, `current` (uid of the output device), `currentInput` (uid of the input device; `""` if the inputs come from a file) and `inputsFromFile` (path or `null`). The first is always the simulation, uid `hep.sim`, with the graph's ports and any rate between 8 and 192 kHz. |
 | `device.select` | `device` (output uid, or `hep.sim`), optional `inputDevice` (input uid if different: the two are aggregated, when the audio system can join two devices), `sampleRate` (Hz; `null` or absent = automatic), `bufferFrames` (`null` or absent = the current one) | Stops the stream, opens the requested one, recompiles the current graph (live values included) for the new rate and buffer, restarts. The rate is a preference: if the device does not offer it the nearest is used, with a note. The `ack` carries `notes` (the adaptations made); all clients receive `hello`, `setup` and `graph`. If it cannot be opened: `error` `device_unavailable` with `diagnostics`, and the previous stream (or the simulation) restarts. `unsupported` if the server cannot change device. |
@@ -97,7 +98,9 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 
 **`tempo`**: `bpm`. The global tempo has changed (tap tempo, ±). The nodes' tempo-synced parameters (`sync` + `division`) follow it.
 
-**`param`**: `node`, `param`, `value`. A parameter has changed, from any client or (in the future) from MIDI.
+**`param`**: `node`, `param`, `value`. A parameter has changed, from any client or from MIDI.
+
+**`bypass`**: `node`, `bypass`. A block was bypassed or turned back on, from any client or from MIDI.
 
 **`telemetry`** (~15 Hz):
 

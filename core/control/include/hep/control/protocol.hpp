@@ -47,6 +47,8 @@ public:
         std::string message;
     };
     ParamOutcome setParam(const std::string& nodeId, const std::string& paramId, double value);
+    // Bypass on or off, with the engine's crossfade; the document keeps it.
+    ParamOutcome setBypass(const std::string& nodeId, bool bypassed);
 
     // New stream (rate, block size): recompiles and republishes the current
     // graph, live parameter values included. Call with the stream stopped. On
@@ -108,6 +110,7 @@ private:
     Outgoing handleParam(const std::string& text, const std::string& idJson);
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
     Outgoing handleTempo(const std::string& text, const std::string& idJson);
+    Outgoing handleBypass(const std::string& text, const std::string& idJson);
     Outgoing handleAssetImport(const std::string& text, const std::string& idJson);
     Outgoing handleAssetUpdate(const std::string& text, const std::string& idJson);
     Outgoing handleAssetRemove(const std::string& text, const std::string& idJson);
