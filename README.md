@@ -1,6 +1,6 @@
 # Hephaestus
 
-DSP multi-effects for guitar and bass: a single C++20 engine for plugins (CLAP/VST3/AU), a macOS app and Linux ARM64 hardware (Raspberry Pi 5 → Radxa CM5).
+DSP multi-effects for guitar and bass: a single C++20 engine for plugins (CLAP/VST3/AU), a macOS app and Linux ARM64 hardware (Raspberry Pi 5).
 
 - Specification: [`docs/specification.md`](docs/specification.md)
 - Engine analysis: [`docs/architecture/engine-analysis.md`](docs/architecture/engine-analysis.md)
