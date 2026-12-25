@@ -154,9 +154,13 @@ jobs:
           path: build/dist/*.exe
           if-no-files-found: error
 
+  # Publishes as soon as the Windows installer exists: GitHub's macOS runners are
+  # sometimes unavailable, and the dmg can then be attached by hand (built with
+  # tools/make_dmg.sh and HEP_DMG_VERSION). A release that already exists gets
+  # the files added (same names replaced) instead of failing.
   publish:
     name: Publish the release
-    if: github.ref_type == 'tag'
+    if: always() && github.ref_type == 'tag' && needs.version.result == 'success' && needs.windows.result == 'success'
     needs: [version, macos, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -179,6 +183,10 @@ jobs:
           cp .github/release-notes.md "$notes"
           if [[ "$ASIO_LICENSED" != "true" ]]; then
             printf '\n> **Windows:** this build uses WASAPI. ASIO support arrives in a later alpha.\n\n---\n' >> "$notes"
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            exit 0
           fi
           gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}" \
             --title "Hephaestus $GITHUB_REF_NAME" \
