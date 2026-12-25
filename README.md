@@ -8,14 +8,23 @@ A single C++20 DSP core powering two editions:
 - **Hephaestus LIVE** — live / production oriented version for boards, snapshots and show control
 
 Both share the same engine, the same web editor and the same low-latency design.  
-Currently available as desktop/browser application (macOS + Linux ARM64). Plugin versions (CLAP / VST3 / AU) and custom hardware targets are on the roadmap.
+Available today as a ready-to-install desktop app for **macOS and Windows** (and from source on Linux ARM64). Plugin versions (CLAP / VST3 / AU) and custom hardware targets are on the roadmap.
 
 > **Status: Public Beta (E0)**  
 > The core engine, editor, effects and offline rendering are working.  
 > We are looking for guitarists, bassists and live engineers to test it in real conditions and give feedback.  
 > This is still early: expect rough edges, missing features and rapid iteration.
->
-> **Try it:** download the macOS app (Apple Silicon and Intel) from [Releases](https://github.com/scafuz/hephaestus/releases) and follow the [install guide](docs/install.md).
+
+## Download
+
+The latest alpha is **[v0.1.0-alpha.1](https://github.com/scafuz/hephaestus/releases/tag/v0.1.0-alpha.1)**: you don't need to compile anything.
+
+| System | Download |
+|---|---|
+| **macOS** 13 or later, Apple Silicon and Intel | [Hephaestus-0.1.0-alpha.1-macos-universal.dmg](https://github.com/scafuz/hephaestus/releases/download/v0.1.0-alpha.1/Hephaestus-0.1.0-alpha.1-macos-universal.dmg) |
+| **Windows** 10 / 11, 64-bit | [Hephaestus-0.1.0-alpha.1-windows-x64-setup.exe](https://github.com/scafuz/hephaestus/releases/download/v0.1.0-alpha.1/Hephaestus-0.1.0-alpha.1-windows-x64-setup.exe) |
+
+The installers are not signed with paid certificates yet, so macOS and Windows warn once before the first launch: the **[install guide](docs/install.md)** shows how to get past it in a minute. Every release is listed on the **[Releases page](https://github.com/scafuz/hephaestus/releases)**. Found a problem? Open an [issue](https://github.com/scafuz/hephaestus/issues) with your audio interface model.
 
 ![Hephaestus RIG](docs/images/hephaestus_editions_rig_live.png)
 
@@ -66,7 +75,7 @@ Designed for shows, snapshot navigation, scene changes and mixer-style control.
 
 - Plugin formats (CLAP/VST3/AU) not yet released
 - Full real-time audio streaming still being hardened
-- Windows build not available yet
+- Windows: WASAPI only for now (ASIO in a later alpha); not yet tested on many audio interfaces
 - Advanced LIVE features (deep mixer integration, custom hardware) planned
 
 ---
@@ -79,7 +88,9 @@ Commercial use requires a separate license from the author.
 
 ---
 
-## Build & Quick Start
+## Build from source
+
+Only needed for development: players can use the [ready-made builds](#download).
 
 ```sh
 # macOS Apple Silicon
