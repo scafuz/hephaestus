@@ -1,4 +1,5 @@
 #include "hep/control/protocol.hpp"
+#include "hep/control/midi_service.hpp"
 
 #include "hep/control/graph_json.hpp"
 #include "json_limits.hpp"
@@ -99,6 +100,11 @@ ControlPlane::ParamOutcome ControlPlane::setBypass(const std::string& nodeId, bo
     return {true, bypassed ? 1.0 : 0.0, {}, {}};
 }
 
+const NodeDescriptor* ControlPlane::descriptorOf(const std::string& nodeId) const {
+    const auto node = std::find_if(nodes_.begin(), nodes_.end(), [&](const NodeInfo& n) { return n.id == nodeId; });
+    return node != nodes_.end() ? &node->descriptor : nullptr;
+}
+
 double ControlPlane::setTempo(double bpm) {
     graph_.tempoBpm = std::clamp(bpm, kMinTempoBpm, kMaxTempoBpm);
     engine_.setTempo(graph_.tempoBpm);
@@ -126,7 +132,10 @@ std::string ProtocolHandler::graphMessage() const {
 std::vector<std::string> ProtocolHandler::welcome() const {
     json catalog = json::parse(catalogToJson(registry_, -1));
     catalog["type"] = "catalog";
-    return {helloMessage(), dumpSafe(catalog), setupMessage(), graphMessage(), assetsMessage(), presetsMessage()};
+    std::vector<std::string> out{helloMessage(), dumpSafe(catalog), setupMessage(), graphMessage(), assetsMessage(), presetsMessage()};
+    if (midi_ != nullptr) out.push_back(midiMessage());
+    if (rigs_ != nullptr) out.push_back(rigsListMessage());
+    return out;
 }
 
 ProtocolHandler::Outgoing ProtocolHandler::handleGet(const std::string& what, const std::string& idJson) const {
@@ -185,6 +194,7 @@ ProtocolHandler::Outgoing ProtocolHandler::handleGraphLoad(const std::string& te
     if (!parsed.graph) return {{errorMessage(idJson, "invalid_graph", "graph document is invalid", parsed.errors)}, {}};
     const auto compiled = plane_.load(*parsed.graph);
     if (!compiled.ok) return {{errorMessage(idJson, "invalid_graph", "graph does not compile", compiled.errors)}, {}};
+    if (midi_ != nullptr) midi_->graphChanged();
     return {{ack(idJson, {{"generation", plane_.generation()}, {"warnings", diagnosticsJson(compiled.warnings)}})},
             {graphMessage()}};
 }
@@ -239,6 +249,8 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "preset.list") return {{presetsMessage()}, {}};
     if (t == "preset.save") return handlePresetSave(text, idJson);
     if (t == "preset.remove") return handlePresetRemove(text, idJson);
+    if (t.rfind("midi.", 0) == 0) return handleMidi(t, text, idJson);
+    if (t.rfind("rig.", 0) == 0) return handleRig(t, text, idJson);
     if (t == "telemetry.reset") {
         telemetry_.resetHolds();
         return {{ack(idJson)}, {}};

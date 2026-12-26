@@ -13,6 +13,7 @@
 #include "hep/engine/compiled_graph.hpp"
 #include "hep/engine/engine.hpp"
 #include "hep/engine/node_registry.hpp"
+#include "hep/midi/mapper.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -23,6 +24,9 @@
 namespace hep::control {
 
 inline constexpr int kProtocolVersion = 1;
+
+class MidiService;
+class RigStore;
 
 // Owns the editable graph document and keeps it in step with the engine: the
 // current document (with live parameter values) is what a preset save stores.
@@ -59,6 +63,8 @@ public:
     double setTempo(double bpm);
 
     const GraphDesc& graph() const noexcept { return graph_; }
+    // Descriptor of a node of the current graph; nullptr when there is none.
+    const NodeDescriptor* descriptorOf(const std::string& nodeId) const;
     std::uint64_t generation() const noexcept { return generation_; }
     const PrepareSpec& spec() const noexcept { return spec_; }
     AssetStore* assets() const noexcept { return assets_; }
@@ -94,9 +100,19 @@ public:
         std::vector<std::string> broadcast; // to every client, sender included
     };
 
-    // Messages for a client that just connected: hello, catalog, setup, graph, assets, presets.
+    // Messages for a client that just connected: hello, catalog, setup, graph, assets, presets
+    // (then midi and rigs once attached).
     std::vector<std::string> welcome() const;
     Outgoing handle(std::string_view message);
+
+    // MIDI and the rig library (protocol_midi.cpp); both must outlive the handler.
+    // Without them the midi.* and rig.* messages answer 'unavailable'.
+    void attachMidi(MidiService* midi, RigStore* rigs);
+    // A message from an input port (control thread): what it changed, for every client.
+    Outgoing midiInput(const std::string& port, const midi::Message& message, double nowSeconds);
+    // The connected input ports changed: the midi message for every client.
+    std::string midiMessage() const;
+    std::string rigsListMessage() const;
 
     std::string graphMessage() const;
     // What every client must get after the stream changed: hello, setup, graph.
@@ -111,6 +127,12 @@ private:
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
     Outgoing handleTempo(const std::string& text, const std::string& idJson);
     Outgoing handleBypass(const std::string& text, const std::string& idJson);
+    Outgoing handleMidi(const std::string& type, const std::string& text, const std::string& idJson);
+    Outgoing handleMidiSettings(const std::string& text, const std::string& idJson);
+    Outgoing handleMidiLearn(const std::string& text, const std::string& idJson);
+    Outgoing handleRig(const std::string& type, const std::string& text, const std::string& idJson);
+    Outgoing loadRig(const std::string& name, const std::string& idJson);
+    void applyMidi(const std::vector<midi::Command>& commands, Outgoing& out);
     Outgoing handleAssetImport(const std::string& text, const std::string& idJson);
     Outgoing handleAssetUpdate(const std::string& text, const std::string& idJson);
     Outgoing handleAssetRemove(const std::string& text, const std::string& idJson);
@@ -126,6 +148,8 @@ private:
     std::unique_ptr<AudioHost> ownedHost_; // the fixed host, when built from info + setup
     AudioHost& host_;
     BlockPresetStore* presets_ = nullptr;
+    MidiService* midi_ = nullptr;
+    RigStore* rigs_ = nullptr;
 };
 
 // Access control for the local transport, two layers:

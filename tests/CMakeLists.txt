@@ -14,6 +14,10 @@ add_executable(hep_tests
     unit/test_bypass.cpp
     unit/test_midi_parser.cpp
     unit/test_midi_mapper.cpp
+    unit/test_midi_json.cpp
+    unit/test_rig_store.cpp
+    unit/test_midi_service.cpp
+    unit/test_midi_protocol.cpp
     unit/test_graph_json.cpp
     unit/test_offline.cpp
     unit/test_device_selection.cpp
