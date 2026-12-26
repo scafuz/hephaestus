@@ -52,8 +52,8 @@ double renderPeak(const NodeRegistry& registry, const std::string& typeId, doubl
     double peak = 0.0;
     for (std::uint32_t pos = 0; pos < frames; pos += kBlock) {
         const std::uint32_t n = std::min(kBlock, frames - pos);
-        const float* ins[2] = {in.data() + pos, in.data() + pos};
-        node->process({n}, {ins, d.numInputs}, {outs.data(), d.numOutputs});
+        const std::vector<const float*> ins(std::max(d.numInputs, 1u), in.data() + pos); // one per declared input
+        node->process({n}, {ins.data(), d.numInputs}, {outs.data(), d.numOutputs});
         for (std::uint32_t c = 0; c < d.numOutputs; ++c) {
             for (std::uint32_t i = 0; i < n; ++i) {
                 if (!std::isfinite(out[c][i])) return -1.0;
