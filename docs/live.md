@@ -4,7 +4,7 @@ Hephaestus LIVE is the console edition: a separate app on the same engine as the
 multi-effect, laid out as an outboard mixer for shows. The design and the reasons behind it are in
 [ADR-0005](adr/0005-live-console.md).
 
-![Hephaestus LIVE: the strip bank, the selected channel and the mix matrix](images/live.png)
+![Hephaestus LIVE: the strip bank and the drawer](images/live.png)
 
 ## Opening it
 
@@ -15,21 +15,49 @@ settings are its own (`midi-live.json`). From source, the target is `hephaestus-
 command line, `./start.sh live` (or `./start.sh live --sim` without an interface) runs the engine
 with the same show library and MIDI settings and opens the console in the browser.
 
-It starts with an empty console and offers **New show** and **Open show**. *New show* builds a
-console for the interface: one channel for each input (at least 8, at most 32), four subgroups,
-four FX engines with their returns, main with a limiter, and a mix matrix feeding every output.
-The **Shows** button in the header opens a saved show, deletes one (two clicks) or starts a new
-one, which replaces the show on the console: save it first.
+**Audio** in the header picks the interface, the sample rate and the buffer, as in the RIG. The
+engine remembers the last choice (per device, in `audio-live.json`; the RIG keeps its own in
+`audio.json`) and opens it again at the next start; if that interface is not there, it picks one
+by itself. The simulation is never remembered.
+
+With no show on the console, the page offers **New show** and **Open show**. *New show* is an
+empty console for the interface: main with a limiter and the mix matrix, nothing else. You build
+the rest in **Setup** (below). The **Shows** button in the header opens a saved show, deletes one
+(two taps) or starts a new one, which replaces the show on the console: save it first.
+
+## Building the console: Setup
+
+The drawer at the bottom has four tabs: **Setup**, **Mix matrix**, **Sidechain** and **FX / Aux**.
+A tab opens the drawer, tapping it again folds it away and gives the strips the whole height. The
+panels fold by section instead of scrolling, so they work on a touch screen with the window
+maximised; only the strip bank scrolls, sideways, when there are more strips than fit.
+
+**Setup** has four sections, one open at a time:
+
+- **Channels** (up to 48): add *n* channels from an input (one per input in a row, or unpatched),
+  or *one per free input*. Each channel can move to another input, or to none; **×** removes it
+  (tap twice). The channels after it move down with their settings, inserts, keys and snapshots.
+- **Subgroups** (up to 8) and **FX and aux buses** (up to 8): an FX bus runs a reverb, a delay or a
+  chorus (wet only); an *aux* bus runs no effect: it is a monitor or aux mix, and its sends start
+  before the fader.
+- **Interface**: the console's inputs and outputs, and the interface's. **Fit the console to the
+  interface** follows a new interface: inputs it does not have are unpatched, the outputs follow.
+
+The **+** at the end of each group of strips does the same: it adds a subgroup, or opens Setup on
+the channels or the buses.
+
+Every Setup change rewires the console: every value is kept, but the audio restarts for a moment
+and reverb tails are cut. Do it at soundcheck, not during the show.
 
 ## The console
 
 | Section | What it does |
 |---|---|
-| **Input channels** | Trim, polarity, high-pass, gate, compressor, 4-band EQ, pan, fader, mute, solo, four FX sends (pre or post fader), routing to subgroups 1–4 and main |
-| **Subgroups** | Stereo buses (vocals, drums, instruments, playback by default) with compressor, EQ, balance, fader, mute |
-| **FX returns** | Hall and plate reverbs, a tempo-synced delay, a doubler, fed by the channel sends |
+| **Input channels** | Trim, polarity, high-pass, gate, compressor, 4-band EQ, pan, fader, mute, solo, a send to each FX or aux bus (pre or post fader), routing to the subgroups and main, up to four inserts |
+| **Subgroups** | Stereo buses with compressor, EQ, balance, fader, mute |
+| **FX / Aux returns** | The return of each bus: an FX engine's effect, or the aux mix |
 | **Main** | The stereo mix, through a limiter (−1 dBTP by default) to the matrix |
-| **Mix matrix** | Every output mixes main L/R, the subgroups and the FX returns, with its own level, alignment delay (up to 250 ms, for fill and delay speakers) and mute |
+| **Mix matrix** | Every output mixes main L/R, the subgroups and the buses, with its own level, alignment delay (up to 250 ms, for fill and delay speakers) and mute |
 
 Everything you touch during a show is a parameter: faders, mutes, sends, routing and crosspoints
 glide smoothly, nothing recompiles, and reverb tails never cut off.
@@ -38,32 +66,33 @@ glide smoothly, nothing recompiles, and reverb tails never cut off.
 - **Solo** is solo in place: soloing channels silences the other channels, soloing a bus silences
   the other buses. The FX returns stay open, so you hear the soloed channel's reverb. Solo is never
   stored in a snapshot.
-- **Fader layer**: *FX 1–4* put that FX send on the channel faders (sends on fader), handy for
-  setting a reverb mix or a monitor send. *Main* puts the faders back.
-- **Selected channel**: click a channel's name to see its chain, the compressor curve with the live
-  level, the EQ response and every setting as a knob.
+- **Fader layer**: each bus puts its send on the channel faders (sends on fader), handy for a
+  reverb mix or a monitor mix. *Main* puts the faders back.
+- **Editing a strip**: the pencil, or the H G C E badges, open the full editor of the strip in an
+  overlay, as in the RIG: the response curve, the meters and every setting, folded by section
+  (input, gate, compressor, EQ, output, sends). Fader, mute and routing stay on the strip. On top,
+  the chain bar: the channel's input, its inserts, the strip and the compressor key; a bus shows
+  its engine and its return.
 - **Matrix**: tap a crosspoint to switch it on (0 dB) or off; drag up or down for its level. Pick
   an output on the right to set its level, delay and mute.
-- **Names and colours**: double-click a channel, subgroup or FX return name (or click the name in
-  the selected channel, the title of an FX card, an output in the matrix) to rename it; channels and
-  subgroups also take a colour. An empty name brings the default one back.
+- **Names and colours**: double-click (or hold) a strip's name, or tap a name in Setup, to rename
+  it; channels and subgroups also take a colour. An empty name brings the default one back.
 
-## Soundcheck: keys, inserts, FX engines
+## Soundcheck: keys, inserts, engines
 
-These change the console's wiring, so the page rebuilds it: every value is kept, but the audio
-restarts for a moment and reverb tails are cut. Do them at soundcheck, not during the show.
+These change the console's wiring too, so they are soundcheck operations.
 
-- **Sidechain** tab: pick the compressor of a channel or subgroup and the channel that drives it
-  (its post-EQ, pre-fader signal), then **Route**. The compressor switches on and listens to that
-  channel: duck the playback subgroup under the MC microphone, or a bass under the kick. *Own
-  signal* removes the route.
-- **Inserts**: the selected channel has two insert slots before its strip, for a mono effect from the
-  RIG (anti-feedback, graphic or parametric EQ, compressor, gate, drive, preamp, pitch, autotune).
-  **On** bypasses or engages it; every setting is shown below it. Some effects add latency (shown
-  as a warning by `dsp-cli validate`): that only matters if the same source also reaches another
-  channel.
-- **FX buses** tab: each FX bus can run a reverb, a delay or a chorus (wet only); **Edit** shows
-  every setting of its engine.
+- **Inserts**: in the chain bar of a channel's editor, **+ insert** adds an effect from the RIG
+  before the strip (anti-feedback, graphic or parametric EQ, compressor, gate, limiter, drive,
+  preamp, amp, cabinet, pitch, autotune, wah, modulation, delay, reverb, tuner), up to four. Tap an
+  insert to edit it, **On** engages or bypasses it, **×** removes it. Some effects add latency
+  (shown as a warning by `dsp-cli validate`): that only matters if the same source also reaches
+  another channel.
+- **Key**: *Key from* in the chain bar, or the **Sidechain** tab, makes the compressor of a channel
+  or subgroup listen to another channel (its post-EQ, pre-fader signal): duck the playback under the
+  MC microphone, or a bass under the kick. *Own signal* removes the route.
+- **Engine**: what a bus runs (a reverb, a delay, a chorus, or aux), in Setup or in the chain bar
+  of its editor.
 
 ## Snapshots and saving
 

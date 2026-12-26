@@ -17,6 +17,7 @@ add_executable(hep_tests
     unit/test_midi_json.cpp
     unit/test_rig_store.cpp
     unit/test_midi_service.cpp
+    unit/test_audio_memory.cpp
     unit/test_midi_protocol.cpp
     unit/test_midi_io.cpp
     unit/test_graph_json.cpp

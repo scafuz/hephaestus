@@ -27,9 +27,9 @@ enum : std::uint32_t {
     kPan = kEq0 + console::EqSection<1>::kParams,
     kFader, kMute, kCut, kMain,
     kSub0,
-    kSend0 = kSub0 + StripNode::kSubs,
-    kPre0 = kSend0 + StripNode::kSends,
-    kParamCount = kPre0 + StripNode::kSends,
+    kSend0 = kSub0 + StripNode::kMaxSubs,
+    kPre0 = kSend0 + StripNode::kMaxSends,
+    kParamCount = kPre0 + StripNode::kMaxSends,
 };
 
 ParamDescriptor level(std::string id, std::string name, double def, const char* group) {
@@ -37,14 +37,14 @@ ParamDescriptor level(std::string id, std::string name, double def, const char* 
         .withGroup(group);
 }
 
-NodeDescriptor makeDescriptor() {
+NodeDescriptor makeDescriptor(std::uint32_t subs, std::uint32_t sends) {
     NodeDescriptor d;
     d.typeId = StripNode::kTypeId;
     d.name = "Channel Strip";
     d.category = "console";
     d.description = "Console input channel: trim, high-pass, gate, compressor, EQ, sends, pan, fader";
     d.numInputs = 2;
-    d.numOutputs = StripNode::kNumOutputs;
+    d.numOutputs = 2 + 2 * (subs + sends) + 1;
     d.params = {
         continuousParam("trim", "Trim", "dB", -24.0, 24.0, 0.0, kSmoothingMs).withStep(0.5),
         boolParam("phase", "Phase", false, kSwitchMs).withDescription("Invert the polarity"),
@@ -60,11 +60,11 @@ NodeDescriptor makeDescriptor() {
     d.params.push_back(boolParam("cut", "Solo cut", false, kSwitchMs).withGroup("Output")
                            .withDescription("Set by solo in place: silences the channel without touching its mute"));
     d.params.push_back(boolParam("main", "Main", true, kSwitchMs).withGroup("Routing"));
-    for (std::uint32_t k = 1; k <= StripNode::kSubs; ++k)
+    for (std::uint32_t k = 1; k <= StripNode::kMaxSubs; ++k)
         d.params.push_back(boolParam("sub" + std::to_string(k), "Sub " + std::to_string(k), false, kSwitchMs).withGroup("Routing"));
-    for (std::uint32_t k = 1; k <= StripNode::kSends; ++k)
+    for (std::uint32_t k = 1; k <= StripNode::kMaxSends; ++k)
         d.params.push_back(level("send" + std::to_string(k), "Send " + std::to_string(k), kOffDb, "Sends"));
-    for (std::uint32_t k = 1; k <= StripNode::kSends; ++k)
+    for (std::uint32_t k = 1; k <= StripNode::kMaxSends; ++k)
         d.params.push_back(boolParam("send" + std::to_string(k) + "_pre", "Send " + std::to_string(k) + " pre", false, 0.0)
                                .withGroup("Sends").withDescription("Before the fader: for monitor mixes"));
     d.meters = {
@@ -77,7 +77,8 @@ NodeDescriptor makeDescriptor() {
 
 } // namespace
 
-StripNode::StripNode() : descriptor_(makeDescriptor()) {
+StripNode::StripNode(std::uint32_t subs, std::uint32_t sends)
+    : subs_(std::min(subs, kMaxSubs)), sends_(std::min(sends, kMaxSends)), descriptor_(makeDescriptor(subs_, sends_)) {
     polarity_.snapTo(1.0);
     hpf_.snapTo(kHpfOffHz);
     open_.snapTo(1.0);
@@ -85,8 +86,9 @@ StripNode::StripNode() : descriptor_(makeDescriptor()) {
 }
 
 std::unique_ptr<Node> StripNode::create(const NodeConfig& config) {
-    checkConfigKeys(config, {});
-    return std::make_unique<StripNode>();
+    checkConfigKeys(config, {"subs", "sends"});
+    return std::make_unique<StripNode>(configUintValue(config, "subs", kDefaultSubs, 0, kMaxSubs),
+                                       configUintValue(config, "sends", kDefaultSends, 0, kMaxSends));
 }
 
 void StripNode::prepare(const PrepareSpec& spec) {
@@ -177,20 +179,20 @@ void StripNode::route(std::uint32_t i, float s, AudioBus out) noexcept {
     const double post = static_cast<double>(s) * fader_.next() * open;
     postEnvelope_ = std::max(std::fabs(post), postEnvelope_ * postRelease_);
     const double l = post * panGains_.left, r = post * panGains_.right;
-    for (std::uint32_t k = 0; k <= kSubs; ++k) {
+    for (std::uint32_t k = 0; k <= subs_; ++k) {
         const double a = assign_[k].next();
         const std::uint32_t port = k == 0 ? kOutMainL : subLeft(k - 1);
         out.channels[port][i] = static_cast<float>(l * a);
         out.channels[port + 1][i] = static_cast<float>(r * a);
     }
     const double preSide = static_cast<double>(s) * open * kCentre;
-    for (std::uint32_t k = 0; k < kSends; ++k) {
+    for (std::uint32_t k = 0; k < sends_; ++k) {
         const double g = send_[k].next();
         const double pre = pre_[k].next(); // crossfades pre ↔ post
         out.channels[sendLeft(k)][i] = static_cast<float>((preSide * pre + l * (1.0 - pre)) * g);
         out.channels[sendLeft(k) + 1][i] = static_cast<float>((preSide * pre + r * (1.0 - pre)) * g);
     }
-    out.channels[kOutDirect][i] = s;
+    out.channels[directPort()][i] = s;
 }
 
 void StripNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {

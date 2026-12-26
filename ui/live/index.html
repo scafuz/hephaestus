@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../editor/editor.css">
+<link rel="stylesheet" href="../editor/block-editor.css">
+<link rel="stylesheet" href="../editor/asset-manager.css">
 <link rel="stylesheet" href="live.css">
 <link rel="icon" type="image/svg+xml" href="../brand/hephaestus-live-mono.svg">
 </head>
@@ -45,6 +47,7 @@
     </div>
     <div class="header-buttons">
       <div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div>
+      <button class="mbtn" id="btn-audio" type="button" data-i18n="live.audio" data-i18n-title="live.audioTitle">Audio</button>
       <button class="mbtn" id="btn-shows" type="button" data-i18n="live.shows" data-i18n-title="live.showsTitle">Show</button>
       <button class="mbtn" id="btn-midi" type="button" data-i18n="live.midi" data-i18n-title="live.midiTitle">MIDI</button>
       <button class="mbtn" id="btn-save" type="button" data-i18n="live.save" data-i18n-title="live.saveTitle">Salva</button>
@@ -55,24 +58,21 @@
   <div class="sof-banner" id="sof-banner" hidden></div>
 
   <div class="plate no-show" id="no-show" hidden>
-    <span data-i18n="live.noShow">Il motore sta suonando un rig, non uno show.</span>
+    <span data-i18n="live.noShow">Nessuno show sulla console.</span>
     <button class="mbtn go" id="btn-new-show" type="button" data-i18n="live.newShow">Nuovo show</button>
     <button class="mbtn" id="btn-open-show" type="button" data-i18n="live.openShow">Apri show</button>
   </div>
 
-  <div class="console" id="console" hidden>
-    <main class="plate strips-plate">
-      <div class="strips" id="strips"></div>
-    </main>
-    <aside class="plate selected" id="selected"></aside>
-  </div>
+  <main class="plate strips-plate console" id="console" hidden>
+    <div class="strips" id="strips"></div>
+  </main>
 
-  <section class="plate tabs-plate" id="tabs-plate" hidden>
+  <section class="plate tabs-plate folded" id="tabs-plate" hidden>
     <div class="tabs-head">
       <div class="seg" id="tabs" role="tablist"></div>
       <span class="sub" id="tab-help"></span>
     </div>
-    <div id="tab-body"></div>
+    <div id="tab-body" class="tab-body" hidden></div>
   </section>
 </div>
 <dialog class="plate save-dialog" id="save-dialog">
@@ -100,12 +100,21 @@
 <script src="../editor/js/widgets.js"></script>
 <script src="../editor/js/midi-model.js"></script>
 <script src="../editor/js/midi-panel.js"></script>
+<script src="../editor/js/audio-model.js"></script>
+<script src="../editor/js/audio-panel.js"></script>
+<script src="../editor/js/viz-model.js"></script>
+<script src="../editor/js/geq-model.js"></script>
+<script src="../editor/js/sidechain-model.js"></script>
+<script src="../editor/js/viz.js"></script>
+<script src="../editor/js/block-editor.js"></script>
 <script src="js/live-model.js"></script>
 <script src="js/live-show.js"></script>
+<script src="js/live-layout.js"></script>
 <script src="js/live-edit.js"></script>
 <script src="js/live-shows.js"></script>
 <script src="js/live-strips.js"></script>
-<script src="js/live-selected.js"></script>
+<script src="js/live-channel.js"></script>
+<script src="js/live-setup.js"></script>
 <script src="js/live-tabs.js"></script>
 <script src="js/live-app.js"></script>
 </body>

@@ -25,7 +25,7 @@ if [[ "$PRESET" == "live" ]]; then
     USER_DIR="$HOME/Library/Application Support/Hephaestus"
     GRAPH="$ROOT/configs/graphs/live-start.json"
     UI_PAGE="ui/live/index.html"
-    EDITION=(--rigs "$USER_DIR/presets/shows" --midi-settings "$USER_DIR/midi-live.json")
+    EDITION=(--rigs "$USER_DIR/presets/shows" --midi-settings "$USER_DIR/midi-live.json" --audio-settings "$USER_DIR/audio-live.json")
 fi
 
 if [[ ! -f "$GRAPH" ]]; then

@@ -21,7 +21,7 @@ Security:
 - the server listens only on `127.0.0.1`;
 - the `Origin` header must be local: absent, `null`/`file://`, or `http(s)://localhost|127.0.0.1|[::1]`;
 - a **session token** is required in the connection URL (`ws://127.0.0.1:8787/?token=…`). The server generates it at every start and prints the full console address; `--token` pins it, for example for a Claude Design prototype. The Origin check alone is not enough: a sandboxed iframe presents itself as `null`, and any page served on another local port is "localhost";
-- messages of at most 256 KiB, 8 connections, an incoming queue limited in bytes (a client that saturates it is closed), graphs of up to 64 nodes and 1024 connections. Telemetry skips clients that are not reading, while essential responses to a stalled client close the connection;
+- messages of at most 48 MiB, 8 connections, an incoming queue limited in bytes (a client that saturates it is closed), graphs of up to 320 nodes and 4096 connections. Telemetry skips clients that are not reading, while essential responses to a stalled client close the connection;
 - native clients (without `Origin`) have no authentication other than the token: do not expose the server on the network.
 
 ## Requests and responses

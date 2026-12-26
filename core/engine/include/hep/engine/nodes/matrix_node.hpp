@@ -12,14 +12,14 @@ namespace hep::nodes {
 
 // "hep.matrix" — console mix matrix (ADR-0005): every output is its own mix
 // of the rows (main L/R, subgroups, FX returns…), with a level, an alignment
-// delay (fill and delay speakers) and a mute. Config: rows (1–12, default 2),
+// delay (fill and delay speakers) and a mute. Config: rows (1–18, default 2),
 // outputs (1–16, default 2). All 12 × 16 crosspoints are declared whatever
 // the config, so the parameter list does not depend on it; x_<row>_<output>
 // at −90 dB (the default) is off.
 class MatrixNode final : public Node {
 public:
     static constexpr const char* kTypeId = "hep.matrix";
-    static constexpr std::uint32_t kMaxRows = 12;
+    static constexpr std::uint32_t kMaxRows = 18;
     static constexpr std::uint32_t kMaxOutputs = 16;
     static constexpr double kMaxDelayMs = 250.0;
 

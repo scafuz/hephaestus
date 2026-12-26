@@ -23,7 +23,11 @@
    * @param {{client: object, setParam(node: string, p: string, v: number): void, budgetUs(): number,
    *          bpm(): number, toast(text: string): void, graph(): object, typeName(type: string): string,
    *          setSidechain(node: string, param: string, route: (object|null)): Promise<void>,
-   *          presetBar(node: string, local: {valueOf(id: string): number, set(id: string, v: number): void}): ({root: HTMLElement, refresh(): void}|null)}} api
+   *          presetBar(node: string, local: {valueOf(id: string): number, set(id: string, v: number): void}): ({root: HTMLElement, refresh(): void}|null),
+   *          chain?(node: object): (HTMLElement|null), hidden?(param: object, d: object): boolean, accordion?(d: object): boolean}} api
+   * Optional, for the LIVE console: `chain` puts a bar on top (the channel's inserts), `hidden`
+   * leaves out the controls the console already has, `accordion` folds the controls by group
+   * (one open at a time, so the editor never scrolls); without setSidechain there is no Sidechain button.
    */
   function create(api) {
     const dlg = el('dialog', { class: 'block-editor plate', 'aria-label': t('editor.dialogLabel', { name: '' }) });
@@ -88,7 +92,7 @@
       const opts = el('div', { class: 'be-opts' });
       const controls = new Map();
       for (const q of d.params) {
-        if (q.id === MODEL_PARAM) continue;
+        if (q.id === MODEL_PARAM || (api.hidden && api.hidden(q, d))) continue;
         const c = control(q, (v) => set(q.id, v));
         if (Sc.canDrive(q)) {
           c.root.dataset.param = q.id;
@@ -107,10 +111,41 @@
       return { knobs, faders, opts, controls };
     }
 
+    /** The controls folded by group: a head per group, one group open at a time. */
+    function accordionFor(ctl, d) {
+      const groups = new Map();
+      for (const q of d.params) {
+        const c = ctl.controls.get(q.id);
+        if (!c) continue;
+        const name = q.group || t('editor.mainGroup');
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push({ q, c });
+      }
+      const sections = [...groups.entries()].map(([name, list], i) => {
+        const knobs = el('div', { class: 'be-knobs' }, ...list.filter((x) => x.q.type === 'continuous').map((x) => x.c.root));
+        const opts = el('div', { class: 'be-opts' }, ...list.filter((x) => x.q.type !== 'continuous').map((x) => x.c.root));
+        const body = el('div', { class: 'be-acc-body' }, opts.childElementCount ? opts : '', knobs.childElementCount ? knobs : '');
+        const head = el('button', { class: 'be-acc-head etch', type: 'button', 'aria-expanded': String(i === 0), text: name });
+        const section = el('section', { class: 'be-acc' + (i === 0 ? ' open' : '') }, head, body);
+        head.onclick = () => {
+          for (const other of root.children) {
+            const open = other === section && !section.classList.contains('open');
+            other.classList.toggle('open', open);
+            other.firstChild.setAttribute('aria-expanded', String(open));
+          }
+        };
+        return section;
+      });
+      const root = el('div', { class: 'be-accordion' }, ...sections);
+      for (const x of root.querySelectorAll('.grp')) x.remove(); // the head names the group
+      return root;
+    }
+
     // --- sidechain ---------------------------------------------------------------
     function setAssign(on) {
       view.assign = on;
       dlg.classList.toggle('sc-assign', on);
+      if (!view.scBtn) return;
       view.scBtn.setAttribute('aria-pressed', String(on));
       view.scBtn.classList.toggle('on', on);
       if (on) api.toast(t('sidechain.pick'));
@@ -184,6 +219,8 @@
       const model = modelRow(d);
       const m = meters();
       const ctl = controlsFor(d);
+      const folded = api.accordion && api.accordion(d) ? accordionFor(ctl, d) : null;
+      const chain = api.chain ? api.chain(node) : null;
       const vizHost = el('div', { class: 'lcd be-viz' });
       const sub = el('span', { class: 'mono sub' });
       const foot = el('span', { class: 'mono be-foot' });
@@ -193,10 +230,10 @@
         set: (id, v) => set(id, v),
       }) : null;
       const abBtn = el('button', { class: 'mbtn', type: 'button', text: t('editor.compare', { slot: 'A' }), onclick: toggleAB });
-      const scBtn = el('button', { class: 'mbtn sc-toggle', type: 'button', text: t('sidechain.button'), title: t('sidechain.buttonTitle'), 'aria-pressed': 'false',
+      const scBtn = !api.setSidechain ? null : el('button', { class: 'mbtn sc-toggle', type: 'button', text: t('sidechain.button'), title: t('sidechain.buttonTitle'), 'aria-pressed': 'false',
         onclick: () => setAssign(!view.assign) });
       const scHost = el('div', { class: 'sc-host' });
-      for (const box of [ctl.knobs, ctl.faders, ctl.opts]) {
+      for (const box of [ctl.knobs, ctl.faders, ctl.opts, folded].filter(Boolean)) {
         box.addEventListener('pointerdown', pickControl, true);
         box.addEventListener('click', pickControl, true);
       }
@@ -206,16 +243,17 @@
           el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), sub),
           el('div', { class: 'spacer' }),
           el('div', { class: 'screw' })),
-        el('div', { class: 'be-body' },
+        el('div', { class: 'be-body' + (folded ? ' folded' : '') },
+          chain || '',
           presets ? presets.root : '',
           model ? model.root : el('span', { class: 'model-text', text: d.description }),
           el('div', { class: 'be-row' }, vizHost, m.root),
           scHost,
           ctl.faders.childElementCount ? ctl.faders : '',
-          ctl.knobs,
-          ctl.opts.childElementCount ? ctl.opts : ''),
+          folded || ctl.knobs,
+          !folded && ctl.opts.childElementCount ? ctl.opts : ''),
         el('div', { class: 'be-footer' }, foot, el('div', { class: 'spacer' }),
-          scBtn,
+          scBtn || '',
           abBtn,
           el('button', { class: 'mbtn', type: 'button', text: t('editor.reset'), title: t('editor.resetTitle'), onclick: resetModel }),
           el('button', { class: 'mbtn primary', type: 'button', text: t('editor.close'), onclick: close })));

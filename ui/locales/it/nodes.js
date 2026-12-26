@@ -720,7 +720,7 @@
     gate_rel: { name: 'Rilascio' },
     pan: { name: 'Pan' },
   };
-  for (let k = 1; k <= 4; ++k) {
+  for (let k = 1; k <= 8; ++k) {
     stripParams['sub' + k] = { name: 'Sub ' + k };
     stripParams['send' + k] = { name: 'Mandata ' + k };
     stripParams['send' + k + '_pre'] = { name: 'Mandata ' + k + ' pre', description: 'Prima del fader: per i mix di monitor' };
@@ -742,7 +742,7 @@
     meters: CONSOLE_METERS,
   };
   const matrixParams = {};
-  for (let r = 1; r <= 12; ++r) {
+  for (let r = 1; r <= 18; ++r) {
     for (let c = 1; c <= 16; ++c) matrixParams['x_' + r + '_' + c] = { name: 'Riga ' + r + ' → uscita ' + c };
   }
   for (let c = 1; c <= 16; ++c) {

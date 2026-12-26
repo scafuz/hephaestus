@@ -69,8 +69,8 @@ std::string mimeType(const std::filesystem::path& file) {
 }
 
 EditionInfo editionInfo(Edition edition) {
-    if (edition == Edition::Live) return {"Hephaestus LIVE", "live/index.html", "live-start.json", "shows", "midi-live.json"};
-    return {"Hephaestus Rig", "editor/index.html", "guitar-rig.json", "rigs", "midi.json"};
+    if (edition == Edition::Live) return {"Hephaestus LIVE", "live/index.html", "live-start.json", "shows", "midi-live.json", "audio-live.json"};
+    return {"Hephaestus Rig", "editor/index.html", "guitar-rig.json", "rigs", "midi.json", "audio.json"};
 }
 
 std::string startPage(int port, const std::string& token, const std::string& page) {

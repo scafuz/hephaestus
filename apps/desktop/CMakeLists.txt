@@ -12,10 +12,11 @@ if(NOT (APPLE OR WIN32))
 endif()
 
 # The editor and the rig library folders the RIG app ships; the files the LIVE page
-# borrows from the editor (style, icons, widgets, the MIDI panel).
+# borrows from the editor (style, icons, widgets, the MIDI and audio panels, the block editor).
 set(HEP_RIG_UI_DIRS editor lib locales presets rigs brand)
 set(HEP_LIVE_UI_DIRS live lib locales brand)
-set(HEP_LIVE_EDITOR_FILES editor.css js/icons.js js/widgets.js js/midi-model.js js/midi-panel.js)
+set(HEP_LIVE_EDITOR_FILES editor.css block-editor.css asset-manager.css js/icons.js js/widgets.js js/midi-model.js js/midi-panel.js
+    js/audio-model.js js/audio-panel.js js/geq-model.js js/sidechain-model.js js/viz-model.js js/viz.js js/block-editor.js)
 
 # One desktop app: hep_add_desktop_app(<target> <name> <bundle id> <icon base> <RIG|LIVE> <start graph>)
 # macOS: <name>.app; Windows: <name>.exe. Both run the same engine and server (ADR-0004);

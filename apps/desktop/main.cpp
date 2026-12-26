@@ -13,6 +13,7 @@
 #include "live_support.hpp"
 
 #include "hep/control/block_presets.hpp"
+#include "hep/control/audio_memory.hpp"
 #include "hep/control/midi_service.hpp"
 #include "hep/control/protocol.hpp"
 
@@ -95,6 +96,9 @@ public:
         const fs::path midi = hep::control::MidiService::defaultFile().parent_path() / edition.midiFile;
         if (!library.parent_path().empty()) words.insert(words.end(), {"--rigs", library.string()});
         if (!midi.parent_path().empty()) words.insert(words.end(), {"--midi-settings", midi.string()});
+        // ...and its own audio setup, reopened at the next start.
+        const fs::path audio = hep::control::AudioMemory::defaultFile().parent_path() / edition.audioFile;
+        if (!audio.parent_path().empty()) words.insert(words.end(), {"--audio-settings", audio.string()});
         thread_ = std::thread([this, words] { run(words); });
     }
     ~Server() { stop(); }

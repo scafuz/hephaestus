@@ -29,6 +29,7 @@ struct EditionInfo {
     const char* startGraph;  // in Resources/graphs
     const char* libraryDir;  // next to the block presets folder: rigs or shows
     const char* midiFile;    // the MIDI settings file name, in the config folder
+    const char* audioFile;   // the remembered audio setup, in the config folder
 };
 
 EditionInfo editionInfo(Edition edition);

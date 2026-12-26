@@ -1,7 +1,7 @@
 /*
- * Editing pieces shared by the LIVE console views: the rename dialog (name and
- * colour of a channel, subgroup, FX bus or output), an effect selector and a
- * panel with every setting of a node (inserts, FX engines).
+ * Pieces shared by the LIVE console views: the display names of the console
+ * items, the rename dialog (name and colour of a channel, subgroup, bus or
+ * output) and an effect selector.
  * Plain script: window.HepLiveEdit.
  */
 (function (global) {
@@ -9,7 +9,7 @@
 
   const L = global.HepLiveModel;
   const S = global.HepLiveShow;
-  const { el, control } = global.HepWidgets;
+  const { el } = global.HepWidgets;
 
   // The item of the show a strip or card stands for: FX returns are named as their FX bus.
   const showItem = (id) => (/^fxr\d+$/.test(id) ? 'fx' + id.slice(3) : id);
@@ -22,24 +22,6 @@
       ...options.map(([v, text]) => el('option', { value: v, text })));
     s.value = value || '';
     return s;
-  }
-
-  /** Every setting of a node (no triggers), grouped as the descriptor groups them. */
-  function paramPanel(nodeId, d, ctx) {
-    const widgets = new Map();
-    const kids = [];
-    let group = null;
-    for (const p of d.params.filter((x) => x.type !== 'trigger')) {
-      if (p.group && p.group !== group) kids.push(el('span', { class: 'etch grp', text: p.group }));
-      group = p.group || group;
-      const w = control(p, (v) => ctx.setParam(nodeId, p.id, v));
-      widgets.set(p.id, w);
-      kids.push(w.root);
-    }
-    const root = el('div', { class: 'sel-controls' }, ...kids);
-    const refresh = () => { for (const [pid, w] of widgets) if (!w.isActive()) w.refresh(ctx.client.valueOf(nodeId, pid)); };
-    refresh();
-    return { root, refresh };
   }
 
   /** The rename dialog; open(id) for ch*, sub*, fx* / fxr* and out*. */
@@ -95,5 +77,22 @@
     return show[list][Number(m[2]) - 1] || null;
   }
 
-  global.HepLiveEdit = { typeSelect, paramPanel, renameDialog, itemOf, showItem };
+  /**
+   * How the console shows an item: { num, name } for ch*, sub*, fx* / fxr* and out*.
+   * A first-version show names its subgroups and buses by role.
+   */
+  function labelOf(show, id, t) {
+    const m = /^(ch|sub|fx|out)(\d+)$/.exec(showItem(id));
+    const item = itemOf(show, id);
+    if (!m || !item) return { num: id, name: id };
+    const n = Number(m[2]);
+    if (m[1] === 'ch') return { num: String(n), name: item.name || t('live.channel', { n }) };
+    if (m[1] === 'out') return { num: String(n), name: item.name || t('live.out', { n }) };
+    if (m[1] === 'sub') return { num: t('live.subName', { n }), name: item.name || (item.role ? t('live.subs.' + item.role) : t('live.subName', { n })) };
+    const type = L.busType(item);
+    const num = type === L.AUX ? t('live.auxName', { n }) : t('live.fxName', { n });
+    return { num, name: item.name || t('live.fx.' + (item.role && !item.type ? item.role : L.fxRole(n - 1, type))) };
+  }
+
+  global.HepLiveEdit = { typeSelect, renameDialog, itemOf, showItem, labelOf };
 })(typeof window !== 'undefined' ? window : globalThis);

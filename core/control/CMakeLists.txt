@@ -19,6 +19,7 @@ add_library(hep_control STATIC
     src/midi_json.cpp
     src/rig_store.cpp
     src/midi_service.cpp
+    src/audio_memory.cpp
     src/protocol_midi.cpp
 )
 add_library(hep::control ALIAS hep_control)

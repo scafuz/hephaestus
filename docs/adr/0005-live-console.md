@@ -17,8 +17,8 @@ and snapshots recalled with GO.
 
 The engine replaces a graph as a whole: every node of a new graph starts from
 scratch, so reverb tails stop and envelopes restart. A console touched during
-a show cannot work that way. A graph also holds at most 64 nodes, and a
-console made of generic blocks (gain, EQ, comp, pan, a mix per bus) would need
+a show cannot work that way. A graph also holds a bounded number of nodes
+(64 then, 320 now), and a console made of generic blocks (gain, EQ, comp, pan, a mix per bus) would need
 hundreds.
 
 ## Decision
@@ -30,9 +30,9 @@ effects:
 
 | Node | Role | I/O |
 |---|---|---|
-| `hep.strip` | input channel: trim, polarity, HPF, gate, compressor (internal or external key), 4-band EQ, pan, fader, mute | in: audio, key · out: main L/R, sub 1–4 L/R, FX send 1–4 L/R, direct |
+| `hep.strip` | input channel: trim, polarity, HPF, gate, compressor (internal or external key), 4-band EQ, pan, fader, mute | in: audio, key · out: main L/R, sub 1–S L/R, send 1–F L/R, direct (config `subs`, `sends`: 0–8, default 4) |
 | `hep.bus` | stereo bus: subgroup, FX return, main: compressor, 4-band EQ, balance, fader, mute | in: L/R (summed), key · out: to main L/R, direct L/R |
-| `hep.matrix` | rows (buses) × outputs: crosspoint levels, output level, delay, mute | in: rows · out: outputs |
+| `hep.matrix` | rows (buses, up to 18) × outputs: crosspoint levels, output level, delay, mute | in: rows · out: outputs |
 
 Every strip is wired to every subgroup, to main and to every FX engine once
 and for all; assigns, sends, faders, mutes and matrix crosspoints are
@@ -79,8 +79,8 @@ RIG; neither page links to the other. Releases ship one installer per app.
 
 `ui/live/` is a second page on the same engine and protocol, with the LIVE
 accent (plasma blue): header with the show, snapshot and GO; the strip bank;
-the selected channel (chain, compressor curve, EQ curve, sends, key); the
-matrix, sidechain and FX tabs. The RIG and LIVE headers link to each other.
+the strip editor in an overlay (phase 3); a drawer with the setup, matrix,
+sidechain and FX / aux tabs. The RIG and LIVE headers link to each other.
 Console nodes are hidden from the RIG block library.
 
 ## Phases
@@ -100,7 +100,23 @@ Console nodes are hidden from the RIG block library.
    Snapshots are recalled by the engine (`snapshot.recall`, MIDI actions
    `snapshot`, `snapshot.next`, `snapshot.prev`), which reads them from the
    `ui` object, so a foot controller works with no page open.
-3. USB inputs and outputs once the hardware is a USB audio device; the 800×600
+3. A flexible console (show `version` 2). A new show is empty (main,
+   limiter, matrix); the operator adds channels (up to 48), subgroups (up to
+   8) and buses (up to 8) in the Setup drawer. Each bus has a `type`: an FX
+   engine (reverb, delay, chorus) or `aux`, a monitor mix with no engine whose
+   sends start pre-fader and feed the return directly. Strips are built with
+   the console's subgroup and bus counts, the matrix has 2 + S + F rows. A
+   layout change is a rebuild (`HepLiveLayout.change`): node ids, strip
+   parameters, crosspoints (by row key), snapshot values and key routes move
+   with the item they belong to, so removing channel 1 moves channel 2 down
+   with its settings. Snapshots store only the parameters the console uses.
+   Graph limits grew to 320 nodes and 4096 connections for 48-channel shows.
+   Editing moves from a side panel to the RIG's block editor in an overlay,
+   with a chain bar (input, inserts, strip, key; bus engine and return) and
+   the controls folded by group; inserts are any mono RIG effect, up to four.
+   The engine remembers the last audio setup per device (`--audio-settings`,
+   `audio-live.json` for LIVE, `audio.json` for the RIG).
+4. USB inputs and outputs once the hardware is a USB audio device; the 800×600
    device screen; mobile.
 
 ## Consequences

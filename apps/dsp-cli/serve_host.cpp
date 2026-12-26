@@ -158,17 +158,21 @@ struct ServeHost::LoopFile {
 };
 
 ServeHost::ServeHost(const Args& args, Engine& engine, const GraphDesc& graph)
-    : args_(args), engine_(engine), initialGraph_(graph), systems_(audio_systems::create()),
+    : args_(args), memory_(args.text("audio-settings", control::AudioMemory::defaultFile().string())), engine_(engine), initialGraph_(graph), systems_(audio_systems::create()),
       system_(audio_systems::find(systems_, args.text("driver", ""))) {
     if (system_ == nullptr && !systems_.empty()) throw std::invalid_argument("unknown --driver '" + args.text("driver", "") + "'");
     if (args.has("play")) {
         loop_ = std::make_unique<LoopFile>(LoopFile{args.text("play", ""), offline::readWav(args.text("play", ""))});
         if (loop_->file.numFrames() == 0) throw std::runtime_error(loop_->path + ": no audio");
     }
-    control::AudioRequest request{args.text("device", ""), args.number("sr", 0.0), args.uint("block", 0, 0, 8192),
-                                  args.text("input-device", "")};
-    if (args.text("sim", "no") != "no") request.device = kSimulationUid;
-    Opened opened = open(request, true, {});
+    bool remembered = false;
+    control::AudioRequest request = startRequest(args, remembered);
+    Opened opened = open(request, !remembered, {});
+    if (!opened.backend && remembered) { // the interface used last time is not here: choose automatically
+        std::cerr << "serve: the last audio device is not available, choosing one\n";
+        request = {"", args.number("sr", 0.0), args.uint("block", 0, 0, 8192), ""};
+        opened = open(request, true, {});
+    }
     if (!opened.backend && request.device != kSimulationUid) {
         std::cerr << "serve: no usable audio device, running simulated: choose one in the editor (Audio)\n";
         std::vector<Diagnostic> notes;
@@ -181,6 +185,41 @@ ServeHost::ServeHost(const Args& args, Engine& engine, const GraphDesc& graph)
     backend_ = std::move(opened.backend);
     current_ = request;
     current_.bufferFrames = backend_->spec().maxBlockFrames;
+}
+
+control::AudioRequest ServeHost::startRequest(const Args& args, bool& remembered) const {
+    control::AudioRequest request{args.text("device", ""), args.number("sr", 0.0), args.uint("block", 0, 0, 8192),
+                                  args.text("input-device", "")};
+    remembered = false;
+    if (args.text("sim", "no") != "no") {
+        request.device = kSimulationUid;
+        return request;
+    }
+    if (!request.device.empty() || args.has("play")) return request;
+    const auto last = memory_.last();
+    if (!last) return request;
+    remembered = true;
+    return {last->device, request.sampleRate > 0.0 ? request.sampleRate : last->sampleRate,
+            request.bufferFrames > 0 ? request.bufferFrames : last->bufferFrames, last->inputDevice};
+}
+
+control::AudioRequest ServeHost::withRemembered(control::AudioRequest request) const {
+    if (request.sampleRate > 0.0 || request.bufferFrames > 0) return request;
+    const auto saved = memory_.forDevice(request.device);
+    if (!saved || saved->inputDevice != request.inputDevice) return request;
+    request.sampleRate = saved->sampleRate;
+    request.bufferFrames = saved->bufferFrames;
+    return request;
+}
+
+// The simulation and a file playing into the inputs are never remembered: a
+// restart with the interface plugged in must not open them instead.
+void ServeHost::remember(const control::AudioRequest& request) {
+    if (request.device == kSimulationUid || loop_ != nullptr) return;
+    const auto spec = backend_->spec();
+    if (!memory_.remember({request.device, request.inputDevice, spec.sampleRate, spec.maxBlockFrames})) {
+        std::cerr << "serve: could not save the audio setup\n";
+    }
 }
 
 ServeHost::~ServeHost() {
@@ -288,7 +327,7 @@ void ServeHost::runSimulation(const control::AudioRequest& like, std::vector<Dia
 }
 
 control::AudioSwitch ServeHost::select(const control::AudioRequest& request) {
-    control::AudioRequest wanted = request;
+    control::AudioRequest wanted = withRemembered(request);
     if (wanted.bufferFrames == 0) wanted.bufferFrames = current_.bufferFrames; // keep the current size
     control::AudioRequest previous = current_;
     previous.sampleRate = backend_->spec().sampleRate; // reopen exactly what ran, not the preference
@@ -302,7 +341,10 @@ control::AudioSwitch ServeHost::select(const control::AudioRequest& request) {
         if (opened.backend) {
             std::vector<Diagnostic> notes = opened.backend->notes();
             const std::string failed = adopt(std::move(opened.backend), wanted, false);
-            if (failed.empty()) return {true, {}, {}, std::move(notes), true};
+            if (failed.empty()) {
+                remember(wanted);
+                return {true, {}, {}, std::move(notes), true};
+            }
             errors.push_back({Severity::Error, "/device", "cannot start the stream: " + failed});
         }
         // Back to what was running; if even that is gone, to the simulation.

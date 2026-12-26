@@ -4,11 +4,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../../live/js/live-model.js');
 const S = require('../../live/js/live-show.js');
+const Y = require('../../live/js/live-layout.js');
+
+// 8 channels on 8 inputs, 4 subgroups, 4 buses: the strip ports of a full first-version console.
+function console8() {
+  let show = Y.addChannels(L.defaultShow({ inputs: 8, outputs: 2 }), [0, 1, 2, 3, 4, 5, 6, 7]);
+  for (let k = 0; k < 4; ++k) show = Y.addSub(show);
+  for (const type of ['hep.reverb', 'hep.reverb', 'hep.delay', 'hep.delay']) show = Y.addBus(show, type);
+  return show;
+}
 
 const conn = (g, from, to) => g.connections.some((c) => c.from === from && c.to === to);
 
 test('a key source wires the source direct out into the compressor key', () => {
-  const show = S.setKey(L.defaultShow({ inputs: 8, outputs: 2 }), 'ch3', 'ch1');
+  const show = S.setKey(console8(), 'ch3', 'ch1');
   assert.equal(show.channels[2].key, 'ch1');
   const g = L.buildGraph(show);
   assert.ok(conn(g, 'ch1:18', 'ch3:1'));
@@ -17,7 +26,7 @@ test('a key source wires the source direct out into the compressor key', () => {
 });
 
 test('a channel never keys itself and unknown sources are ignored', () => {
-  const show = L.defaultShow({ inputs: 8, outputs: 2 });
+  const show = console8();
   assert.throws(() => S.setKey(show, 'ch2', 'ch2'));
   assert.throws(() => S.setKey(show, 'ch2', 'ch99'));
   const cleared = S.setKey(S.setKey(show, 'ch2', 'ch1'), 'ch2', null);
@@ -26,30 +35,41 @@ test('a channel never keys itself and unknown sources are ignored', () => {
 });
 
 test('inserts sit between the input and the channel, in order', () => {
-  const show = S.setInserts(L.defaultShow({ inputs: 8, outputs: 2 }), 0, ['hep.feedback', 'hep.drive']);
+  const show = S.setInserts(console8(), 0, ['hep.feedback', 'hep.drive']);
   const g = L.buildGraph(show);
   assert.ok(conn(g, 'in:0', 'ch1_i1:0'));
   assert.ok(conn(g, 'ch1_i1:0', 'ch1_i2:0'));
   assert.ok(conn(g, 'ch1_i2:0', 'ch1:0'));
   assert.ok(!conn(g, 'in:0', 'ch1:0'));
   assert.equal(g.nodes.find((n) => n.id === 'ch1_i2').type, 'hep.drive');
-  assert.throws(() => S.setInserts(show, 0, ['hep.reverb']), /insert/);
-  assert.throws(() => S.setInserts(show, 0, ['hep.eq', 'hep.eq', 'hep.eq']));
+  assert.throws(() => S.setInserts(show, 0, ['hep.synth']), /insert/);
+  assert.throws(() => S.setInserts(show, 0, ['hep.eq', 'hep.eq', 'hep.eq', 'hep.eq', 'hep.eq']));
 });
 
 test('an FX engine can change type; it stays stereo and wet only', () => {
-  const show = S.setFxType(L.defaultShow({ inputs: 8, outputs: 2 }), 1, 'hep.chorus');
+  const show = S.setFxType(console8(), 1, 'hep.chorus');
   const fx = L.buildGraph(show).nodes.find((n) => n.id === 'fx2');
   assert.equal(fx.type, 'hep.chorus');
   assert.deepEqual(fx.config, { channels: 2 });
   assert.equal(fx.params.mix, 100);
-  assert.equal(show.fx[1].role, 'chorus', 'the default name follows the engine');
-  assert.equal(S.setFxType(show, 1, 'hep.reverb').fx[1].role, 'plate', 'back to its own engine, back to its own name');
+  assert.equal(show.fx[1].type, 'hep.chorus');
+  const aux = L.buildGraph(S.setFxType(show, 1, 'aux'));
+  assert.ok(!aux.nodes.some((n) => n.id === 'fx2'), 'an aux bus runs no engine');
+  assert.ok(conn(aux, 'ch1:12', 'fxr2:0'));
   assert.throws(() => S.setFxType(show, 1, 'hep.amp'));
 });
 
+test('a channel is patched to another input, or to none', () => {
+  const show = console8();
+  assert.equal(S.setInput(show, 2, 7).channels[2].input, 7);
+  assert.equal(S.setInput(show, 2, null).channels[2].input, null);
+  assert.ok(!L.buildGraph(S.setInput(show, 2, null)).connections.some((c) => c.to === 'ch3:0'));
+  assert.throws(() => S.setInput(show, 2, 8), /input/);
+  assert.throws(() => S.setInput(show, 9, 0), /channel/);
+});
+
 test('reshape keeps the values of nodes that stay, drops those that change type', () => {
-  const show = L.defaultShow({ inputs: 8, outputs: 2 });
+  const show = console8();
   const g = L.buildGraph(show, { ch1: { fader: -6 }, fx2: { decay: 3 } });
   const next = L.reshape(g, S.setFxType(show, 1, 'hep.delay'), { ch3: { comp_key: 1 } });
   assert.equal(next.nodes.find((n) => n.id === 'ch1').params.fader, -6);
@@ -58,7 +78,7 @@ test('reshape keeps the values of nodes that stay, drops those that change type'
 });
 
 test('names and colours change without touching the rest', () => {
-  const show = L.defaultShow({ inputs: 8, outputs: 2 });
+  const show = console8();
   const named = S.rename(show, 'ch2', { name: '  Vox lead ', color: '#42d4ff' });
   assert.equal(named.channels[1].name, 'Vox lead');
   assert.equal(named.channels[1].color, '#42d4ff');

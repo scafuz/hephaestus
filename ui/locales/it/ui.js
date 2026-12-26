@@ -219,6 +219,7 @@
         slotCopy: 'Impostazione {slot} (copia di {from}: modificala per confrontare)',
         reset: 'Reset modello',
         resetTitle: 'Riporta al default tutti i parametri tranne il modello',
+        mainGroup: 'Ingresso',
         close: 'Chiudi',
         sub: '{id} · {type} v{version} · {channels} · IN {peak} · CPU {cpu} µs',
         cpuShare: '({pct} % max)',
@@ -276,6 +277,7 @@
           foot: 'GR {gr} dB · soglia {threshold} dB',
         },
         eq: { title: 'Risposta 20 Hz–20 kHz · ±12 dB', foot: 'fase minima · nessuna latenza' },
+        console: { title: 'Passa-alto ed EQ · 20 Hz–20 kHz · ±12 dB', foot: 'gate {gate} dB · compressore {gr} dB' },
         geq: { title: 'Risposta 20 Hz–20 kHz · {n} bande · ±12 dB', foot: 'livello {level} dB · fase minima · nessuna latenza' },
         wah: { title: 'Filtro passa-banda · {mode}', foot: 'centro {centre} · Q {q}' },
         phaser: {

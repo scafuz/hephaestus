@@ -8,9 +8,10 @@ namespace hep {
 // leaves room for multi-out plugin variants.
 inline constexpr std::uint32_t kMaxGraphPorts = 64;
 // Bounds on a graph document (also limits what a UI client can make the control
-// thread compile). The UI shows nodes against this budget.
-inline constexpr std::uint32_t kMaxGraphNodes = 64;
-inline constexpr std::uint32_t kMaxGraphConnections = 1024;
+// thread compile). The UI shows nodes against this budget. A LIVE console of
+// 48 channels with 4 inserts each, 8 subgroups and 8 buses needs 275.
+inline constexpr std::uint32_t kMaxGraphNodes = 320;
+inline constexpr std::uint32_t kMaxGraphConnections = 4096;
 
 // Non-RT preparation parameters. Every node must work at any sample rate
 // (plugin hosts choose it) and any block size up to maxBlockFrames.

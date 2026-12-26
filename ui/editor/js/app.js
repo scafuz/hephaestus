@@ -18,7 +18,7 @@
   const G = window.HepGraph;
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 6000;
-  const MAX_NODES = 64;
+  const MAX_NODES = 320; // kMaxGraphNodes
 
   const query = new URLSearchParams(location.search);
   const DEFAULT_ADDRESS = '127.0.0.1:8787';

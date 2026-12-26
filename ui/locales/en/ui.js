@@ -220,6 +220,7 @@
         slotCopy: 'Setting {slot} (a copy of {from}: change it to compare)',
         reset: 'Reset model',
         resetTitle: 'Every parameter but the model back to its default',
+        mainGroup: 'Input',
         close: 'Close',
         sub: '{id} · {type} v{version} · {channels} · IN {peak} · CPU {cpu} µs',
         cpuShare: '({pct} % max)',
@@ -277,6 +278,7 @@
           foot: 'GR {gr} dB · threshold {threshold} dB',
         },
         eq: { title: 'Response 20 Hz–20 kHz · ±12 dB', foot: 'minimum phase · no latency' },
+        console: { title: 'High-pass and EQ · 20 Hz–20 kHz · ±12 dB', foot: 'gate {gate} dB · compressor {gr} dB' },
         geq: { title: 'Response 20 Hz–20 kHz · {n} bands · ±12 dB', foot: 'level {level} dB · minimum phase · no latency' },
         wah: { title: 'Band-pass filter · {mode}', foot: 'centre {centre} · Q {q}' },
         phaser: {

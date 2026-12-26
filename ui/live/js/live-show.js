@@ -1,6 +1,6 @@
 /*
  * Editing a LIVE show (docs/adr/0005-live-console.md): names and colours,
- * sidechain key sources, channel inserts and the FX engines. Names and colours
+ * sidechain key sources, channel inputs and inserts, and what each bus runs. Names and colours
  * only change the graph's "ui" object; keys, inserts and engines change the
  * wiring, so the page rebuilds the console with HepLiveModel.reshape.
  * Pure: every function returns a new show and throws on a bad request.
@@ -58,14 +58,21 @@
     return withItem(show, 'channels', channel, { inserts: [...inserts] });
   }
 
-  /** The engine of an FX bus (index 0..3). */
+  /** What a bus runs: an FX engine, or 'aux' (a monitor or aux mix). Its default name follows. */
   function setFxType(show, index, type) {
     if (index < 0 || index >= show.fx.length) throw new Error('unknown FX bus');
-    if (!L.FX_TYPES[type]) throw new Error('not an FX engine: ' + type);
-    return withItem(show, 'fx', index, { type, role: L.fxRole(index, type) });
+    if (!L.BUS_TYPES.includes(type)) throw new Error('not an FX engine: ' + type);
+    return withItem(show, 'fx', index, { type, role: undefined });
   }
 
-  const api = { MAX_NAME, rename, setKey, setInserts, setFxType };
+  /** The interface input a channel listens to; null = none. */
+  function setInput(show, channel, input) {
+    if (channel < 0 || channel >= show.channels.length) throw new Error('unknown channel');
+    if (input !== null && !(Number.isInteger(input) && input >= 0 && input < show.io.inputs)) throw new Error('no such input ' + input);
+    return withItem(show, 'channels', channel, { input });
+  }
+
+  const api = { MAX_NAME, rename, setKey, setInserts, setFxType, setInput };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveShow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

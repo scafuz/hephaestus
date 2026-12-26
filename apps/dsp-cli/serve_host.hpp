@@ -8,6 +8,7 @@
 
 #include "hep/audio_systems/audio_systems.hpp"
 #include "hep/control/audio_host.hpp"
+#include "hep/control/audio_memory.hpp"
 #include "hep/control/protocol.hpp"
 #include "hep/control/telemetry_json.hpp"
 
@@ -87,8 +88,14 @@ private:
     audio::AudioSystem* ownerOf(const std::string& uid);
     std::uint32_t graphInputs() const;
     std::uint32_t graphOutputs() const;
+    // The request to open at start: the command line's, else the last setup the user chose.
+    control::AudioRequest startRequest(const Args& args, bool& remembered) const;
+    // A device chosen in the UI without rate and buffer gets the setup it had last time.
+    control::AudioRequest withRemembered(control::AudioRequest request) const;
+    void remember(const control::AudioRequest& request);
 
     Args args_;
+    control::AudioMemory memory_; // --audio-settings (default <config>/audio.json)
     Engine& engine_;
     GraphDesc initialGraph_;
     control::ControlPlane* plane_ = nullptr;

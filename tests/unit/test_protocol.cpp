@@ -158,7 +158,7 @@ TEST(SessionToken, IsRandomHexAndCheckedExactly) {
 
 TEST_F(Fixture, OversizedGraphsAreRejected) {
     std::string nodes;
-    for (int i = 0; i < 65; ++i) nodes += std::string(i ? "," : "") + R"({"id":"g)" + std::to_string(i) + R"(","type":"hep.gain"})";
+    for (int i = 0; i < 321; ++i) nodes += std::string(i ? "," : "") + R"({"id":"g)" + std::to_string(i) + R"(","type":"hep.gain"})";
     const auto out = handler.handle(R"({"type":"graph.load","id":1,"graph":{"version":1,"io":{"inputs":1,"outputs":1},"nodes":[)" +
                                     nodes + R"(],"connections":[]}})");
     EXPECT_EQ(only(out)["code"], "invalid_graph");

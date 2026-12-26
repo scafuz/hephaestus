@@ -26,12 +26,18 @@
   const I18n = global.HepI18n;
   const T = (key, vars) => I18n.t('viz.' + key, vars);
   const fmt = (v, d) => I18n.num(v, d === undefined ? 1 : d);
+  // Same as the inspector's, which the LIVE page does not load.
+  const noteName = (midi) => {
+    const n = Math.round(midi);
+    return I18n.t('notes.names').split(' ')[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+  };
   const fmtHz = (f) => (f >= 1000 ? fmt(f / 1000, 1) + ' kHz' : Math.round(f) + ' Hz');
 
   const kindOf = (type) => ({
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.geq': 'geq', 'hep.geq_bass': 'geq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
     'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.nam': 'nam', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch', 'hep.synth': 'synth',
+    'hep.strip': 'console', 'hep.bus': 'console',
   })[type] || 'none';
 
   function responseGrid() {
@@ -83,6 +89,22 @@
   function eqScene(c) {
     const s = responseScene(M.eqResponse(c.p, RESPONSE_POINTS));
     return Object.assign(s, { title: T('eq.title'), foot: T('eq.foot') });
+  }
+
+  // Console strips and buses: their high-pass and EQ, as hep.eq bands (the EQ switch silences the bands).
+  const CONSOLE_EQ = { low_freq: 'eq_low_freq', low_gain: 'eq_low_gain', mid1_freq: 'eq_lmid_freq', mid1_q: 'eq_lmid_q', mid1_gain: 'eq_lmid_gain',
+    mid2_freq: 'eq_hmid_freq', mid2_q: 'eq_hmid_q', mid2_gain: 'eq_hmid_gain', high_freq: 'eq_high_freq', high_gain: 'eq_high_gain' };
+  function consoleScene(c) {
+    const on = c.p('eq', 1) >= 0.5;
+    const p = (id, fallback) => {
+      if (id === 'hpf') return c.p('hpf', 20);
+      const own = CONSOLE_EQ[id];
+      if (!own) return id === 'lpf' ? 20000 : id.endsWith('_gain') || id === 'output' ? 0 : fallback;
+      return !on && own.endsWith('_gain') ? 0 : c.p(own, fallback);
+    };
+    const s = responseScene(M.eqResponse(p, RESPONSE_POINTS));
+    const m = (c.tele && c.tele.meters) || {};
+    return Object.assign(s, { title: T('console.title'), foot: T('console.foot', { gate: fmt(m.gate || 0), gr: fmt(m.gr || 0) }) });
   }
 
   function geqScene(c) {
@@ -225,7 +247,7 @@
     const cents = c.tele ? c.tele.meters.cents || 0 : 0;
     const ok = midi >= 0;
     return {
-      big: ok ? global.HepInspector.noteName(midi) : '—', cents: ok ? cents : null,
+      big: ok ? noteName(midi) : '—', cents: ok ? cents : null,
       title: T('tuner.title'), foot: ok ? T('tuner.foot', { hz: fmt(c.tele.meters.freq || 0), cents: (cents > 0 ? '+' : '') + fmt(cents) }) : T('tuner.noSignal'),
     };
   }
@@ -245,7 +267,7 @@
     const line = path(pts.map((p) => [x(p.t), y(p.level)]));
     const midi = c.tele ? c.tele.meters.midi : -1;
     const env = c.tele ? c.tele.meters.env || 0 : 0;
-    const note = midi >= 0 ? global.HepInspector.noteName(midi) : '—';
+    const note = midi >= 0 ? noteName(midi) : '—';
     return {
       grid: boxGrid(0), line, fill: `${line} L${x(span).toFixed(1)} ${y(0)} L${x(0)} ${y(0)} Z`,
       dot: midi >= 0 ? [x(pts[1].t), y(env)] : null,
@@ -256,7 +278,7 @@
     };
   }
 
-  const SCENES = { synth: synthScene, dyn: dynScene, eq: eqScene, geq: geqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  const SCENES = { console: consoleScene, synth: synthScene, dyn: dynScene, eq: eqScene, geq: geqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

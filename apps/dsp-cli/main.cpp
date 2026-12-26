@@ -63,6 +63,8 @@ presets: --presets DIR (serve) selects the user's block presets folder (default:
 rigs: --rigs DIR (serve) selects the rig library that MIDI program changes recall (default: next to the presets)
 midi: serve listens to every MIDI input port; --midi-settings FILE selects the ports and mappings file
   (default: midi.json in the user's config folder; edited from the editor's MIDI panel, see docs/midi.md)
+audio: serve remembers the last device, rate and buffer chosen in the UI and reopens them at start when no
+  --device/--sim/--play is given; --audio-settings FILE selects that file (default: audio.json in the config folder)
 exit codes: 0 ok, 1 invalid graph / failed check, 2 usage or I/O error
 )";
 }

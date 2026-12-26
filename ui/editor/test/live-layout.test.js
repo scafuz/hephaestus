@@ -1,0 +1,104 @@
+'use strict';
+// Run: node --test ui/editor/test/*.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../../live/js/live-model.js');
+const Y = require('../../live/js/live-layout.js');
+
+const empty = () => L.defaultShow({ inputs: 8, outputs: 2 });
+const nodeOf = (g, id) => g.nodes.find((n) => n.id === id);
+
+test('channels are added on the inputs chosen, with their own colours', () => {
+  const show = Y.addChannels(empty(), [0, 1, 5]);
+  assert.deepEqual(show.channels.map((c) => c.input), [0, 1, 5]);
+  assert.notEqual(show.channels[0].color, show.channels[1].color);
+  assert.deepEqual(Y.addChannels(show, [null]).channels[3].input, null, 'a channel may have no input yet');
+  assert.throws(() => Y.addChannels(empty(), [9]), /input/);
+  const full = Y.addChannels(empty(), Array.from({ length: L.MAX_CHANNELS }, () => null));
+  assert.throws(() => Y.addChannels(full, [0]), /channels/);
+});
+
+test('subgroups and FX or aux buses are added up to the console size', () => {
+  let show = empty();
+  for (let k = 0; k < L.MAX_SUBS; ++k) show = Y.addSub(show);
+  assert.throws(() => Y.addSub(show), /subgroups/);
+  show = Y.addBus(show, 'hep.reverb');
+  show = Y.addBus(show, 'aux');
+  assert.deepEqual(show.fx.map((f) => f.type), ['hep.reverb', 'aux']);
+  assert.throws(() => Y.addBus(show, 'hep.amp'), /engine/);
+});
+
+test('a change of layout keeps every value, and an aux bus starts pre-fader', () => {
+  const show = Y.addChannels(empty(), [0, 1]);
+  const g = L.buildGraph(show, { ch2: { fader: -12 } });
+  const next = Y.change(g, Y.addBus(show, 'aux'));
+  assert.equal(nodeOf(next, 'ch2').params.fader, -12);
+  assert.equal(nodeOf(next, 'ch1').params.send1_pre, 1, 'monitor mixes follow the musician, not the fader');
+  assert.deepEqual(nodeOf(next, 'ch1').config, { subs: 0, sends: 1 });
+});
+
+test('adding a subgroup moves the FX rows of the matrix without losing a crosspoint', () => {
+  const show = Y.addBus(Y.addChannels(empty(), [0]), 'hep.reverb');
+  const g = L.buildGraph(show, { mtx: { x_3_2: -3 } }); // row 3 = fx1 → out 2
+  const next = Y.change(g, Y.addSub(show));
+  assert.equal(nodeOf(next, 'mtx').params.x_4_2, -3, 'fx1 is row 4 now');
+  assert.equal(nodeOf(next, 'mtx').params.x_3_2, undefined);
+});
+
+test('removing a channel moves the next ones down with their values, inserts, keys and snapshots', () => {
+  let show = Y.addChannels(empty(), [0, 1, 2]);
+  show = Object.assign({}, show, {
+    channels: show.channels.map((c, i) => (i === 2 ? Object.assign({}, c, { inserts: ['hep.eq'], key: 'ch2' }) : i === 1 ? Object.assign({}, c, { key: 'ch1' }) : c)),
+    snapshots: [{ name: 'A', values: { ch1: { fader: -1 }, ch3: { fader: -3 }, ch3_i1: { low_gain: 2 } } }],
+  });
+  const g = L.buildGraph(show, { ch1: { fader: -1 }, ch3: { fader: -3 }, ch3_i1: { low_gain: 2 } });
+  const result = Y.removeChannel(g, show, 0);
+  const s = L.showOf(result);
+  assert.equal(s.channels.length, 2);
+  assert.equal(nodeOf(result, 'ch2').params.fader, -3);
+  assert.equal(nodeOf(result, 'ch2_i1').params.low_gain, 2);
+  assert.equal(nodeOf(result, 'ch3'), undefined);
+  assert.equal(s.channels[0].key, null, 'its key source is gone');
+  assert.equal(s.channels[1].key, 'ch1', 'keys follow the channels they name');
+  assert.deepEqual(s.snapshots[0].values, { ch2: { fader: -3 }, ch2_i1: { low_gain: 2 } });
+});
+
+test('removing a bus drops its sends and moves the next ones, in the graph and the snapshots', () => {
+  let show = Y.addChannels(empty(), [0]);
+  show = Y.addBus(Y.addBus(Y.addBus(show, 'hep.reverb'), 'hep.delay'), 'aux');
+  show = Object.assign({}, show, { snapshots: [{ name: 'A', values: { ch1: { send2: -5, send3: -7, send3_pre: 1 }, mtx: { x_5_1: -2 } } }] });
+  const g = L.buildGraph(show, { ch1: { send2: -5, send3: -7, send3_pre: 1 }, fxr3: { fader: -4 }, mtx: { x_5_1: -2, x_4_1: -9 } });
+  const result = Y.removeBus(g, show, 1); // the delay
+  const s = L.showOf(result);
+  assert.deepEqual(s.fx.map((f) => f.type), ['hep.reverb', 'aux']);
+  const ch1 = nodeOf(result, 'ch1').params;
+  assert.equal(ch1.send2, -7, 'the aux send moved down');
+  assert.equal(ch1.send2_pre, 1);
+  assert.equal(ch1.send3, undefined);
+  assert.equal(nodeOf(result, 'fxr2').params.fader, -4);
+  assert.equal(nodeOf(result, 'fx2'), undefined, 'the aux bus has no engine');
+  assert.equal(nodeOf(result, 'mtx').params.x_4_1, -2, 'aux row moved up');
+  assert.deepEqual(s.snapshots[0].values.ch1, { send2: -7, send2_pre: 1 });
+  assert.deepEqual(s.snapshots[0].values.mtx, { x_4_1: -2 });
+});
+
+test('removing a subgroup clears the keys and assigns that pointed at it', () => {
+  let show = Y.addSub(Y.addSub(Y.addChannels(empty(), [0])));
+  const g = L.buildGraph(show, { ch1: { sub1: 1, sub2: 1 }, sub2: { fader: -2 } });
+  const result = Y.removeSub(g, show, 0);
+  assert.equal(nodeOf(result, 'ch1').params.sub1, 1, 'sub 2 is sub 1 now');
+  assert.equal(nodeOf(result, 'ch1').params.sub2, undefined);
+  assert.equal(nodeOf(result, 'sub1').params.fader, -2);
+});
+
+test('removing an insert moves the next ones up with their settings', () => {
+  let show = Y.addChannels(empty(), [0]);
+  show = Object.assign({}, show, { channels: [Object.assign({}, show.channels[0], { inserts: ['hep.drive', 'hep.eq', 'hep.comp'] })] });
+  const g = L.buildGraph(show, { ch1_i1: { drive: 7 }, ch1_i2: { low_gain: 3 }, ch1_i3: { threshold: -20 } });
+  const result = Y.removeInsert(g, show, 0, 0);
+  assert.deepEqual(L.showOf(result).channels[0].inserts, ['hep.eq', 'hep.comp']);
+  assert.equal(nodeOf(result, 'ch1_i1').params.low_gain, 3);
+  assert.equal(nodeOf(result, 'ch1_i2').params.threshold, -20);
+  assert.equal(nodeOf(result, 'ch1_i3'), undefined);
+  assert.ok(result.connections.some((c) => c.from === 'in:0' && c.to === 'ch1_i1:0'));
+});

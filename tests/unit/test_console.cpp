@@ -85,17 +85,48 @@ TEST(Console, NodesAreRegisteredInTheConsoleCategory) {
     }
     auto strip = registry.create(StripNode::kTypeId, {});
     EXPECT_EQ(strip->descriptor().numInputs, 2u);
-    EXPECT_EQ(strip->descriptor().numOutputs, StripNode::kNumOutputs);
+    EXPECT_EQ(strip->descriptor().numOutputs, 19u); // main, 4 subs, 4 sends (stereo), direct
+}
+
+TEST(Console, AStripHasTheSubsAndSendsOfItsConsole) {
+    const auto registry = NodeRegistry::withBuiltins();
+    auto node = registry.create(StripNode::kTypeId, {{"subs", 8.0}, {"sends", 2.0}});
+    auto& strip = static_cast<StripNode&>(*node);
+    EXPECT_EQ(strip.descriptor().numOutputs, 2u + 16u + 4u + 1u);
+    EXPECT_EQ(strip.subLeft(7), 16u);
+    EXPECT_EQ(strip.sendLeft(1), 20u);
+    EXPECT_EQ(strip.directPort(), 22u);
+    // The parameters do not depend on the size: a snapshot fits any console.
+    const auto small = registry.create(StripNode::kTypeId, {{"subs", 0.0}, {"sends", 0.0}});
+    EXPECT_EQ(small->descriptor().params.size(), strip.descriptor().params.size());
+    EXPECT_EQ(small->descriptor().numOutputs, 3u);
+    EXPECT_TRUE(strip.descriptor().findParam("sub8").has_value());
+    EXPECT_TRUE(strip.descriptor().findParam("send8_pre").has_value());
+    EXPECT_THROW(registry.create(StripNode::kTypeId, {{"subs", 9.0}}), std::invalid_argument);
+    EXPECT_THROW(registry.create(StripNode::kTypeId, {{"sends", 9.0}}), std::invalid_argument);
+}
+
+TEST(Console, TheLastSubAndSendOfALargeConsoleCarrySignal) {
+    const auto registry = NodeRegistry::withBuiltins();
+    auto node = registry.create(StripNode::kTypeId, {{"subs", 8.0}, {"sends", 8.0}});
+    auto& strip = static_cast<StripNode&>(*node);
+    initNode(strip);
+    setById(strip, "sub8", 1.0);
+    setById(strip, "send8", 0.0);
+    const auto out = run(strip, 0.3, sine(1000.0, 0.25), silence());
+    EXPECT_NEAR(tailRms(out[strip.subLeft(7)]), kSineRms * kCentre, 1e-3);
+    EXPECT_NEAR(tailRms(out[strip.sendLeft(7)]), kSineRms * kCentre, 1e-3);
+    EXPECT_NEAR(tailRms(out[strip.directPort()]), kSineRms, 1e-3);
 }
 
 TEST_F(StripTest, CentredChannelReachesMainAtMinusThreeDb) {
     const auto out = play();
     EXPECT_NEAR(tailRms(out[StripNode::kOutMainL]), kSineRms * kCentre, 1e-3);
     EXPECT_NEAR(tailRms(out[StripNode::kOutMainR]), kSineRms * kCentre, 1e-3);
-    EXPECT_NEAR(tailRms(out[StripNode::kOutDirect]), kSineRms, 1e-3);
+    EXPECT_NEAR(tailRms(out[strip.directPort()]), kSineRms, 1e-3);
     for (std::uint32_t k = 0; k < 4; ++k) {
-        EXPECT_LT(tailRms(out[StripNode::subLeft(k)]), 1e-6) << "sub " << k << " not assigned";
-        EXPECT_LT(tailRms(out[StripNode::sendLeft(k)]), 1e-6) << "send " << k << " off";
+        EXPECT_LT(tailRms(out[strip.subLeft(k)]), 1e-6) << "sub " << k << " not assigned";
+        EXPECT_LT(tailRms(out[strip.sendLeft(k)]), 1e-6) << "send " << k << " off";
     }
     EXPECT_NEAR(strip.meter(StripNode::kMeterPost), db(0.25), 0.2);
 }
@@ -109,7 +140,7 @@ TEST_F(StripTest, FaderMuteAndPan) {
     setById(strip, "mute", 1.0);
     auto muted = play();
     EXPECT_LT(tailRms(muted[StripNode::kOutMainL]), 1e-6);
-    EXPECT_NEAR(tailRms(muted[StripNode::kOutDirect]), kSineRms, 1e-3) << "keys still hear a muted channel";
+    EXPECT_NEAR(tailRms(muted[strip.directPort()]), kSineRms, 1e-3) << "keys still hear a muted channel";
     setById(strip, "mute", 0.0);
     setById(strip, "cut", 1.0);
     EXPECT_LT(tailRms(play()[StripNode::kOutMainL]), 1e-6) << "solo cut silences like a mute";
@@ -125,9 +156,9 @@ TEST_F(StripTest, AssignsRouteToSubgroupsAndMain) {
     setById(strip, "main", 0.0);
     const auto out = play();
     EXPECT_LT(tailRms(out[StripNode::kOutMainL]), 1e-6);
-    EXPECT_NEAR(tailRms(out[StripNode::subLeft(1)]), kSineRms * kCentre, 1e-3);
-    EXPECT_NEAR(tailRms(out[StripNode::subLeft(1) + 1]), kSineRms * kCentre, 1e-3);
-    EXPECT_LT(tailRms(out[StripNode::subLeft(0)]), 1e-6);
+    EXPECT_NEAR(tailRms(out[strip.subLeft(1)]), kSineRms * kCentre, 1e-3);
+    EXPECT_NEAR(tailRms(out[strip.subLeft(1) + 1]), kSineRms * kCentre, 1e-3);
+    EXPECT_LT(tailRms(out[strip.subLeft(0)]), 1e-6);
 }
 
 TEST_F(StripTest, PostSendsFollowTheFaderPreSendsDoNot) {
@@ -136,33 +167,33 @@ TEST_F(StripTest, PostSendsFollowTheFaderPreSendsDoNot) {
     setById(strip, "send3_pre", 1.0);
     setById(strip, "fader", -90.0);
     const auto out = play();
-    EXPECT_LT(tailRms(out[StripNode::sendLeft(0)]), 1e-6) << "post-fader send, fader down";
-    EXPECT_NEAR(db(tailRms(out[StripNode::sendLeft(2)]) / (kSineRms * kCentre)), -6.0, 0.1) << "pre-fader send";
+    EXPECT_LT(tailRms(out[strip.sendLeft(0)]), 1e-6) << "post-fader send, fader down";
+    EXPECT_NEAR(db(tailRms(out[strip.sendLeft(2)]) / (kSineRms * kCentre)), -6.0, 0.1) << "pre-fader send";
     setById(strip, "fader", 0.0);
-    EXPECT_NEAR(tailRms(play()[StripNode::sendLeft(0)]), kSineRms * kCentre, 1e-3);
+    EXPECT_NEAR(tailRms(play()[strip.sendLeft(0)]), kSineRms * kCentre, 1e-3);
 }
 
 TEST_F(StripTest, TrimPolarityAndHighPass) {
     setById(strip, "trim", 6.0);
-    EXPECT_NEAR(db(tailRms(play()[StripNode::kOutDirect]) / kSineRms), 6.0, 0.1);
+    EXPECT_NEAR(db(tailRms(play()[strip.directPort()]) / kSineRms), 6.0, 0.1);
     setById(strip, "trim", 0.0);
     setById(strip, "phase", 1.0);
     auto out = run(strip, 0.2, sine(1000.0, 0.25), silence());
-    const auto& d = out[StripNode::kOutDirect];
+    const auto& d = out[strip.directPort()];
     EXPECT_NEAR(d.back(), -sine(1000.0, 0.25)(d.size() - 1), 1e-4);
     setById(strip, "phase", 0.0);
     setById(strip, "hpf", 120.0);
-    EXPECT_LT(db(tailRms(play(0.25, 30.0)[StripNode::kOutDirect]) / kSineRms), -18.0);
-    EXPECT_NEAR(db(tailRms(play(0.25, 2000.0)[StripNode::kOutDirect]) / kSineRms), 0.0, 0.2);
+    EXPECT_LT(db(tailRms(play(0.25, 30.0)[strip.directPort()]) / kSineRms), -18.0);
+    EXPECT_NEAR(db(tailRms(play(0.25, 2000.0)[strip.directPort()]) / kSineRms), 0.0, 0.2);
 }
 
 TEST_F(StripTest, GateClosesBelowItsThreshold) {
     setById(strip, "gate", 1.0);
     setById(strip, "gate_thr", -30.0);
     setById(strip, "gate_range", 40.0);
-    EXPECT_NEAR(db(tailRms(play(0.01)[StripNode::kOutDirect]) / (0.01 / std::numbers::sqrt2)), -40.0, 1.0); // −40 dBFS
+    EXPECT_NEAR(db(tailRms(play(0.01)[strip.directPort()]) / (0.01 / std::numbers::sqrt2)), -40.0, 1.0); // −40 dBFS
     EXPECT_NEAR(strip.meter(StripNode::kMeterGate), -40.0f, 1.0f);
-    EXPECT_NEAR(db(tailRms(play(0.25)[StripNode::kOutDirect]) / kSineRms), 0.0, 0.2);
+    EXPECT_NEAR(db(tailRms(play(0.25)[strip.directPort()]) / kSineRms), 0.0, 0.2);
     EXPECT_NEAR(strip.meter(StripNode::kMeterGate), 0.0f, 0.1f);
 }
 
@@ -171,10 +202,10 @@ TEST_F(StripTest, CompressorFollowsItsCurve) {
     setById(strip, "comp_thr", -24.0);
     setById(strip, "comp_ratio", 4.0);
     // Peak −12 dBFS: 12 dB over, 9 dB of reduction at 4:1.
-    EXPECT_NEAR(db(tailRms(play(0.25)[StripNode::kOutDirect]) / kSineRms), -9.0, 1.0);
+    EXPECT_NEAR(db(tailRms(play(0.25)[strip.directPort()]) / kSineRms), -9.0, 1.0);
     EXPECT_NEAR(strip.meter(StripNode::kMeterGr), -9.0f, 1.0f);
     setById(strip, "comp_makeup", 9.0);
-    EXPECT_NEAR(db(tailRms(play(0.25)[StripNode::kOutDirect]) / kSineRms), 0.0, 1.0);
+    EXPECT_NEAR(db(tailRms(play(0.25)[strip.directPort()]) / kSineRms), 0.0, 1.0);
 }
 
 TEST_F(StripTest, ExternalKeyDrivesTheCompressor) {
@@ -183,17 +214,17 @@ TEST_F(StripTest, ExternalKeyDrivesTheCompressor) {
     setById(strip, "comp_ratio", 10.0);
     setById(strip, "comp_key", 1.0);
     auto quietKey = run(strip, 0.3, sine(200.0, 0.02), silence());
-    EXPECT_NEAR(db(tailRms(quietKey[StripNode::kOutDirect]) / (0.02 / std::numbers::sqrt2)), 0.0, 0.5) << "no key, no ducking";
+    EXPECT_NEAR(db(tailRms(quietKey[strip.directPort()]) / (0.02 / std::numbers::sqrt2)), 0.0, 0.5) << "no key, no ducking";
     auto loudKey = run(strip, 0.3, sine(200.0, 0.02), sine(60.0, 0.5));
-    EXPECT_LT(db(tailRms(loudKey[StripNode::kOutDirect]) / (0.02 / std::numbers::sqrt2)), -15.0) << "the kick ducks the bass";
+    EXPECT_LT(db(tailRms(loudKey[strip.directPort()]) / (0.02 / std::numbers::sqrt2)), -15.0) << "the kick ducks the bass";
 }
 
 TEST_F(StripTest, EqShelvesAndSwitchesOff) {
     setById(strip, "eq_low_gain", 9.0);
     setById(strip, "eq_low_freq", 200.0);
-    EXPECT_NEAR(db(tailRms(play(0.1, 40.0)[StripNode::kOutDirect]) / (0.1 / std::numbers::sqrt2)), 9.0, 0.6);
+    EXPECT_NEAR(db(tailRms(play(0.1, 40.0)[strip.directPort()]) / (0.1 / std::numbers::sqrt2)), 9.0, 0.6);
     setById(strip, "eq", 0.0);
-    EXPECT_NEAR(db(tailRms(play(0.1, 40.0)[StripNode::kOutDirect]) / (0.1 / std::numbers::sqrt2)), 0.0, 0.2);
+    EXPECT_NEAR(db(tailRms(play(0.1, 40.0)[strip.directPort()]) / (0.1 / std::numbers::sqrt2)), 0.0, 0.2);
 }
 
 TEST(Bus, StereoPassesToMainAndDirect) {
@@ -251,10 +282,10 @@ TEST(Matrix, CrosspointsLevelsDelayAndMute) {
 TEST(Matrix, DeclaresEveryCrosspointWhateverItsSize) {
     const auto registry = NodeRegistry::withBuiltins();
     const auto small = registry.create(MatrixNode::kTypeId, {{"rows", 2.0}, {"outputs", 2.0}});
-    const auto large = registry.create(MatrixNode::kTypeId, {{"rows", 12.0}, {"outputs", 16.0}});
+    const auto large = registry.create(MatrixNode::kTypeId, {{"rows", 18.0}, {"outputs", 16.0}});
     EXPECT_EQ(small->descriptor().params.size(), large->descriptor().params.size());
-    EXPECT_TRUE(large->descriptor().findParam("x_12_16").has_value());
-    EXPECT_THROW(registry.create(MatrixNode::kTypeId, {{"rows", 13.0}}), std::invalid_argument);
+    EXPECT_TRUE(large->descriptor().findParam("x_18_16").has_value()); // main L/R, 8 subs, 8 FX or aux
+    EXPECT_THROW(registry.create(MatrixNode::kTypeId, {{"rows", 19.0}}), std::invalid_argument);
 }
 
 TEST_F(StripTest, HighPassEngagesAgainWithoutABurst) {
@@ -264,7 +295,7 @@ TEST_F(StripTest, HighPassEngagesAgainWithoutABurst) {
     play(0.9, 40.0); // bypassed after the ramp, low notes keep coming
     setById(strip, "hpf", 100.0);
     const auto out = run(strip, 0.05, sine(40.0, 0.9), silence());
-    const float peak = *std::max_element(out[StripNode::kOutDirect].begin(), out[StripNode::kOutDirect].end(),
+    const float peak = *std::max_element(out[strip.directPort()].begin(), out[strip.directPort()].end(),
                                          [](float a, float b) { return std::fabs(a) < std::fabs(b); });
     EXPECT_LT(std::fabs(peak), 1.0f) << "no burst from a stale filter state";
 }
@@ -275,5 +306,5 @@ TEST_F(StripTest, PrePostSwitchGlides) {
     play();
     setById(strip, "send1_pre", 1.0);
     const auto out = run(strip, 0.05, sine(200.0, 0.25), silence());
-    EXPECT_LT(maxStep(out[StripNode::sendLeft(0) + 1]), 0.02f) << "the right send fades in, no step";
+    EXPECT_LT(maxStep(out[strip.sendLeft(0) + 1]), 0.02f) << "the right send fades in, no step";
 }

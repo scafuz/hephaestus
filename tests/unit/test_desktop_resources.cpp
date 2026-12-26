@@ -46,5 +46,6 @@ TEST(DesktopResources, TheTwoEditionsNeverShareTheirFiles) {
     EXPECT_STRNE(rig.windowTitle, live.windowTitle);
     EXPECT_STRNE(rig.libraryDir, live.libraryDir);
     EXPECT_STRNE(rig.midiFile, live.midiFile);
+    EXPECT_STRNE(rig.audioFile, live.audioFile);
     EXPECT_STRNE(rig.startGraph, live.startGraph);
 }

@@ -149,3 +149,15 @@ button.sc-badge { cursor: pointer; }
 .sc-resp { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--bg); box-shadow: inset 0 2px 5px rgba(0,0,0,.9); }
 .sc-resp .mbtn { min-height: 30px; padding: 0 12px; font-size: 11px; }
 .sc-num[aria-label*="ms"] { width: 72px; }
+
+/* Controls folded by group (the LIVE console's strips and buses): one group open at a time. */
+.be-accordion { display: flex; flex-direction: column; gap: 6px; }
+.be-acc { border-radius: 8px; background: #121417; box-shadow: inset 0 1px 3px rgba(0,0,0,.8); }
+.be-acc-head { all: unset; cursor: pointer; display: flex; align-items: center; width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 14px;
+               font-size: 11px; letter-spacing: .16em; color: var(--label); }
+.be-acc-head::after { content: "▸"; margin-left: auto; color: var(--dim); }
+.be-acc.open .be-acc-head { color: var(--bright); }
+.be-acc.open .be-acc-head::after { content: "▾"; }
+.be-acc-head:focus-visible { outline: 2px solid var(--knob-accent, #ff8a2a); outline-offset: -2px; border-radius: 8px; }
+.be-acc-body { display: none; padding: 4px 14px 14px; flex-direction: column; gap: 12px; }
+.be-acc.open .be-acc-body { display: flex; }

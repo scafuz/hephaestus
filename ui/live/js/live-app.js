@@ -1,9 +1,10 @@
 /*
  * Hephaestus LIVE wiring (docs/adr/0005-live-console.md): protocol client ↔
- * header (show, snapshots, GO, layers, status), strip bank, selected channel
- * and tabs. Everything played during a show is a parameter (param.set,
+ * header (show, snapshots, GO, layers, status), strip bank, the drawer
+ * (setup, matrix, sidechain, buses) and the full editor of an item in an
+ * overlay. Everything played during a show is a parameter (param.set,
  * param.batch); the show's own data (names, snapshots) is the graph's "ui"
- * object (graph.ui). Only "New show" loads a graph.
+ * object. Building the console (live-layout.js) loads a new graph.
  */
 (function () {
   'use strict';
@@ -15,11 +16,11 @@
   window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
   window.HepMarquee.watch(document.body, ['.strip-name b', '.cname']);
   const L = window.HepLiveModel;
+  const Y = window.HepLiveLayout;
   const Edit = window.HepLiveEdit;
   const { el } = window.HepWidgets;
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 5000;
-  const LAYERS = ['main', 'fx1', 'fx2', 'fx3', 'fx4'];
 
   const query = new URLSearchParams(location.search);
   const DEFAULT_ADDRESS = '127.0.0.1:8787';
@@ -49,9 +50,10 @@
   const graphDoc = () => client.state.graph && client.state.graph.graph;
   const show = () => L.showOf(graphDoc());
   const rawTypes = () => client.nodeTypes();
-  let selected = 'ch1';
+  let selected = null;
   let layer = 'main';
   let soloed = new Set();
+  let budget = 0;
 
   function descriptor(id) {
     const node = graphDoc() && graphDoc().nodes.find((n) => n.id === id);
@@ -64,13 +66,17 @@
     return d ? I18n.localizeDescriptor(d).name : type;
   };
 
+  const device = () => (client.state.setup && client.state.setup.device) || null;
+  const ROOM = { input: () => show().channels.length < L.MAX_CHANNELS, sub: () => show().subs.length < L.MAX_SUBS, fx: () => show().fx.length < L.MAX_BUSES };
+
   const ctx = {
-    client, t, num: I18n.num, show, descriptor, typeName, report,
+    client, t, num: I18n.num, show, graph: graphDoc, descriptor, typeName, report, toast,
+    budgetUs: () => budget,
     selected: () => selected,
     layer: () => layer,
     soloed: () => soloed,
-    sampleRate: () => (client.state.hello && client.state.hello.sampleRate) || 48000,
-    select(id) { selected = id; selectedView.build(); strips.refresh(); },
+    select(id) { selected = id; strips.refresh(); },
+    setLayer(l) { layer = l; renderLayers(); strips.refresh(); },
     setParam(node, param, value) { client.setParam(node, param, value); },
     /** Names, colours: only the "ui" object changes. */
     changeShow(change) {
@@ -78,21 +84,33 @@
         client.setUi(change(show())).catch(report);
       } catch (e) { report({ message: e.message }); }
     },
-    /** Keys, inserts, FX engines: the console is rebuilt, every value kept. */
-    reshape(change, overrides) {
+    /** Layout, inputs, inserts, keys, engines: graphOf(graph, show) is the new console; the audio restarts briefly. */
+    rebuild(graphOf) {
+      let next;
       try {
-        const next = change(show());
-        client.loadGraph(L.reshape(graphDoc(), next, overrides)).then(() => toast(t('live.rewired')), report);
-      } catch (e) { report({ message: e.message }); }
+        next = graphOf(graphDoc(), show());
+      } catch (e) {
+        report({ message: e.message });
+        return Promise.reject(e);
+      }
+      return client.loadGraph(next).then(() => toast(t('live.rewired')), (e) => { report(e); throw e; });
     },
     rename(id) {
       const s = show();
-      const entry = window.HepLiveStrips.entriesOf(s, t).find((e) => e.id === id);
       const item = Edit.itemOf(s, id);
-      if (!item) return;
-      const fallback = id.startsWith('out') ? t('live.out', { n: id.slice(3) }) : entry ? entry.num : id;
-      renamer.open(id, item, fallback);
+      if (item) renamer.open(id, item, Edit.labelOf(s, id, t).name);
     },
+    edit(id) { channel.open(id === 'main' ? 'main' : id); },
+    room: (group) => Boolean(show()) && ROOM[group](),
+    add(group) {
+      if (group === 'sub') { ctx.rebuild((g, s) => Y.change(g, Y.addSub(s))).catch(() => {}); return; }
+      setup.reveal(group === 'input' ? 'channels' : 'buses');
+      tabs.open('setup');
+    },
+    deviceIo: () => (device() ? { inputs: device().inputs || 0, outputs: device().outputs || 0 } : null),
+    deviceName: () => (client.state.hello && client.state.hello.device) || '',
+    openAudio: () => audio.open(),
+    refreshSetup: () => { if (tabs.tab() === 'setup') tabs.render(); },
     toggleSolo(id) {
       const next = new Set(soloed);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -103,9 +121,12 @@
 
   const renamer = Edit.renameDialog(ctx);
   const midiPanel = window.HepMidiPanel.create({ client, graph: graphDoc, catalog: rawTypes, toast, describeError });
+  const audio = window.HepAudioPanel.create({ client, toast, describeError });
+  const setup = window.HepLiveSetup.create(ctx);
+  ctx.setup = setup;
+  const channel = window.HepLiveChannel.create(ctx);
   const strips = window.HepLiveStrips.create($('strips'), ctx);
-  const selectedView = window.HepLiveSelected.create($('selected'), ctx);
-  const tabs = window.HepLiveTabs.create({ tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
+  const tabs = window.HepLiveTabs.create({ plate: $('tabs-plate'), tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
 
   /** Sends only the cuts that change; the engine glides every one of them. */
   function applySolo() {
@@ -117,22 +138,19 @@
   }
 
   // --- header -----------------------------------------------------------------
-  function fxName(k) {
-    const s = show();
-    const f = s && s.fx[k - 1];
-    return f ? f.name || t('live.fx.' + f.role) : t('live.fxName', { n: k });
-  }
-
   function renderLayers() {
-    $('layers').replaceChildren(...LAYERS.map((l) => el('button', {
+    const s = show();
+    const list = s ? L.layers(s) : ['main'];
+    if (!list.includes(layer)) layer = 'main';
+    $('layers').replaceChildren(...list.map((l) => el('button', {
       class: 'mbtn' + (l === layer ? ' on' : ''), type: 'button', 'aria-pressed': String(l === layer),
-      text: l === 'main' ? t('live.layerMain') : t('live.fxName', { n: l.slice(2) }),
-      title: l === 'main' ? null : fxName(Number(l.slice(2))),
-      onclick: () => { layer = l; renderLayers(); strips.refresh(); selectedView.refresh(); },
+      text: l === 'main' ? t('live.layerMain') : Edit.labelOf(s, l, t).num,
+      title: l === 'main' ? null : Edit.labelOf(s, l, t).name,
+      onclick: () => ctx.setLayer(l),
     })));
     const banner = $('sof-banner');
     banner.hidden = layer === 'main';
-    banner.textContent = layer === 'main' ? '' : t('live.sendsOnFader', { fx: t('live.fxName', { n: layer.slice(2) }) + ' · ' + fxName(Number(layer.slice(2))) });
+    banner.textContent = layer === 'main' ? '' : t('live.sendsOnFader', { fx: Edit.labelOf(s, layer, t).num + ' · ' + Edit.labelOf(s, layer, t).name });
   }
 
   function renderShowLine() {
@@ -150,14 +168,18 @@
   function renderStatus(tele) {
     const h = (tele && tele.host) || {};
     if (h.sampleRate) $('st-rate').textContent = t('live.rateLine', { rate: I18n.num(h.sampleRate / 1000, 1), frames: h.bufferFrames });
+    budget = h.budgetUs || budget;
     const g = graphDoc();
     if (g) $('st-io').textContent = t('live.ioLine', { inputs: g.io.inputs, outputs: g.io.outputs });
     const x = $('st-xrun');
     x.textContent = String(h.overloads || 0);
     x.className = h.overloads > 0 ? 'bad' : 'ok';
     if (h.budgetUs) $('st-dsp').textContent = t('live.dsp', { pct: Math.round((h.maxCallbackUs / h.budgetUs) * 100) });
+  }
+
+  function renderDevice() {
     const hello = client.state.hello;
-    $('st-device').textContent = (hello && hello.device) || '—';
+    $('st-device').textContent = hello ? (hello.mode === 'sim' ? t('audio.simulation') : hello.device || '—') : '—';
   }
 
   // --- snapshots --------------------------------------------------------------
@@ -203,36 +225,30 @@
     } catch (e) { report(e); }
   }
 
+  /** An empty console for the interface: the engineer builds it from the Setup drawer. */
   async function newShow() {
-    const setup = client.state.setup;
-    const g = graphDoc();
-    const io = {
-      inputs: (setup && setup.device && setup.device.inputs) || (g && g.io.inputs) || 2,
-      outputs: Math.min(16, (setup && setup.device && setup.device.outputs) || (g && g.io.outputs) || 2),
-    };
+    const io = ctx.deviceIo() || (graphDoc() ? graphDoc().io : { inputs: 2, outputs: 2 });
     const s = L.defaultShow(io);
     try {
       await client.loadGraph(L.buildGraph(s));
-      toast(t('live.built', { channels: s.channels.length, outputs: s.io.outputs }));
+      toast(t('live.built', { inputs: s.io.inputs, outputs: s.io.outputs }));
+      setup.reveal('channels');
+      tabs.open('setup');
     } catch (e) { report(e); }
   }
 
   // --- rendering ----------------------------------------------------------------
   let lastGeneration = null;
-  function rebuild() {
+  function rebuildView() {
     const s = show();
     $('console').hidden = !s;
     $('tabs-plate').hidden = !s;
     $('no-show').hidden = Boolean(s) || !graphDoc();
-    const setup = client.state.setup;
-    const ins = (setup && setup.device && setup.device.inputs) || 0;
-    const outs = (setup && setup.device && setup.device.outputs) || 0;
-    $('btn-new-show').title = t('live.newShowTitle', { inputs: ins, outputs: outs });
-    if (s && !window.HepLiveStrips.entriesOf(s, t).some((e) => e.id === selected)) selected = 'ch1';
+    const io = ctx.deviceIo();
+    $('btn-new-show').title = t('live.newShowTitle', { inputs: io ? io.inputs : 0, outputs: io ? io.outputs : 0 });
     renderLayers();
     renderShowLine();
     strips.build();
-    selectedView.build();
     tabs.render();
   }
   let refreshQueued = false;
@@ -242,7 +258,6 @@
     requestAnimationFrame(() => {
       refreshQueued = false;
       strips.refresh();
-      selectedView.refresh();
       tabs.refresh();
     });
   }
@@ -250,6 +265,8 @@
   client
     .on('open', () => { $('conn-dot').classList.add('on'); $('st-conn-text').textContent = t('live.connected'); })
     .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn-text').textContent = t('live.disconnected'); })
+    .on('hello', () => { renderDevice(); audio.onStream(); })
+    .on('setup', () => { audio.onStream(); ctx.refreshSetup(); })
     .on('graph', (msg) => {
       // A new console starts with nothing soloed: clear cuts a previous page left behind.
       if (msg.generation !== lastGeneration) {
@@ -257,10 +274,11 @@
         soloed = new Set();
         if (show()) applySolo();
       }
-      rebuild();
+      rebuildView();
+      channel.onGraph(graphDoc());
     })
-    .on('ui', () => { renderShowLine(); renderLayers(); strips.build(); selectedView.build(); tabs.render(); })
-    .on('param', queueRefresh)
+    .on('ui', () => { renderShowLine(); renderLayers(); strips.build(); tabs.render(); })
+    .on('param', (msg) => { channel.onParam(msg); queueRefresh(); })
     .on('params', queueRefresh)
     .on('bypass', queueRefresh)
     .on('requestError', report)
@@ -270,8 +288,8 @@
     .on('telemetry', (tele) => {
       renderStatus(tele);
       strips.meters(tele);
-      selectedView.meters(tele);
       tabs.meters(tele);
+      channel.onTelemetry(tele);
     });
 
   // --- language -----------------------------------------------------------------
@@ -294,6 +312,7 @@
   $('btn-save').onclick = askName;
   $('btn-new-show').onclick = newShow;
   $('btn-midi').onclick = () => midiPanel.open();
+  $('btn-audio').onclick = () => audio.open();
   const shows = window.HepLiveShows.create({ client, t, toast, report, newShow });
   $('btn-shows').onclick = () => shows.open();
   $('btn-open-show').onclick = () => shows.open();

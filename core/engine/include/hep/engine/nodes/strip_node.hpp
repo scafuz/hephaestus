@@ -15,30 +15,30 @@ namespace hep::nodes {
 // "hep.strip" — console input channel (ADR-0005), mono.
 // Chain: trim → polarity → high-pass → gate → compressor (internal or
 // external key) → 4-band EQ → [direct out] → fader × mute → pan.
-// Outputs: main L/R, sub 1–4 L/R, FX send 1–4 L/R, direct (post-EQ, pre-fader,
-// not muted: for keys and the matrix). Assigns (main, sub1–4) and sends are
-// parameters, so a show is wired once and never recompiles. Pre-fader sends
-// are centred; post-fader sends follow the pan. Inputs: audio, key.
+// Outputs: main L/R, sub 1–S L/R, send 1–F L/R, direct (post-EQ, pre-fader,
+// not muted: for keys and the matrix). Config: subs S and sends F (0–8, default
+// 4 each); the parameters always cover 8 of each, so a snapshot fits any size.
+// Assigns (main, subs) and sends are parameters, so a show plays without
+// recompiling. Pre-fader sends are centred; post-fader sends follow the pan.
+// Inputs: audio, key.
 // Meters: "post" (post-fader peak, dBFS), "gr" (compressor), "gate".
 class StripNode final : public Node {
 public:
     static constexpr const char* kTypeId = "hep.strip";
-    static constexpr std::uint32_t kSubs = 4;
-    static constexpr std::uint32_t kSends = 4;
+    static constexpr std::uint32_t kMaxSubs = 8;
+    static constexpr std::uint32_t kMaxSends = 8;
+    static constexpr std::uint32_t kDefaultSubs = 4;
+    static constexpr std::uint32_t kDefaultSends = 4;
 
-    enum Port : std::uint32_t {
-        kOutMainL = 0, kOutMainR = 1,
-        kOutSub0 = 2,                       // sub k: 2 + 2k (L), 3 + 2k (R)
-        kOutSend0 = kOutSub0 + 2 * kSubs,   // send k: 10 + 2k (L), 11 + 2k (R)
-        kOutDirect = kOutSend0 + 2 * kSends,
-        kNumOutputs,
-    };
-    static constexpr std::uint32_t subLeft(std::uint32_t k) { return kOutSub0 + 2 * k; }
-    static constexpr std::uint32_t sendLeft(std::uint32_t k) { return kOutSend0 + 2 * k; }
+    enum Port : std::uint32_t { kOutMainL = 0, kOutMainR = 1, kOutSub0 = 2 };
+    // sub k: 2 + 2k (L); send k after the subs; direct last.
+    std::uint32_t subLeft(std::uint32_t k) const { return kOutSub0 + 2 * k; }
+    std::uint32_t sendLeft(std::uint32_t k) const { return kOutSub0 + 2 * subs_ + 2 * k; }
+    std::uint32_t directPort() const { return kOutSub0 + 2 * (subs_ + sends_); }
     enum Input : std::uint32_t { kInAudio = 0, kInKey = 1 };
     enum Meter : std::uint32_t { kMeterPost = 0, kMeterGr, kMeterGate };
 
-    StripNode();
+    StripNode(std::uint32_t subs = kDefaultSubs, std::uint32_t sends = kDefaultSends);
     static std::unique_ptr<Node> create(const NodeConfig& config);
 
     const NodeDescriptor& descriptor() const noexcept override { return descriptor_; }
@@ -52,6 +52,7 @@ private:
     void route(std::uint32_t i, float s, AudioBus out) noexcept;
     void updatePan() noexcept;
 
+    std::uint32_t subs_, sends_;
     NodeDescriptor descriptor_;
     double sampleRate_ = 48000.0;
     dsp::LinearSmoother trim_, polarity_, hpf_, fader_, open_, pan_;
@@ -59,9 +60,9 @@ private:
     console::GateSection gate_;
     console::CompSection comp_;
     console::EqSection<1> eq_;
-    std::array<dsp::LinearSmoother, kSubs + 1> assign_; // main, sub1–4
-    std::array<dsp::LinearSmoother, kSends> send_;
-    std::array<dsp::LinearSmoother, kSends> pre_; // 1 = pre-fader
+    std::array<dsp::LinearSmoother, kMaxSubs + 1> assign_; // main, sub1–8
+    std::array<dsp::LinearSmoother, kMaxSends> send_;
+    std::array<dsp::LinearSmoother, kMaxSends> pre_; // 1 = pre-fader
     bool mute_ = false, cut_ = false, hpfDirty_ = true, hpfRunning_ = false;
     console::PanGains panGains_{};
     dsp::ControlRate control_;
