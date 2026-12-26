@@ -66,6 +66,7 @@ Designed for shows, snapshot navigation, scene changes and mixer-style control.
 - Modeled amps, drives, NAM captures, Impulse Responses
 - Full modulation, delay, reverb and synth sections
 - 100 factory rigs
+- MIDI foot controllers: learn, bypass, any parameter, program change → rig, tap tempo ([docs/midi.md](docs/midi.md))
 - Offline deterministic rendering
 - Web editor connected to local DSP engine
 

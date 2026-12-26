@@ -15,7 +15,7 @@ The `id`s of parameters, meters and types are stable: presets and MIDI mappings 
 
 ## Connection
 
-After connecting, the server sends, in order: `hello`, `catalog`, `setup`, `graph`. Then `telemetry` at about 15 Hz.
+After connecting, the server sends, in order: `hello`, `catalog`, `setup`, `graph` (then `assets`, `presets`, and `midi` and `rigs` when the server handles MIDI). Then `telemetry` at about 15 Hz.
 
 Security:
 - the server listens only on `127.0.0.1`;
@@ -53,7 +53,17 @@ Error codes: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `in
 | `tempo.set` | `bpm` | Global tempo (30–300 BPM, clamped). The ack carries the applied value; everyone receives `tempo`. It is saved in the graph (`"tempo"`, optional, default 120). The graph also has an optional `"name"` (string, at most 64 bytes without control characters, surrounding spaces stripped) that comes back in the `graph` message. |
 | `device.list` | | The `ack` carries `devices` (the device documents as in `setup.device`, plus `commonSampleRates`, the common rates it offers, in order, `driver`, the audio system that reports the device: `coreaudio`, `asio`, `wasapi`, later `alsa`; empty for the simulation, `driverName`, the same for people (`CoreAudio`, `ASIO`, `WASAPI`), and `pairable`, whether the device can run with another one of the same driver: false for ASIO and the simulation). Devices of every audio system are listed (Windows: ASIO drivers, then WASAPI endpoints) unless the engine was started with `--driver`; a device opens with the system that listed it, and an input device of another driver is refused, `current` (uid of the output device), `currentInput` (uid of the input device; `""` if the inputs come from a file) and `inputsFromFile` (path or `null`). The first is always the simulation, uid `hep.sim`, with the graph's ports and any rate between 8 and 192 kHz. |
 | `device.select` | `device` (output uid, or `hep.sim`), optional `inputDevice` (input uid if different: the two are aggregated, when the audio system can join two devices), `sampleRate` (Hz; `null` or absent = automatic), `bufferFrames` (`null` or absent = the current one) | Stops the stream, opens the requested one, recompiles the current graph (live values included) for the new rate and buffer, restarts. The rate is a preference: if the device does not offer it the nearest is used, with a note. The `ack` carries `notes` (the adaptations made); all clients receive `hello`, `setup` and `graph`. If it cannot be opened: `error` `device_unavailable` with `diagnostics`, and the previous stream (or the simulation) restarts. `unsupported` if the server cannot change device. |
+| `midi.settings` | `settings` (the MIDI settings document, see [docs/midi.md](../midi.md)) | Replaces ports and mappings, saved before it takes effect. Errors: `invalid_settings` (with `diagnostics`, JSON paths), `io_error`. Everyone receives `midi`. |
+| `midi.learn` | `mapping` (a mapping without its source: `action` and its target, optional `mode`, `range`, `threshold`, `pickup`) | The next CC, program change or note-on received becomes its source (channel and number, any port); a mapping with the same target is replaced, and the message that teaches does not act. Everyone receives `midi` with `learning` set, then again when it is learned. Errors: `bad_request`, `invalid_settings`, `unknown_node`, `unknown_param`. |
+| `midi.learn.cancel` | | Stops learning; everyone receives `midi`. |
+| `midi.state` | | Resends `midi`. |
+| `rig.save` | `name` (1–64 characters, surrounding spaces stripped), optional `graph` (graph document; omitted = the current graph with its live values) | Saves a rig in the engine's library, the one program changes recall; the same name replaces it. Errors: `invalid_name`, `invalid_graph`, `io_error`. Everyone receives `rigs`. |
+| `rig.load` | `name` | Loads the rig like `graph.load`. Errors: `not_found` and those of `graph.load`. |
+| `rig.remove` | `name` | Deletes it (`not_found`). Everyone receives `rigs`. |
+| `rig.list` | | Resends `rigs`. |
 | `ping` | | `pong` |
+
+Without MIDI support on the server, `midi.*` and `rig.*` answer `unavailable`.
 
 For knobs the JS client coalesces `param.set` messages for the same parameter (at most one every 16 ms): just call `setParam` on every movement.
 
@@ -102,6 +112,12 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 
 **`bypass`**: `node`, `bypass`. A block was bypassed or turned back on, from any client or from MIDI.
 
+**`midi`**: `ports` (`[{ port, connected, enabled, channel }]`: every port seen or configured; `channel` 0 = all), `mappings` (as in the settings file), `learning` (the mapping being learned, or `null`). Sent after every change and when ports are plugged or unplugged.
+
+**`midi.activity`**: `port`, `message` (`cc`, `pc`, `note`), `channel` (1–16), `number`, `value`: a message was received, for the activity light. At most one every 50 ms per port; not every message is reported.
+
+**`rigs`**: `rigs`, the names in the engine's rig library, sorted.
+
 **`telemetry`** (~15 Hz):
 
 ```json
@@ -132,4 +148,4 @@ $CLI serve configs/graphs/b0-gain-8x8.json                # with the device (see
 
 ## Planned for upcoming versions
 
-Additional messages that do not break v1: whole-graph presets, scenes, per-node bypass with crossfade, MIDI mapping and learn, `profile.save` and port mapping from the Audio page, port aliases, analysis telemetry (LUFS, spectrum).
+Additional messages that do not break v1: whole-graph presets, scenes, MIDI OUT, per-rig MIDI mappings, `profile.save` and port mapping from the Audio page, port aliases, analysis telemetry (LUFS, spectrum).
