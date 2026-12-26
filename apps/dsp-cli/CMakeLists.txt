@@ -14,7 +14,7 @@ add_library(hep_cli STATIC
 add_library(hep::cli ALIAS hep_cli)
 target_include_directories(hep_cli PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(hep_cli
-    PUBLIC hep::engine hep::audio hep::audio_systems hep::control hep::offline
+    PUBLIC hep::engine hep::audio hep::audio_systems hep::control hep::midi_io hep::offline
            nlohmann_json::nlohmann_json ixwebsocket::ixwebsocket
     PRIVATE hep::compile_options)
 

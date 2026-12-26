@@ -60,6 +60,9 @@ port mapping (any interface works without configuration):
 assets: --assets DIR selects the store (default: the user's Hephaestus assets folder);
   serve always opens it, the other commands only when the graph cites a file
 presets: --presets DIR (serve) selects the user's block presets folder (default: next to the assets)
+rigs: --rigs DIR (serve) selects the rig library that MIDI program changes recall (default: next to the presets)
+midi: serve listens to every MIDI input port; --midi-settings FILE selects the ports and mappings file
+  (default: midi.json in the user's config folder; edited from the editor's MIDI panel, see docs/midi.md)
 exit codes: 0 ok, 1 invalid graph / failed check, 2 usage or I/O error
 )";
 }

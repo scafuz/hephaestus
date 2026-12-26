@@ -37,6 +37,7 @@ elseif(WIN32)
 endif()
 add_subdirectory(backends/asio)
 add_subdirectory(backends/audio_systems)
+add_subdirectory(backends/midi)
 
 if(HEP_BUILD_APPS)
     add_subdirectory(apps/dsp-cli)

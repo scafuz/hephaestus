@@ -9,11 +9,16 @@
 #include "ws_server.hpp"
 
 #include "hep/control/graph_json.hpp"
+#include "hep/control/midi_service.hpp"
 #include "hep/control/protocol.hpp"
+#include "hep/control/rig_store.hpp"
+#include "hep/midi/parser.hpp"
+#include "hep/midi_io/midi_inputs.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <thread>
 
@@ -23,22 +28,30 @@ namespace {
 constexpr int kDefaultPort = 8787;
 constexpr auto kPollInterval = std::chrono::milliseconds(10);
 constexpr auto kTelemetryInterval = std::chrono::milliseconds(66); // ~15 Hz (spec §7: 10–30 Hz)
+constexpr auto kMidiPortsInterval = std::chrono::seconds(1);      // MIDI devices plugged or unplugged
 
 // Control-thread loop: network events, telemetry, garbage collection.
 class Session {
 public:
     Session(WsServer& server, control::ProtocolHandler& handler, Engine& engine, control::TelemetryAggregator& telemetry,
-            ServeHost& host)
-        : server_(server), handler_(handler), engine_(engine), telemetry_(telemetry), host_(host) {}
+            ServeHost& host, midi_io::MidiInputs& midiIn, control::MidiService& midi)
+        : server_(server), handler_(handler), engine_(engine), telemetry_(telemetry), host_(host), midiIn_(midiIn),
+          midi_(midi) {}
 
     int run() {
         const auto started = std::chrono::steady_clock::now();
         auto nextTelemetry = started;
+        auto nextPorts = started;
         while (!stopRequested()) {
-            std::this_thread::sleep_for(kPollInterval);
+            midiIn_.queue().waitFor(kPollInterval); // wakes at once for MIDI: no added latency
+            onMidi(started);
             for (auto& event : server_.drain()) onEvent(event);
             engine_.collectGarbage();
             const auto now = std::chrono::steady_clock::now();
+            if (now >= nextPorts) {
+                nextPorts = now + kMidiPortsInterval;
+                if (midi_.setConnectedPorts(midiIn_.refresh())) broadcast(handler_.midiMessage());
+            }
             if (now < nextTelemetry) continue;
             nextTelemetry = now + kTelemetryInterval;
             const auto status = host_.status();
@@ -53,6 +66,20 @@ public:
     }
 
 private:
+    // Each port has its own parser: running status belongs to one cable.
+    void onMidi(std::chrono::steady_clock::time_point started) {
+        auto events = midiIn_.queue().drain();
+        if (events.empty()) return;
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+        for (const auto& e : events) {
+            parsers_[e.port].feed(e.bytes.data(), e.bytes.size(), [&](const midi::Message& m) {
+                for (const auto& msg : handler_.midiInput(e.port, m, now).broadcast) broadcast(msg, isEssential(msg));
+            });
+        }
+    }
+    // Activity is only a light in the editor: skipped for clients that fall behind.
+    static bool isEssential(const std::string& msg) { return msg.find(R"("type":"midi.activity")") == std::string::npos; }
+
     void onEvent(const WsServer::Event& e) {
         prune();
         switch (e.kind) {
@@ -87,6 +114,9 @@ private:
     Engine& engine_;
     control::TelemetryAggregator& telemetry_;
     ServeHost& host_;
+    midi_io::MidiInputs& midiIn_;
+    control::MidiService& midi_;
+    std::map<std::string, midi::Parser> parsers_;
     std::vector<WsServer::Client> clients_;
 };
 
@@ -129,6 +159,13 @@ int runServe(const Args& args, const ServeHooks& hooks) {
     control::BlockPresetStore presets(args.text("presets", control::BlockPresetStore::defaultDirectory().string()));
     std::cerr << "serve: block presets in " << args.text("presets", control::BlockPresetStore::defaultDirectory().string()) << "\n";
     control::ProtocolHandler handler(plane, registry, telemetry, audio, &presets);
+    const auto rigsDir = args.text("rigs", control::RigStore::defaultDirectory().string());
+    control::RigStore rigs(rigsDir);
+    control::MidiService midi(plane, args.text("midi-settings", control::MidiService::defaultFile().string()));
+    handler.attachMidi(&midi, &rigs);
+    const auto midiIn = midi_io::createMidiInputs();
+    midi.setConnectedPorts(midiIn->refresh());
+    std::cerr << "serve: rigs in " << rigsDir << ", MIDI via " << midiIn->systemName() << "\n";
 
     const std::string host = listenHost(args);
     const std::string token = args.text("token", control::generateSessionToken());
@@ -146,7 +183,7 @@ int runServe(const Args& args, const ServeHooks& hooks) {
               << "serve: editor   ui/editor/index.html?ws=" << address << "&token=" << token << "\n"
               << "serve: console  ui/dev/index.html?ws=" << address << "&token=" << token << "\n";
 
-    Session session(server, handler, *engine, telemetry, audio);
+    Session session(server, handler, *engine, telemetry, audio, *midiIn, midi);
     const int code = session.run();
     server.stop();
     audio.stop();
