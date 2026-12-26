@@ -12,6 +12,8 @@ add_executable(hep_tests
     unit/test_asset_store.cpp
     unit/test_engine.cpp
     unit/test_bypass.cpp
+    unit/test_midi_parser.cpp
+    unit/test_midi_mapper.cpp
     unit/test_graph_json.cpp
     unit/test_offline.cpp
     unit/test_device_selection.cpp
@@ -58,7 +60,7 @@ add_executable(hep_tests
     unit/test_asio_logic.cpp
 )
 target_link_libraries(hep_tests PRIVATE
-    hep::engine hep::audio hep::audio_systems hep::asio_logic hep::desktop_support hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
+    hep::engine hep::audio hep::audio_systems hep::asio_logic hep::desktop_support hep::midi hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
     GTest::gtest_main hep::compile_options)
 # GCC 13 at -O3 reports null dereferences inside inlined GoogleTest and
 # libstdc++ stream code (false positives); the product code keeps the warning.
