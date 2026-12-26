@@ -1,4 +1,4 @@
-/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
+/* English names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.feedback, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -102,6 +102,13 @@
         'de-mud': 'De-mud',
         'simple-mid-boost': 'Simple Mid Boost (5 bands)',
         'smile-11': 'Smile (11 bands)',
+      },
+      'hep.feedback': {
+        'stage': 'Stage',
+        'loud-stage': 'Loud Stage',
+        'quiet-room': 'Quiet Room',
+        'body-boom': 'Body Boom Tamer',
+        'acoustic-bass': 'Acoustic Bass',
       },
       'hep.geq_bass': {
         slap: 'Slap',

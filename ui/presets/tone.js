@@ -1,5 +1,5 @@
 /*
- * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. Each preset
+ * Factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.feedback, hep.geq, hep.geq_bass, hep.preamp, hep.wah. Each preset
  * lists only what differs from the block's defaults; enums by the engine's
  * English label, bools true/false.
  * Names: ui/locales/<lang>/presets-tone.js.
@@ -171,6 +171,15 @@
     { id: 'vintage-thump', params: { bands: '7', band_2: 4, band_3: 2, band_6: -4, band_7: -6 } },
     { id: 'tight-lows', params: { bands: '7', band_1: -6, band_2: 2, band_3: -2 } },
     { id: 'sub-and-click', params: { bands: '11', band_1: 3, band_2: 3, band_6: -4, band_7: -3, band_10: 4, band_11: 2 } },
+  ];
+
+  // Anti-feedback for amplified acoustic instruments: automatic notches plus the manual low cut and body notch.
+  P['hep.feedback'] = [
+    { id: 'stage', params: { low_cut: 70 } },
+    { id: 'loud-stage', params: { sensitivity: 70, depth: 24, low_cut: 90, notch_freq: 110, notch_depth: 6 } },
+    { id: 'quiet-room', params: { sensitivity: 30, depth: 12, width: 'Narrow', low_cut: 50 } },
+    { id: 'body-boom', params: { mode: 'Off', low_cut: 80, notch_freq: 100, notch_depth: 9 } },
+    { id: 'acoustic-bass', params: { sensitivity: 45, low_cut: 35, notch_freq: 75, notch_depth: 6 } },
   ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = P;

@@ -184,6 +184,9 @@
 
     // --- acoustic simulation -------------------------------------------------------------
     { id: 'piezo-strum', cat: 'acoustic', trim: 5, chain: [comp('acoustic-polish'), eq('acoustic-sim'), chorus('subtle-double', { mix: 20 }), verb('live-room')] },
+    // A real acoustic guitar on stage: feedback suppressor first, then the piezo voicing.
+    { id: 'acoustic-live', cat: 'acoustic', trim: 5, chain: [{ t: 'feedback', preset: 'stage' }, comp('acoustic-polish'), eq('acoustic-sim'),
+      verb('live-room', { mix: 18 })] },
     { id: 'acoustic-drive-blend', cat: 'acoustic', trim: -2.5, chain: [comp('acoustic-polish'),
       { par: [[eq('acoustic-sim')], [drive('blues-od'), amp('edge-of-breakup'), cab('american-1x12')]], levels: [0, -6] }, verb('live-room')] },
 

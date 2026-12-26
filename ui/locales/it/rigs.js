@@ -107,6 +107,7 @@
           'parallel-shimmer': 'Shimmer in parallelo',
           'guitar-and-pad': 'Chitarra e pad',
           'piezo-strum': 'Strum piezo',
+          'acoustic-live': 'Acustica sul palco',
           'acoustic-drive-blend': 'Acustica + drive',
           'synth-lead': 'Lead synth',
           'reverse-dream': 'Sogno al contrario',

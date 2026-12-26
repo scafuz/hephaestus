@@ -1,4 +1,4 @@
-/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
+/* Italian names of the factory presets: hep.amp, hep.cabsim, hep.drive, hep.eq, hep.feedback, hep.geq, hep.geq_bass, hep.preamp, hep.wah. */
 (function (root) {
   'use strict';
   const messages = {
@@ -102,6 +102,13 @@
         'de-mud': 'Via il fango',
         'simple-mid-boost': 'Spinta sui medi (5 bande)',
         'smile-11': 'Sorriso (11 bande)',
+      },
+      'hep.feedback': {
+        'stage': 'Palco',
+        'loud-stage': 'Palco rumoroso',
+        'quiet-room': 'Sala tranquilla',
+        'body-boom': 'Rimbombo della cassa',
+        'acoustic-bass': 'Basso acustico',
       },
       'hep.geq_bass': {
         slap: 'Slap',

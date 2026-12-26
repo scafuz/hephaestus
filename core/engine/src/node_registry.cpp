@@ -19,6 +19,7 @@
 #include "hep/engine/nodes/chorus_node.hpp"
 #include "hep/engine/nodes/wah_node.hpp"
 #include "hep/engine/nodes/eq_node.hpp"
+#include "hep/engine/nodes/feedback_node.hpp"
 #include "hep/engine/nodes/geq_node.hpp"
 #include "hep/engine/nodes/limiter_node.hpp"
 #include "hep/engine/nodes/mix_node.hpp"
@@ -56,6 +57,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::EqNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::EqNode::create));
     r.add(nodes::GraphicEqNode::kGuitarTypeId, nodes::DualMonoNode::wrap(&nodes::GraphicEqNode::createGuitar));
     r.add(nodes::GraphicEqNode::kBassTypeId, nodes::DualMonoNode::wrap(&nodes::GraphicEqNode::createBass));
+    r.add(nodes::FeedbackNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::FeedbackNode::create));
     r.add(nodes::WahNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::WahNode::create));
     r.add(nodes::ChorusNode::kTypeId, &nodes::ChorusNode::create);
     r.add(nodes::FlangerNode::kTypeId, &nodes::FlangerNode::create);

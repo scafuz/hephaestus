@@ -26,6 +26,8 @@
     eq: 'M5 3V21 M12 3V21 M19 3V21 M3 9H7 M10 15H14 M17 7H21',
     parametric: 'M2 17C6 17 8 17 10 11C11 6 13 6 14 11C16 17 18 17 22 17 M2 21H22',
     filter: 'M2 19C8 19 9 7 13 7H22 M2 22H22',
+    // Not in the design set: a flat response with one narrow notch, same grid and stroke.
+    notch: 'M2 8H9.5L12 18L14.5 8H22 M2 21H22',
     wah: `M3 20H21 M5 18L19 9V13L8 18 ${C(5.5, 18.5, 1.2)} M17 4C18.5 5 18.5 7 17 8 M20 3C22.5 5 22.5 8 20 10`,
     autowah: `M3 20H21 M5 18L19 9V13L8 18 ${C(5.5, 18.5, 1.2)} M4 4L6 8L8 4L10 8L12 4`,
     // Dynamics
@@ -78,7 +80,7 @@
   /** Engine node type → icon. */
   const KIND_BY_TYPE = Object.freeze({
     'hep.amp': 'amp', 'hep.autotune': 'autotune', 'hep.cabsim': 'cab', 'hep.chorus': 'chorus', 'hep.comp': 'comp', 'hep.delay': 'delay',
-    'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.geq': 'eq', 'hep.geq_bass': 'eq', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
+    'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.feedback': 'notch', 'hep.geq': 'eq', 'hep.geq_bass': 'eq', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
     'hep.ir': 'ir', 'hep.limiter': 'limiter', 'hep.mix': 'mixer', 'hep.nam': 'nam', 'hep.pan': 'pan',
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
     'hep.split': 'split', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
