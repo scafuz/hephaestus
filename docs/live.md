@@ -39,6 +39,26 @@ glide smoothly, nothing recompiles, and reverb tails never cut off.
   level, the EQ response and every setting as a knob.
 - **Matrix**: tap a crosspoint to switch it on (0 dB) or off; drag up or down for its level. Pick
   an output on the right to set its level, delay and mute.
+- **Names and colours**: double-click a channel, subgroup or FX return name (or click the name in
+  the selected channel, the title of an FX card, an output in the matrix) to rename it; channels and
+  subgroups also take a colour. An empty name brings the default one back.
+
+## Soundcheck: keys, inserts, FX engines
+
+These change the console's wiring, so the page rebuilds it: every value is kept, but the audio
+restarts for a moment and reverb tails are cut. Do them at soundcheck, not during the show.
+
+- **Sidechain** tab: pick the compressor of a channel or subgroup and the channel that drives it
+  (its post-EQ, pre-fader signal), then **Route**. The compressor switches on and listens to that
+  channel: duck the playback subgroup under the MC microphone, or a bass under the kick. *Own
+  signal* removes the route.
+- **Inserts**: the selected channel has two insert slots before its strip, for a mono effect from the
+  RIG (anti-feedback, graphic or parametric EQ, compressor, gate, drive, preamp, pitch, autotune).
+  **On** bypasses or engages it; every setting is shown below it. Some effects add latency (shown
+  as a warning by `dsp-cli validate`): that only matters if the same source also reaches another
+  channel.
+- **FX buses** tab: each FX bus can run a reverb, a delay or a chorus (wet only); **Edit** shows
+  every setting of its engine.
 
 ## Snapshots and saving
 
@@ -50,6 +70,4 @@ glide smoothly, nothing recompiles, and reverb tails never cut off.
 
 ## Coming next
 
-Choosing sidechain key sources (ducking a bass from the kick), editing the FX engines and channel
-inserts with the RIG block editor, MIDI control of snapshots and faders, naming channels from the
-page, and the hardware's USB channels.
+MIDI control of snapshots and faders, and the hardware's USB channels.

@@ -27,6 +27,16 @@
   const STRIP = { mainL: 0, sub: (k) => 2 + 2 * k, send: (k) => 10 + 2 * k, direct: 18 };
   const BUS = { mainL: 0, directL: 2 };
 
+  // Key inputs (the compressor's external detector) and the port a key source sends from.
+  const KEY_PORT = { 'hep.strip': 1, 'hep.bus': 2 };
+  // Mono effects a channel can insert before its strip, at most MAX_INSERTS.
+  const INSERT_TYPES = ['hep.feedback', 'hep.geq', 'hep.eq', 'hep.comp', 'hep.gate', 'hep.drive', 'hep.preamp', 'hep.pitch', 'hep.autotune'];
+  const MAX_INSERTS = 2;
+  // Engines an FX bus can run, with what makes each one wet only.
+  const FX_TYPES = { 'hep.reverb': { mix: 100, kill_dry: 1 }, 'hep.delay': { mix: 100, kill_dry: 1 }, 'hep.chorus': { mix: 100 } };
+  // The role (default name) of an FX bus running an engine other than its own.
+  const FX_TYPE_ROLES = { 'hep.reverb': 'reverb', 'hep.delay': 'delay', 'hep.chorus': 'chorus' };
+
   // The FX engines: an existing effect, stereo, wet only.
   const FX_ENGINES = [
     { role: 'hall', type: 'hep.reverb', params: { model: 1, decay: 2.4, predelay_ms: 20 } },
@@ -54,6 +64,11 @@
     };
   }
 
+  /** The default role of FX bus `index` running `type`: its own role for its own engine. */
+  function fxRole(index, type) {
+    return FX_ENGINES[index].type === type ? FX_ENGINES[index].role : FX_TYPE_ROLES[type];
+  }
+
   /** The show of a graph document, or null when it is not a LIVE console. */
   function showOf(graph) {
     return graph && graph.ui && graph.ui.kind === 'live' ? graph.ui : null;
@@ -62,14 +77,27 @@
   const node = (id, type, params, config) => Object.assign({ id, type, params: params || {} }, config ? { config } : {});
   const wire = (from, to, gainDb) => Object.assign({ from, to }, gainDb ? { gainDb } : {});
   const channelId = (i) => 'ch' + (i + 1);
+  const insertId = (i, j) => channelId(i) + '_i' + (j + 1);
+  const insertsOf = (ch) => (ch.inserts || []).filter((type) => INSERT_TYPES.includes(type)).slice(0, MAX_INSERTS);
+
+  /** The channel a key source names, when it is one of this show's channels (and not `self`). */
+  function keySource(show, key, self) {
+    const m = /^ch(\d+)$/.exec(key || '');
+    return m && Number(m[1]) <= show.channels.length && key !== self ? key : null;
+  }
 
   function channelNodes(show, keep) {
     const nodes = [];
     const connections = [];
     show.channels.forEach((ch, i) => {
       const id = channelId(i);
-      nodes.push(node(id, 'hep.strip', keep[id]));
-      if (ch.input !== null && ch.input < show.io.inputs) connections.push(wire('in:' + ch.input, id + ':0'));
+      const chain = insertsOf(ch).map((type, j) => node(insertId(i, j), type, keep[insertId(i, j)]));
+      const targets = [...chain.map((n) => n.id + ':0'), id + ':0'];
+      nodes.push(...chain, node(id, 'hep.strip', keep[id]));
+      if (ch.input !== null && ch.input < show.io.inputs) connections.push(wire('in:' + ch.input, targets[0]));
+      chain.forEach((n, j) => connections.push(wire(n.id + ':0', targets[j + 1])));
+      const key = keySource(show, ch.key, id);
+      if (key) connections.push(wire(key + ':' + STRIP.direct, id + ':' + KEY_PORT['hep.strip']));
       connections.push(wire(id + ':0', 'main:0'), wire(id + ':1', 'main:1'));
       for (let k = 0; k < SUBS; ++k) {
         connections.push(wire(id + ':' + STRIP.sub(k), 'sub' + (k + 1) + ':0'), wire(id + ':' + (STRIP.sub(k) + 1), 'sub' + (k + 1) + ':1'));
@@ -81,19 +109,29 @@
     return { nodes, connections };
   }
 
-  function busNodes(keep) {
+  function fxEngine(show, i) {
+    const chosen = show.fx[i] && show.fx[i].type;
+    const e = FX_ENGINES[i];
+    if (!chosen || chosen === e.type || !FX_TYPES[chosen]) return e;
+    return { type: chosen, params: {} };
+  }
+
+  function busNodes(show, keep) {
     const nodes = [];
     const connections = [];
     const toMatrix = (id, row) => [wire(id + ':' + BUS.directL, 'mtx:' + row, MONO_SUM_DB), wire(id + ':' + (BUS.directL + 1), 'mtx:' + row, MONO_SUM_DB)];
     for (let k = 1; k <= SUBS; ++k) {
       const id = 'sub' + k;
       nodes.push(node(id, 'hep.bus', keep[id]));
+      const key = keySource(show, show.subs[k - 1] && show.subs[k - 1].key, null);
+      if (key) connections.push(wire(key + ':' + STRIP.direct, id + ':' + KEY_PORT['hep.bus']));
       connections.push(wire(id + ':0', 'main:0'), wire(id + ':1', 'main:1'), ...toMatrix(id, MATRIX_ROWS.indexOf(id)));
     }
-    FX_ENGINES.forEach((e, i) => {
+    FX_ENGINES.forEach((unused, i) => {
+      const e = fxEngine(show, i);
       const fx = 'fx' + (i + 1);
       const ret = 'fxr' + (i + 1);
-      nodes.push(node(fx, e.type, Object.assign({}, e.params, { mix: 100, kill_dry: 1 }, keep[fx]), { channels: 2 }));
+      nodes.push(node(fx, e.type, Object.assign({}, e.params, FX_TYPES[e.type], keep[fx]), { channels: 2 }));
       nodes.push(node(ret, 'hep.bus', keep[ret]));
       connections.push(wire(fx + ':0', ret + ':0'), wire(fx + ':1', ret + ':1'));
       connections.push(wire(ret + ':0', 'main:0'), wire(ret + ':1', 'main:1'), ...toMatrix(ret, MATRIX_ROWS.indexOf(fx)));
@@ -118,7 +156,7 @@
   /** The console graph of a show; keep: { nodeId: params } already set (a rebuild keeps them). */
   function buildGraph(show, keep) {
     const k = keep || {};
-    const parts = [channelNodes(show, k), busNodes(k), outputNodes(show, k)];
+    const parts = [channelNodes(show, k), busNodes(show, k), outputNodes(show, k)];
     return {
       version: 1,
       name: show.name || undefined,
@@ -127,6 +165,22 @@
       connections: parts.flatMap((p) => p.connections),
       ui: show,
     };
+  }
+
+  /**
+   * The graph of a changed show (inserts, keys, FX engines): every node that
+   * stays with the same type keeps its values; overrides { node: params } win.
+   */
+  function reshape(graph, show, overrides) {
+    const old = new Map(((graph && graph.nodes) || []).map((n) => [n.id, n]));
+    const keep = {};
+    for (const n of buildGraph(show).nodes) {
+      const was = old.get(n.id);
+      const kept = was && was.type === n.type ? was.params : {};
+      const extra = (overrides && overrides[n.id]) || {};
+      if (Object.keys(kept || {}).length || Object.keys(extra).length) keep[n.id] = Object.assign({}, kept, extra);
+    }
+    return buildGraph(show, keep);
   }
 
   /** Every node's explicit params: what a rebuild keeps. */
@@ -257,8 +311,8 @@
   }
 
   const api = {
-    MIN_CHANNELS, MAX_CHANNELS, SUBS, FX, OFF_DB, MATRIX_ROWS, COLORS,
-    defaultShow, showOf, buildGraph, valuesOf, capture, recallList, soloChanges, layerParam,
+    MIN_CHANNELS, MAX_CHANNELS, SUBS, FX, OFF_DB, MATRIX_ROWS, COLORS, INSERT_TYPES, MAX_INSERTS, FX_TYPES, KEY_PORT,
+    defaultShow, showOf, buildGraph, fxRole, reshape, valuesOf, insertId, keySource, capture, recallList, soloChanges, layerParam,
     faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

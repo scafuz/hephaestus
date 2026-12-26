@@ -161,3 +161,22 @@ button.badge { border: 0; cursor: pointer; min-width: 13px; }
 .save-name { border: 0; padding: 8px 10px; font-size: 15px; outline: none; }
 .save-name:focus-visible { box-shadow: inset 0 2px 7px rgba(0,0,0,.95), 0 0 0 2px var(--cyan); }
 .save-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* --- editing: inserts, key routes, FX engines, rename ------------------------ */
+.type-select { border: 0; padding: 4px 6px; font: inherit; font-size: 12px; color: var(--text); max-width: 220px; }
+.type-select:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--cyan); }
+.insert { display: flex; flex-direction: column; gap: 6px; }
+.insert-head { display: flex; align-items: center; gap: 8px; }
+.insert-head .etch { min-width: 64px; }
+.side-wrap { display: flex; flex-direction: column; gap: 14px; }
+.side-add, .side-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card.sel { box-shadow: inset 0 0 0 2px var(--cyan); }
+button.rename { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: text; }
+button.rename:focus-visible { outline: 2px solid var(--cyan); }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.swatch[aria-checked="true"] { border-color: #fff; }
+.swatches[hidden] { display: none; }
+.side-wrap > .sel-controls { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.side-wrap > .sel-controls .choice { grid-column: span 3; }
+.insert-head .etch { font-size: 10px; }

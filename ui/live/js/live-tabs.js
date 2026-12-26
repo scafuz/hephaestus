@@ -7,6 +7,8 @@
   'use strict';
 
   const L = global.HepLiveModel;
+  const E = global.HepLiveEdit;
+  const S = global.HepLiveShow;
   const { el, control } = global.HepWidgets;
   const Icons = global.HepIcons;
   const TABS = ['matrix', 'side', 'fx'];
@@ -24,6 +26,7 @@
     const { t } = ctx;
     let tab = 'matrix';
     let outSel = 0;
+    let fxSel = null;
     let view = null;
     const value = (id, p) => ctx.client.valueOf(id, p);
     const show = () => ctx.show();
@@ -73,7 +76,8 @@
         ...Array.from({ length: outs }, (_, c) => el('td', {}, crosspoint(r, c)))));
       const table = el('table', { class: 'mx' }, el('thead', {}, head), el('tbody', {}, ...rows));
       const outRows = Array.from({ length: outs }, (_, c) => el('div', { class: 'mx-out' },
-        el('button', { class: 'mbtn n', type: 'button', text: outLabel(c), 'aria-pressed': String(c === outSel), onclick: () => { outSel = c; render(); } }),
+        el('button', { class: 'mbtn n', type: 'button', text: outLabel(c), title: t('live.renameTitle'), 'aria-pressed': String(c === outSel),
+          onclick: () => { outSel = c; render(); }, ondblclick: () => ctx.rename('out' + (c + 1)) }),
         el('div', { class: 'bar' }, el('i', { 'data-out': String(c) })), el('span', { class: 'd', 'data-delay': String(c) })));
       const d = ctx.descriptor('mtx');
       const controls = new Map(OUTPUT_CONTROLS.map((k) => {
@@ -102,22 +106,62 @@
       if (view && view.controls) for (const [id, w] of view.controls) if (!w.isActive()) w.refresh(value('mtx', id));
     }
 
+    /** Changing a key rewires the console; the compressor listens to its key from then on. */
+    function setKey(target, source) {
+      const params = source ? { comp: 1, comp_key: 1 } : { comp_key: 0 };
+      ctx.reshape((show) => S.setKey(show, target, source), { [target]: params });
+    }
+
+    function sourceSelect(entries, target, value, onChange) {
+      const sources = entries.filter((e) => e.kind === 'channel' && e.id !== target);
+      const sel = el('select', { class: 'lcd type-select', 'aria-label': t('live.keyFrom'), onchange: () => onChange(sel.value || null) },
+        el('option', { value: '', text: t('live.keyNone') }), ...sources.map((e) => el('option', { value: e.id, text: e.num + ' · ' + e.name })));
+      sel.value = value || '';
+      return sel;
+    }
+
+    function sideCard(s, entries, e) {
+      const item = E.itemOf(s, e.id);
+      return el('div', { class: 'lcd card column' },
+        el('b', { text: e.num + ' · ' + e.name }),
+        el('label', { class: 'p' }, t('live.keyFrom') + ' ', sourceSelect(entries, e.id, item.key, (v) => setKey(e.id, v))),
+        el('div', { class: 'side-row' },
+          el('button', { class: 'mbtn', type: 'button', 'data-comp': e.id, text: t('live.chips.comp'),
+            onclick: () => ctx.setParam(e.id, 'comp', value(e.id, 'comp') >= 0.5 ? 0 : 1) }),
+          el('span', { class: 'p', 'data-thr': e.id })),
+        el('div', { class: 'lvl' }, el('i', { 'data-gr': e.id })));
+    }
+
     function buildSide() {
       const s = show();
-      const keyed = s.channels.map((c, i) => L.channelId(i)).filter((id) => value(id, 'comp') >= 0.5 && value(id, 'comp_key') >= 0.5);
-      if (!keyed.length) {
-        parts.body.replaceChildren(el('p', { class: 'side-empty', text: t('live.sideNone') }));
-        return {};
-      }
       const entries = global.HepLiveStrips.entriesOf(s, t);
-      parts.body.replaceChildren(el('div', { class: 'cards' }, ...keyed.map((id) => {
-        const e = entries.find((x) => x.id === id);
-        return el('div', { class: 'lcd card column' },
-          el('b', { text: e.num + ' · ' + e.name }),
-          el('span', { class: 'p', text: t('live.sideRoute', { thr: L.formatDb(value(id, 'comp_thr')) }) }),
-          el('div', { class: 'lvl' }, el('i', { 'data-gr': id })));
-      })));
+      const targets = entries.filter((e) => e.kind === 'channel' || /^sub\d+$/.test(e.id));
+      const routed = targets.filter((e) => E.itemOf(s, e.id).key);
+      const free = targets.filter((e) => !E.itemOf(s, e.id).key);
+      const target = el('select', { class: 'lcd type-select', 'aria-label': t('live.keyTarget') },
+        ...free.map((e) => el('option', { value: e.id, text: e.num + ' · ' + e.name })));
+      let source = null;
+      const pick = el('span');
+      const refreshPick = () => pick.replaceChildren(sourceSelect(entries, target.value, null, (v) => { source = v; }));
+      target.onchange = () => { source = null; refreshPick(); };
+      refreshPick();
+      const add = el('div', { class: 'side-add' }, el('span', { class: 'etch', text: t('live.keyAdd') }), target, pick,
+        el('button', { class: 'mbtn go', type: 'button', text: t('live.keyRoute'), onclick: () => { if (source && target.value) setKey(target.value, source); } }));
+      const cards = routed.length ? el('div', { class: 'cards' }, ...routed.map((e) => sideCard(s, entries, e)))
+        : el('p', { class: 'side-empty', text: t('live.sideNone') });
+      parts.body.replaceChildren(el('div', { class: 'side-wrap' }, cards, free.length ? add : null));
       return {};
+    }
+
+    function refreshSide() {
+      for (const b of parts.body.querySelectorAll('[data-comp]')) {
+        const on = value(b.dataset.comp, 'comp') >= 0.5;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      for (const x of parts.body.querySelectorAll('[data-thr]')) {
+        x.textContent = t('live.sideRoute', { thr: L.formatDb(value(x.dataset.thr, 'comp_thr')) });
+      }
     }
 
     function fxSummary(id, d) {
@@ -128,21 +172,32 @@
       }).filter(Boolean).join(' · ');
     }
 
+    function fxCard(s, f, k) {
+      const id = 'fx' + (k + 1);
+      const d = ctx.descriptor(id);
+      const senders = s.channels.filter((c, i) => value(L.channelId(i), 'send' + (k + 1)) > L.OFF_DB).length;
+      const engine = E.typeSelect(Object.keys(L.FX_TYPES), d ? d.type : '', t('live.fxEngine'), ctx.typeName,
+        (type) => ctx.reshape((show) => S.setFxType(show, k, type)));
+      return el('div', { class: 'lcd card' + (fxSel === k ? ' sel' : '') },
+        el('span', { class: 'well' }, Icons.svg(d ? d.type : '', 32)),
+        el('div', { class: 'info' },
+          el('button', { class: 'rename', type: 'button', title: t('live.renameTitle'), onclick: () => ctx.rename(id) },
+            el('b', { text: t('live.fxName', { n: k + 1 }) + ' · ' + (f.name || t('live.fx.' + f.role)) })),
+          el('span', { class: 'p', text: d ? fxSummary(id, d) : '' }),
+          el('div', { class: 'lvl' }, el('i', { 'data-fxr': 'fxr' + (k + 1) })),
+          el('span', { class: 's', text: senders ? t('live.fxSources', { n: senders }) : t('live.fxNoSources') }),
+          el('div', { class: 'side-row' }, engine,
+            el('button', { class: 'mbtn' + (fxSel === k ? ' on' : ''), type: 'button', text: t('live.fxEdit'), 'aria-pressed': String(fxSel === k),
+              onclick: () => { fxSel = fxSel === k ? null : k; render(); } }))));
+    }
+
     function buildFx() {
       const s = show();
-      parts.body.replaceChildren(el('div', { class: 'cards' }, ...s.fx.map((f, k) => {
-        const id = 'fx' + (k + 1);
-        const d = ctx.descriptor(id);
-        const senders = s.channels.filter((c, i) => value(L.channelId(i), 'send' + (k + 1)) > L.OFF_DB).length;
-        return el('div', { class: 'lcd card' },
-          el('span', { class: 'well' }, Icons.svg(d ? d.type : '', 32)),
-          el('div', { class: 'info' },
-            el('b', { text: t('live.fxName', { n: k + 1 }) + ' · ' + (f.name || t('live.fx.' + f.role)) }),
-            el('span', { class: 'p', text: d ? fxSummary(id, d) : '' }),
-            el('div', { class: 'lvl' }, el('i', { 'data-fxr': 'fxr' + (k + 1) })),
-            el('span', { class: 's', text: senders ? t('live.fxSources', { n: senders }) : t('live.fxNoSources') })));
-      })));
-      return {};
+      const cards = el('div', { class: 'cards' }, ...s.fx.map((f, k) => fxCard(s, f, k)));
+      const d = fxSel !== null ? ctx.descriptor('fx' + (fxSel + 1)) : null;
+      const panel = d ? E.paramPanel('fx' + (fxSel + 1), d, ctx) : null;
+      parts.body.replaceChildren(el('div', { class: 'side-wrap' }, cards, panel ? panel.root : null));
+      return { panel };
     }
 
     function render() {
@@ -159,6 +214,8 @@
     function refresh() {
       if (!show()) return;
       if (tab === 'matrix') refreshMatrix();
+      else if (tab === 'side') refreshSide();
+      else if (view && view.panel) view.panel.refresh();
     }
 
     function meters(tele) {

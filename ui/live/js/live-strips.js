@@ -23,14 +23,17 @@
   };
 
   /** Strip entries of a show, in bank order, with their group heads. */
+  // Colours come from a show file: only #rrggbb reaches a style attribute.
+  const safeColor = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : fallback);
+
   function entriesOf(show, t) {
     const list = show.channels.map((c, i) => ({
-      id: L.channelId(i), kind: 'channel', group: 'input', num: String(i + 1), color: c.color,
+      id: L.channelId(i), kind: 'channel', group: 'input', num: String(i + 1), color: safeColor(c.color, L.COLORS[i % L.COLORS.length]),
       name: c.name || t('live.channel', { n: i + 1 }),
       src: c.input === null ? '—' : t('live.source', { n: c.input + 1 }),
     }));
     show.subs.forEach((s, k) => list.push({
-      id: 'sub' + (k + 1), kind: 'bus', group: 'sub', num: t('live.subName', { n: k + 1 }), color: s.color,
+      id: 'sub' + (k + 1), kind: 'bus', group: 'sub', num: t('live.subName', { n: k + 1 }), color: safeColor(s.color, L.COLORS[0]),
       name: s.name || t('live.subs.' + s.role), src: t('live.stereo'),
     }));
     show.fx.forEach((f, k) => list.push({
@@ -94,7 +97,8 @@
     function buildStrip(e) {
       const v = { e };
       const name = el('button', { class: 'strip-name', type: 'button', style: `background:${e.color}`, 'aria-label': t('live.select', { name: e.name }),
-        onclick: () => ctx.select(e.id) }, el('small', { text: e.num + ' · ' + e.src }), el('b', { text: e.name }));
+        title: e.kind === 'main' ? null : t('live.renameTitle'),
+        onclick: () => ctx.select(e.id), ondblclick: e.kind === 'main' ? null : () => ctx.rename(e.id) }, el('small', { text: e.num + ' · ' + e.src }), el('b', { text: e.name }));
       v.gr = el('div');
       v.cover = el('div', { class: 'cover' });
       v.rings = e.kind === 'channel' ? [1, 2, 3, 4].map((k) => el('i')) : [];

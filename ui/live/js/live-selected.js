@@ -9,6 +9,8 @@
   'use strict';
 
   const L = global.HepLiveModel;
+  const E = global.HepLiveEdit;
+  const S = global.HepLiveShow;
   const { el, control } = global.HepWidgets;
   const Icons = global.HepIcons;
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -94,6 +96,30 @@
       });
     }
 
+    /** The inserts of a channel: an effect per slot, its bypass and every setting. */
+    function insertsOf(id) {
+      const ch = Number(id.slice(2)) - 1;
+      const list = ctx.show().channels[ch].inserts || [];
+      const slots = [];
+      const roots = Array.from({ length: L.MAX_INSERTS }, (_, j) => {
+        const type = list[j] || '';
+        const label = t('live.insertN', { n: j + 1 });
+        const choose = E.typeSelect(L.INSERT_TYPES, type, label, ctx.typeName, (next) => {
+          const inserts = [...list.slice(0, j), next, ...list.slice(j + 1)].filter(Boolean);
+          ctx.reshape((show) => S.setInserts(show, ch, inserts));
+        }, t('live.insertNone'));
+        const nodeId = L.insertId(ch, j);
+        const d = type ? ctx.descriptor(nodeId) : null;
+        if (!d) return el('div', { class: 'insert' }, el('div', { class: 'insert-head' }, el('span', { class: 'etch', text: label }), choose));
+        const panel = E.paramPanel(nodeId, d, ctx);
+        const bypass = el('button', { class: 'mbtn', type: 'button', text: t('live.insertOn'),
+          onclick: () => ctx.client.setBypass(nodeId, !ctx.client.isBypassed(nodeId)).catch(ctx.report) });
+        slots.push({ nodeId, panel, bypass });
+        return el('div', { class: 'insert' }, el('div', { class: 'insert-head' }, el('span', { class: 'etch', text: label }), choose, bypass), panel.root);
+      });
+      return { roots, slots };
+    }
+
     function build() {
       const id = ctx.selected();
       const show = ctx.show();
@@ -104,7 +130,8 @@
       const v = { id, kind };
       v.db = el('span', { class: 'lcd' });
       const head = el('div', { class: 'sel-head' }, el('span', { class: 'chip', style: `background:${entry.color}` }),
-        el('div', { class: 'names' }, el('span', { class: 'etch', text: entry.num + ' · ' + entry.name }),
+        el('div', { class: 'names' }, kind === 'main' ? el('span', { class: 'etch', text: entry.num + ' · ' + entry.name })
+          : el('button', { class: 'etch rename', type: 'button', text: entry.num + ' · ' + entry.name, title: t('live.renameTitle'), onclick: () => ctx.rename(id) }),
           el('span', { class: 'mono', text: t('live.sourceLine', { src: entry.src, kind: t(kind === 'channel' ? 'live.kindChannel' : 'live.kindBus') }) })),
         v.db);
       v.chain = chainOf(id, kind);
@@ -127,6 +154,8 @@
         kids.push(el('div', { class: 'curves' }, el('div', { class: 'lcd curve' }, v.compLabel, v.compSvg), meters));
         kids.push(el('div', { class: 'lcd eq-curve' }, v.eqLabel, v.eqSvg));
       }
+      v.inserts = kind === 'channel' ? insertsOf(id) : { roots: [], slots: [] };
+      if (v.inserts.roots.length) kids.push(el('span', { class: 'etch section-title', text: t('live.inserts') }), ...v.inserts.roots);
       if (v.sends.length) kids.push(el('span', { class: 'etch section-title', text: t('live.sends') }), el('div', { class: 'sel-sends' }, ...v.sends.map((s) => s.root)));
       kids.push(el('span', { class: 'etch section-title', text: t('live.controls') }), el('div', { class: 'sel-controls' }, ...withGroups(d, v.controls)));
       root.replaceChildren(...kids);
@@ -178,6 +207,12 @@
         b.setAttribute('aria-pressed', String(on));
       });
       for (const [pid, w] of v.controls) if (!w.isActive()) w.refresh(value(v.target, pid));
+      for (const slot of v.inserts.slots) {
+        slot.panel.refresh();
+        const on = !ctx.client.isBypassed(slot.nodeId);
+        slot.bypass.classList.toggle('on', on);
+        slot.bypass.setAttribute('aria-pressed', String(on));
+      }
       for (const s of v.sends) {
         if (!s.w.isActive()) s.w.refresh(value(v.id, 'send' + s.k));
         const pre = value(v.id, 'send' + s.k + '_pre') >= 0.5;

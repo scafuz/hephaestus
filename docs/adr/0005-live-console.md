@@ -78,8 +78,14 @@ Console nodes are hidden from the RIG block library.
    with strips, selected channel, sends on fader, snapshots, matrix, FX
    engines; a default show built for the interface's inputs and outputs.
 2. Sidechain keys and ducking from the sidechain tab; editing the FX engines
-   and inserts with the RIG block editor; MIDI for LIVE (snapshot by program
-   change, faders by CC); channel naming and colours from the page.
+   and inserts; MIDI for LIVE (snapshot by program change, faders by CC);
+   channel naming and colours from the page.
+   Keys, inserts and FX engines change the wiring: the page rebuilds the
+   graph (`HepLiveModel.reshape`) keeping every node that stays with its
+   type, so they are soundcheck operations. Inserts are nodes `chN_iK`
+   between the input and the strip; a key is a connection from a channel's
+   direct out to the strip's or bus's key input; names, colours, keys,
+   inserts and engine choices live in the show (`ui`).
 3. USB inputs and outputs once the hardware is a USB audio device; the 800×600
    device screen; mobile.
 

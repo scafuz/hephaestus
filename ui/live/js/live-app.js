@@ -15,6 +15,7 @@
   window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
   window.HepMarquee.watch(document.body, ['.strip-name b', '.cname']);
   const L = window.HepLiveModel;
+  const Edit = window.HepLiveEdit;
   const { el } = window.HepWidgets;
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 5000;
@@ -41,7 +42,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => box.classList.remove('show'), TOAST_MS);
   }
-  const describeError = (e) => (e && e.code ? I18n.errorText(e.code) + (e.message ? ': ' + e.message : '') : t('errors.unknown'));
+  const describeError = (e) => (e && e.code ? I18n.errorText(e.code) + (e.message ? ': ' + e.message : '') : (e && e.message) || t('errors.unknown'));
   const report = (e) => toast(describeError(e));
   if (address !== requested) toast(t('toast.addressIgnored', { address: DEFAULT_ADDRESS }));
 
@@ -59,14 +60,40 @@
     return d ? I18n.localizeDescriptor(d) : null;
   }
 
+  const typeName = (type) => {
+    const d = rawTypes().get(type);
+    return d ? I18n.localizeDescriptor(d).name : type;
+  };
+
   const ctx = {
-    client, t, num: I18n.num, show, descriptor,
+    client, t, num: I18n.num, show, descriptor, typeName, report,
     selected: () => selected,
     layer: () => layer,
     soloed: () => soloed,
     sampleRate: () => (client.state.hello && client.state.hello.sampleRate) || 48000,
     select(id) { selected = id; selectedView.build(); strips.refresh(); },
     setParam(node, param, value) { client.setParam(node, param, value); },
+    /** Names, colours: only the "ui" object changes. */
+    changeShow(change) {
+      try {
+        client.setUi(change(show())).catch(report);
+      } catch (e) { report({ message: e.message }); }
+    },
+    /** Keys, inserts, FX engines: the console is rebuilt, every value kept. */
+    reshape(change, overrides) {
+      try {
+        const next = change(show());
+        client.loadGraph(L.reshape(graphDoc(), next, overrides)).then(() => toast(t('live.rewired')), report);
+      } catch (e) { report({ message: e.message }); }
+    },
+    rename(id) {
+      const s = show();
+      const entry = window.HepLiveStrips.entriesOf(s, t).find((e) => e.id === id);
+      const item = Edit.itemOf(s, id);
+      if (!item) return;
+      const fallback = id.startsWith('out') ? t('live.out', { n: id.slice(3) }) : entry ? entry.num : id;
+      renamer.open(id, item, fallback);
+    },
     toggleSolo(id) {
       const next = new Set(soloed);
       if (next.has(id)) next.delete(id); else next.add(id);
@@ -75,6 +102,7 @@
     },
   };
 
+  const renamer = Edit.renameDialog(ctx);
   const strips = window.HepLiveStrips.create($('strips'), ctx);
   const selectedView = window.HepLiveSelected.create($('selected'), ctx);
   const tabs = window.HepLiveTabs.create({ tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
@@ -236,9 +264,10 @@
       }
       rebuild();
     })
-    .on('ui', () => { renderShowLine(); renderLayers(); strips.build(); tabs.render(); })
+    .on('ui', () => { renderShowLine(); renderLayers(); strips.build(); selectedView.build(); tabs.render(); })
     .on('param', queueRefresh)
     .on('params', queueRefresh)
+    .on('bypass', queueRefresh)
     .on('requestError', report)
     .on('telemetry', (tele) => {
       renderStatus(tele);
