@@ -113,7 +113,9 @@ Console nodes are hidden from the RIG block library.
    Graph limits grew to 320 nodes and 4096 connections for 48-channel shows.
    Editing moves from a side panel to the RIG's block editor in an overlay,
    with a chain bar (input, inserts, strip, key; bus engine and return) and
-   the controls folded by group; inserts are any mono RIG effect, up to four.
+   the controls folded by group; inserts are any mono RIG effect, up to four,
+   NAM and IR included (their file is picked from the library in the chain
+   bar). A rebuild carries each node's files and bypass along with its values.
    The engine remembers the last audio setup per device (`--audio-settings`,
    `audio-live.json` for LIVE, `audio.json` for the RIG).
 4. USB inputs and outputs once the hardware is a USB audio device; the 800×600

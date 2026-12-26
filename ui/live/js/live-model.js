@@ -30,7 +30,7 @@
   const KEY_PORT = { 'hep.strip': 1, 'hep.bus': 2 };
   // Mono effects a channel can insert before its strip (gate, compressor and EQ are in the strip).
   const INSERT_TYPES = ['hep.feedback', 'hep.geq', 'hep.geq_bass', 'hep.eq', 'hep.comp', 'hep.gate', 'hep.limiter', 'hep.drive',
-    'hep.preamp', 'hep.amp', 'hep.cabsim', 'hep.pitch', 'hep.autotune', 'hep.wah', 'hep.chorus', 'hep.flanger', 'hep.phaser',
+    'hep.preamp', 'hep.nam', 'hep.amp', 'hep.ir', 'hep.cabsim', 'hep.pitch', 'hep.autotune', 'hep.wah', 'hep.chorus', 'hep.flanger', 'hep.phaser',
     'hep.tremolo', 'hep.rotary', 'hep.delay', 'hep.reverb', 'hep.tuner'];
   const MAX_INSERTS = 4;
   // Engines an FX bus can run, with what makes each one wet only; 'aux' runs none.
@@ -208,7 +208,23 @@
       const extra = (overrides && overrides[n.id]) || {};
       if (Object.keys(kept || {}).length || Object.keys(extra).length) keep[n.id] = Object.assign({}, kept, extra);
     }
-    return buildGraph(show, keep);
+    return carry(buildGraph(show, keep), old);
+  }
+
+  /**
+   * What a rebuild keeps besides values: a node's files (IR, NAM) and its bypass,
+   * from `from` (id → old node) onto the node of the same id and type.
+   */
+  function carry(graph, from) {
+    const nodes = graph.nodes.map((n) => {
+      const was = from.get(n.id);
+      if (!was || was.type !== n.type) return n;
+      const extra = {};
+      if (was.assets && Object.keys(was.assets).length) extra.assets = Object.assign({}, was.assets);
+      if (was.bypass) extra.bypass = true;
+      return Object.keys(extra).length ? Object.assign({}, n, extra) : n;
+    });
+    return Object.assign({}, graph, { nodes });
   }
 
   /** Every node's explicit params: what a rebuild keeps. */
@@ -340,7 +356,7 @@
 
   const api = {
     MAX_CHANNELS, MAX_SUBS, MAX_BUSES, MAX_OUTPUTS, OFF_DB, COLORS, SUB_COLORS, INSERT_TYPES, MAX_INSERTS, FX_TYPES, BUS_TYPES, AUX,
-    KEY_PORT, defaultShow, showOf, buildGraph, busType, fxRole, matrixRows, layers, reshape, valuesOf, insertId, insertsOf,
+    KEY_PORT, defaultShow, showOf, buildGraph, busType, fxRole, matrixRows, layers, reshape, carry, valuesOf, insertId, insertsOf,
     keySource, capture, soloChanges, layerParam, faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -136,7 +136,7 @@
     const kept = new Map();
     for (const n of graph.nodes) {
       const to = move.id(n.id);
-      if (to) kept.set(to, { type: n.type, params: move.params(n.type, n.params) });
+      if (to) kept.set(to, { type: n.type, params: move.params(n.type, n.params), assets: n.assets, bypass: n.bypass });
     }
     const extra = Object.assign(auxOverrides(old, show, move), overrides || {});
     const keep = {};
@@ -145,7 +145,7 @@
       const values = Object.assign({}, was && was.type === n.type ? was.params : {}, extra[n.id] || {});
       if (Object.keys(values).length) keep[n.id] = values;
     }
-    return L.buildGraph(show, keep);
+    return L.carry(L.buildGraph(show, keep), kept);
   }
 
   /** A change that moves no node id (added items, inserts, keys, engines, inputs). */

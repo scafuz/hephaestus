@@ -84,8 +84,11 @@ These change the console's wiring too, so they are soundcheck operations.
 
 - **Inserts**: in the chain bar of a channel's editor, **+ insert** adds an effect from the RIG
   before the strip (anti-feedback, graphic or parametric EQ, compressor, gate, limiter, drive,
-  preamp, amp, cabinet, pitch, autotune, wah, modulation, delay, reverb, tuner), up to four. Tap an
-  insert to edit it, **On** engages or bypasses it, **×** removes it. Some effects add latency
+  preamp, NAM model, amp, IR, cabinet, pitch, autotune, wah, modulation, delay, reverb, tuner), up
+  to four. Tap an insert to edit it, **On** engages or bypasses it, **×** removes it. A NAM or IR
+  insert shows its file under the chain bar: **Choose…** opens the library, where you pick a file,
+  import one or find one on TONE3000. Files and bypass stay with the insert when the console is
+  rewired, and follow it when a channel or an insert before it is removed. Some effects add latency
   (shown as a warning by `dsp-cli validate`): that only matters if the same source also reaches
   another channel.
 - **Key**: *Key from* in the chain bar, or the **Sidechain** tab, makes the compressor of a channel

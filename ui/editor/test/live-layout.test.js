@@ -102,3 +102,36 @@ test('removing an insert moves the next ones up with their settings', () => {
   assert.equal(nodeOf(result, 'ch1_i3'), undefined);
   assert.ok(result.connections.some((c) => c.from === 'in:0' && c.to === 'ch1_i1:0'));
 });
+
+test('an insert keeps its file and its bypass through every rewire, and follows its channel', () => {
+  const show0 = Y.addChannels(empty(), [0, 1]);
+  const show = Object.assign({}, show0, { channels: show0.channels.map((c, i) => Object.assign({}, c, { inserts: i === 1 ? ['hep.eq', 'hep.ir', 'hep.nam'] : ['hep.nam'] })) });
+  const built = L.buildGraph(show);
+  const g = Object.assign({}, built, { nodes: built.nodes.map((n) => {
+    if (n.id === 'ch1_i1') return Object.assign({}, n, { assets: { model: 'm-one' } });
+    if (n.id === 'ch2_i2') return Object.assign({}, n, { assets: { ir: 'ir-two' }, bypass: true });
+    if (n.id === 'ch2_i3') return Object.assign({}, n, { assets: { model: 'm-two' } });
+    return n;
+  }) });
+
+  const added = Y.change(g, Y.addBus(show, 'hep.reverb'));
+  assert.deepEqual(nodeOf(added, 'ch2_i2').assets, { ir: 'ir-two' }, 'a layout change keeps the file');
+  assert.equal(nodeOf(added, 'ch2_i2').bypass, true, 'and the bypass');
+
+  const removed = Y.removeChannel(g, show, 0);
+  assert.deepEqual(nodeOf(removed, 'ch1_i2').assets, { ir: 'ir-two' }, 'CH 2 moves down with its IR');
+  assert.deepEqual(nodeOf(removed, 'ch1_i3').assets, { model: 'm-two' });
+
+  const fewer = Y.removeInsert(g, show, 1, 0);
+  assert.deepEqual(nodeOf(fewer, 'ch2_i1').assets, { ir: 'ir-two' }, 'the inserts after a removed one move up with their files');
+  assert.equal(nodeOf(fewer, 'ch2_i1').bypass, true);
+  assert.deepEqual(nodeOf(fewer, 'ch2_i2').assets, { model: 'm-two' });
+
+  const swapped = Y.change(g, Object.assign({}, show, { channels: show.channels.map((c, i) => (i === 0 ? Object.assign({}, c, { inserts: ['hep.ir'] }) : c)) }));
+  assert.equal(nodeOf(swapped, 'ch1_i1').assets, undefined, 'a node of another type starts without the old file');
+});
+
+test('IR and NAM can be inserts', () => {
+  assert.ok(L.INSERT_TYPES.includes('hep.ir'));
+  assert.ok(L.INSERT_TYPES.includes('hep.nam'));
+});

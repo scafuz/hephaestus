@@ -107,6 +107,8 @@ button.badge { border: 0; cursor: pointer; min-width: 13px; }
 .chain-field { display: flex; align-items: center; gap: 6px; }
 .chain-field .etch { font-size: 10px; color: var(--dim); }
 .mbtn.small { min-height: 0; height: 28px; padding: 0 9px; font-size: 11px; }
+.chain-stack { display: flex; flex-direction: column; gap: 6px; }
+.chain-file .file-name { max-width: 320px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 6px 10px; font-size: 12px; }
 .mbtn.danger.on { color: #fff; background: linear-gradient(180deg, #ff6b5e, #c4261a); }
 
 /* --- the drawer: tabs at the bottom, folded away when not needed ------------ */

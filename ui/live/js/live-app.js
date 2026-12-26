@@ -32,8 +32,20 @@
 
   // --- feedback ---------------------------------------------------------------
   let toastTimer = null;
+  /** The toast box; a dialog that rebuilt its content may have taken it away: make a new one. */
+  function toastBox() {
+    const found = $('toast');
+    if (found) return found;
+    const box = document.createElement('div');
+    box.className = 'toast';
+    box.id = 'toast';
+    box.setAttribute('role', 'status');
+    document.body.append(box);
+    return box;
+  }
+
   function toast(text) {
-    const box = $('toast');
+    const box = toastBox();
     const modal = [...document.querySelectorAll('dialog[open]')].pop();
     const host = modal || document.body;
     if (box.parentNode !== host) host.append(box);
@@ -124,6 +136,8 @@
   const audio = window.HepAudioPanel.create({ client, toast, describeError });
   const setup = window.HepLiveSetup.create(ctx);
   ctx.setup = setup;
+  const files = window.HepAssetManager.create({ client, toast, describeError });
+  ctx.pickFile = (request) => files.open(request);
   const channel = window.HepLiveChannel.create(ctx);
   const strips = window.HepLiveStrips.create($('strips'), ctx);
   const tabs = window.HepLiveTabs.create({ plate: $('tabs-plate'), tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
@@ -282,6 +296,7 @@
     .on('params', queueRefresh)
     .on('bypass', queueRefresh)
     .on('requestError', report)
+    .on('assets', () => files.refresh())
     .on('midi', () => midiPanel.refresh())
     .on('rigs', () => { midiPanel.refresh(); shows.refresh(); })
     .on('midi.activity', (a) => midiPanel.onActivity(a))

@@ -33,8 +33,20 @@
 
   // --- feedback -------------------------------------------------------------
   let toastTimer = null;
+  /** The toast box; a dialog that rebuilt its content may have taken it away: make a new one. */
+  function toastBox() {
+    const found = $('toast');
+    if (found) return found;
+    const box = document.createElement('div');
+    box.className = 'toast';
+    box.id = 'toast';
+    box.setAttribute('role', 'alert');
+    document.body.append(box);
+    return box;
+  }
+
   function toast(text) {
-    const box = $('toast');
+    const box = toastBox();
     // A modal dialog sits in the top layer: show the toast inside it, or it stays hidden behind.
     const modal = [...document.querySelectorAll('dialog[open]')].pop();
     const host = modal || document.body;

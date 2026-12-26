@@ -13,6 +13,7 @@
   const S = global.HepLiveShow;
   const Y = global.HepLiveLayout;
   const E = global.HepLiveEdit;
+  const A = global.HepAssets;
   const I18n = global.HepI18n;
   const { el } = global.HepWidgets;
   const ON_STRIP = new Set(['fader', 'mute', 'cut', 'main']);
@@ -70,10 +71,13 @@
       onclick: () => open(id),
     }, extra || {}));
 
-    /** Wiring changes rebuild the console; the editor opens again on `then` (or the same node) when it arrives. */
+    /**
+     * Wiring changes rebuild the console; the editor opens again on `then` (or the same node)
+     * once the new graph arrives (onGraph): the ack may come first, with the old graph still current.
+     */
     function rewire(graphOf, then) {
       pending = then || current;
-      ctx.rebuild(graphOf).then(() => { if (pending && nodeOf(pending)) { const id = pending; pending = null; open(id); } }, () => { pending = null; });
+      ctx.rebuild(graphOf).catch(() => { pending = null; });
     }
 
     function onGraph(doc) {
@@ -121,6 +125,24 @@
           onclick: () => rewire((g, sh) => Y.removeInsert(g, sh, index, j), current === id ? L.channelId(index) : null) }));
     }
 
+    /** The file of an IR or NAM insert: its name, and the library to pick or import another. */
+    function fileField(node, slot) {
+      const id = node.assets && node.assets[slot.id];
+      const file = id ? ctx.client.assets().find((a) => a.id === id) : null;
+      const name = file ? file.name : t('live.fileNone');
+      return el('span', { class: 'chain-field chain-file' },
+        el('span', { class: 'etch', text: slot.name }),
+        el('span', { class: 'lcd file-name', text: name, title: name }),
+        el('button', { class: 'mbtn small', type: 'button', text: t('live.fileChoose'), title: t('live.fileTitle'),
+          onclick: () => ctx.pickFile({ kind: slot.kind, slotName: slot.name, current: id || null,
+            onPick: (picked) => rewire((g) => A.withAsset(g, node.id, slot.id, picked), node.id) }) }));
+    }
+
+    function filesOf(node) {
+      const d = present(node);
+      return d && d.assets && d.assets.length ? d.assets.map((slot) => fileField(node, slot)) : [];
+    }
+
     function channelChain(s, index) {
       const id = L.channelId(index);
       const inserts = L.insertsOf(s.channels[index]);
@@ -151,7 +173,9 @@
       else if (owner.kind === 'sub' && s.subs[owner.index]) parts = [chip(E.labelOf(s, 'sub' + (owner.index + 1), t).name, 'sub' + (owner.index + 1)), keySelect(s, 'sub' + (owner.index + 1))];
       else if (owner.kind === 'bus' && s.fx[owner.index]) parts = busChain(s, owner.index);
       else parts = [chip(t('live.main'), 'main'), el('span', { class: 'arrow', text: '→' }), chip(ctx.typeName('hep.limiter'), 'lim')];
-      return el('div', { class: 'chain-bar', role: 'group', 'aria-label': t('live.chain') }, ...parts);
+      const files = filesOf(node);
+      const bar = el('div', { class: 'chain-bar', role: 'group', 'aria-label': t('live.chain') }, ...parts);
+      return files.length ? el('div', { class: 'chain-stack' }, bar, el('div', { class: 'chain-bar files', role: 'group', 'aria-label': t('live.files') }, ...files)) : bar;
     }
 
     const editor = global.HepBlockEditor.create({
