@@ -27,7 +27,6 @@
   const address = LOCAL_ADDRESS.test(requested) ? requested : DEFAULT_ADDRESS;
   const token = query.get('token') || '';
   const client = window.Hep.connect('ws://' + address + '/?token=' + encodeURIComponent(token));
-  $('to-live').href = '../live/index.html' + location.search; // same engine, same token
 
   let selected = null;
   let portViews = { in: [], out: [] };

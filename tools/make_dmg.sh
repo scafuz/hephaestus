@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Signs Hephaestus.app and packs it into a drag-to-Applications .dmg.
+# Signs a desktop app (Hephaestus.app or "Hephaestus LIVE.app") and packs it
+# into a drag-to-Applications .dmg named after it.
 #
 #   tools/make_dmg.sh [path/to/Hephaestus.app] [out-dir]
 #
@@ -20,12 +21,14 @@ if [[ ! -d "$APP" ]]; then
     exit 1
 fi
 VERSION="${HEP_DMG_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")}"
-ARCHS="$(lipo -archs "$APP/Contents/MacOS/Hephaestus")"
+NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist")"
+EXE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+ARCHS="$(lipo -archs "$APP/Contents/MacOS/$EXE")"
 case "$ARCHS" in
     *arm64*x86_64* | *x86_64*arm64*) ARCH=universal ;;
     *) ARCH="${ARCHS// /-}" ;;
 esac
-DMG="$OUT/Hephaestus-$VERSION-macos-$ARCH.dmg"
+DMG="$OUT/${NAME// /-}-$VERSION-macos-$ARCH.dmg"
 
 if [[ "$IDENTITY" == "-" ]]; then
     echo "Signing (ad-hoc)..."
@@ -43,5 +46,5 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 mkdir -p "$OUT"
 rm -f "$DMG"
-hdiutil create -quiet -volname "Hephaestus $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
+hdiutil create -quiet -volname "$NAME $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
 echo "$DMG"

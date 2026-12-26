@@ -180,3 +180,10 @@ button.rename:focus-visible { outline: 2px solid var(--cyan); }
 .side-wrap > .sel-controls { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .side-wrap > .sel-controls .choice { grid-column: span 3; }
 .insert-head .etch { font-size: 10px; }
+
+/* --- shows dialog -------------------------------------------------------------- */
+.shows-dialog { min-width: 420px; }
+.shows-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.shows-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin-bottom: 8px; }
+.shows-row { display: flex; align-items: center; gap: 8px; }
+.shows-row .name { flex: 1; font-size: 14px; }

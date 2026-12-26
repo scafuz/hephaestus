@@ -33,8 +33,18 @@ TEST(DesktopResources, MimeTypesForTheEditorFiles) {
     EXPECT_EQ(mimeType("unknown.bin"), "application/octet-stream");
 }
 
-TEST(DesktopResources, StartPageOpensTheEditorWithAddressAndToken) {
-    const std::string html = startPage(51234, "ab12");
+TEST(DesktopResources, StartPageOpensTheEditionsPageWithAddressAndToken) {
+    const std::string html = startPage(51234, "ab12", editionInfo(Edition::Rig).page);
     EXPECT_NE(html.find("/editor/index.html?ws=127.0.0.1:51234&token=ab12"), std::string::npos) << html;
     EXPECT_NE(html.find("<!DOCTYPE html>"), std::string::npos);
+    EXPECT_NE(startPage(1, "t", editionInfo(Edition::Live).page).find("/live/index.html?ws="), std::string::npos);
+}
+
+TEST(DesktopResources, TheTwoEditionsNeverShareTheirFiles) {
+    const auto rig = editionInfo(Edition::Rig);
+    const auto live = editionInfo(Edition::Live);
+    EXPECT_STRNE(rig.windowTitle, live.windowTitle);
+    EXPECT_STRNE(rig.libraryDir, live.libraryDir);
+    EXPECT_STRNE(rig.midiFile, live.midiFile);
+    EXPECT_STRNE(rig.startGraph, live.startGraph);
 }

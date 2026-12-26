@@ -7,7 +7,7 @@ A single C++20 DSP core powering two editions:
 - **Hephaestus RIG** — pedalboard-style multi-effect for guitar and bass
 - **Hephaestus LIVE** — live / production oriented version for boards, snapshots and show control
 
-Both share the same engine, the same web editor and the same low-latency design.  
+They are two separate apps, built from the same engine and the same low-latency design.  
 Available today as a ready-to-install desktop app for **macOS and Windows** (and from source on Linux ARM64). Plugin versions (CLAP / VST3 / AU) and custom hardware targets are on the roadmap.
 
 > **Status: Public Beta (E0)**  
@@ -47,6 +47,10 @@ Designed for shows, snapshot navigation, scene changes and mixer-style control.
 
 
 **Typical use:** stage, live shows, production boards, snapshot recall.
+
+Hephaestus LIVE is its own app (`Hephaestus LIVE.app`, `Hephaestus LIVE.exe`), installed next to
+Hephaestus RIG, with its own show library and MIDI settings. Ready-made builds come with the next
+release; until then it builds from source (below).
 
 ---
 
@@ -110,3 +114,4 @@ cmake --build --preset linux-arm64-release
 cmake --preset macos-universal-release
 cmake --build --preset macos-universal-release
 tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app
+tools/make_dmg.sh "build/macos-universal-release/apps/desktop/Hephaestus LIVE.app"

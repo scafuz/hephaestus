@@ -30,8 +30,6 @@ button, input, select { font: inherit; color: inherit; }
 .mbtn:focus-visible, .block:focus-visible, .knob-wrap:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .mbtn.on, .mbtn.primary { color: #1a1205; background: linear-gradient(180deg, #ffc84a, #e09210); }
 .mbtn:disabled { opacity: .45; cursor: default; }
-a.mbtn { display: inline-flex; align-items: center; text-decoration: none; }
-.mbtn.to-live { color: #04212b; background: linear-gradient(180deg, #8be6ff, #1fb3e0); font-weight: 700; }
 .title { font-size: 12px; font-weight: 600; color: var(--bright); }
 .sub { font-size: 11px; color: var(--dim); }
 

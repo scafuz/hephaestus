@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "No show",
+  "io": { "inputs": 2, "outputs": 2 },
+  "nodes": [],
+  "connections": []
+}

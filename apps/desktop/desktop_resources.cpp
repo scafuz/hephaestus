@@ -68,8 +68,13 @@ std::string mimeType(const std::filesystem::path& file) {
     return "application/octet-stream";
 }
 
-std::string startPage(int port, const std::string& token) {
-    const std::string target = "/editor/index.html?ws=127.0.0.1:" + std::to_string(port) + "&token=" + token;
+EditionInfo editionInfo(Edition edition) {
+    if (edition == Edition::Live) return {"Hephaestus LIVE", "live/index.html", "live-start.json", "shows", "midi-live.json"};
+    return {"Hephaestus Rig", "editor/index.html", "guitar-rig.json", "rigs", "midi.json"};
+}
+
+std::string startPage(int port, const std::string& token, const std::string& page) {
+    const std::string target = "/" + page + "?ws=127.0.0.1:" + std::to_string(port) + "&token=" + token;
     return "<!DOCTYPE html><meta charset=\"utf-8\"><title>Hephaestus</title>"
            "<body style=\"background:#141518\"><script>location.replace(\"" + target + "\")</script>";
 }

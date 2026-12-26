@@ -91,8 +91,11 @@ jobs:
         env:
           HEP_DMG_VERSION: ${{ needs.version.outputs.version }}
         run: |
-          dmg="$(tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app build/dist | tail -1)"
-          echo "DMG=$dmg" >> "$GITHUB_ENV"
+          # Two separate apps, one .dmg each: the rig editor and the LIVE console.
+          rig="$(tools/make_dmg.sh build/macos-universal-release/apps/desktop/Hephaestus.app build/dist | tail -1)"
+          live="$(tools/make_dmg.sh "build/macos-universal-release/apps/desktop/Hephaestus LIVE.app" build/dist | tail -1)"
+          echo "DMG_RIG=$rig" >> "$GITHUB_ENV"
+          echo "DMG_LIVE=$live" >> "$GITHUB_ENV"
 
       - name: Notarize
         if: env.MACOS_CERT_P12 != '' && env.APPLE_ID != ''
@@ -100,8 +103,10 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
-          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-          xcrun stapler staple "$DMG"
+          for dmg in "$DMG_RIG" "$DMG_LIVE"; do
+            xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "$dmg"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -137,15 +142,20 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          app=build/windows-x64-release/apps/desktop
-          stage="$RUNNER_TEMP/stage"
-          mkdir -p "$stage" build/dist
-          cp "$app/Hephaestus.exe" "$app"/*.md "$stage/"
-          cp -R "$app/ui" "$app/graphs" "$stage/"
-          # Absolute paths: Inno Setup resolves relative ones from the script's folder.
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
-            "-DAppVersion=$VERSION" "-DSourceDir=$(cygpath -w "$stage")" "-DOutputDir=$(cygpath -w "$PWD/build/dist")" \
-            installer/windows/hephaestus.iss
+          # Two separate apps, one installer each: the rig editor and the LIVE console.
+          mkdir -p build/dist
+          for edition in rig live; do
+            if [[ $edition == live ]]; then target=hephaestus-live-app; name="Hephaestus LIVE"; else target=hephaestus-app; name=Hephaestus; fi
+            app="build/windows-x64-release/apps/desktop/$target"
+            stage="$RUNNER_TEMP/stage-$edition"
+            mkdir -p "$stage"
+            cp "$app/$name.exe" "$app"/*.md "$stage/"
+            cp -R "$app/ui" "$app/graphs" "$stage/"
+            # Absolute paths: Inno Setup resolves relative ones from the script's folder.
+            "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
+              "-DAppVersion=$VERSION" "-DEdition=$edition" "-DSourceDir=$(cygpath -w "$stage")" "-DOutputDir=$(cygpath -w "$PWD/build/dist")" \
+              installer/windows/hephaestus.iss
+          done
           ls -la build/dist
 
       - uses: actions/upload-artifact@v4

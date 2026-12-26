@@ -1,4 +1,4 @@
-// Windows resources of Hephaestus.exe: icon and version information.
+// Windows resources of the desktop apps (Hephaestus.exe, Hephaestus LIVE.exe): icon and version information.
 #include <winver.h>
 
 IDI_APP ICON "@HEP_ICON_PATH@"
@@ -14,12 +14,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Gabriele Cafaro"
-            VALUE "FileDescription", "Hephaestus"
+            VALUE "FileDescription", "@HEP_APP_NAME@"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "Hephaestus"
+            VALUE "InternalName", "@HEP_APP_NAME@"
             VALUE "LegalCopyright", "(c) 2026 Gabriele Cafaro. PolyForm Noncommercial License 1.0.0."
-            VALUE "OriginalFilename", "Hephaestus.exe"
-            VALUE "ProductName", "Hephaestus"
+            VALUE "OriginalFilename", "@HEP_APP_NAME@.exe"
+            VALUE "ProductName", "@HEP_APP_NAME@"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

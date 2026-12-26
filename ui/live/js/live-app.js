@@ -28,7 +28,6 @@
   const address = LOCAL_ADDRESS.test(requested) ? requested : DEFAULT_ADDRESS;
   const client = window.Hep.connect('ws://' + address + '/?token=' + encodeURIComponent(query.get('token') || ''));
   document.title = t('live.title');
-  $('to-rig').href = '../editor/index.html' + location.search;
 
   // --- feedback ---------------------------------------------------------------
   let toastTimer = null;
@@ -266,7 +265,7 @@
     .on('bypass', queueRefresh)
     .on('requestError', report)
     .on('midi', () => midiPanel.refresh())
-    .on('rigs', () => midiPanel.refresh())
+    .on('rigs', () => { midiPanel.refresh(); shows.refresh(); })
     .on('midi.activity', (a) => midiPanel.onActivity(a))
     .on('telemetry', (tele) => {
       renderStatus(tele);
@@ -295,6 +294,9 @@
   $('btn-save').onclick = askName;
   $('btn-new-show').onclick = newShow;
   $('btn-midi').onclick = () => midiPanel.open();
+  const shows = window.HepLiveShows.create({ client, t, toast, report, newShow });
+  $('btn-shows').onclick = () => shows.open();
+  $('btn-open-show').onclick = () => shows.open();
   $('save-form').onsubmit = (e) => {
     e.preventDefault();
     $('save-dialog').close();

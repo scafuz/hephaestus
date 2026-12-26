@@ -1,6 +1,6 @@
 # Hephaestus LIVE: the mixing console
 
-Hephaestus LIVE is the console edition: the same engine and the same audio interface as the RIG
+Hephaestus LIVE is the console edition: a separate app on the same engine as the RIG
 multi-effect, laid out as an outboard mixer for shows. The design and the reasons behind it are in
 [ADR-0005](adr/0005-live-console.md).
 
@@ -8,13 +8,17 @@ multi-effect, laid out as an outboard mixer for shows. The design and the reason
 
 ## Opening it
 
-From the RIG editor, the **Live** button in the header opens the console (same engine, same
-connection). Alternatively, open `ui/live/index.html?ws=127.0.0.1:8787&token=…` directly.
+Hephaestus LIVE is its own app: **Hephaestus LIVE.app** on macOS, **Hephaestus LIVE.exe** on
+Windows, with its own icon, window and files. It never opens rigs: its library holds shows
+(`presets/shows` in the Hephaestus user folder, next to the RIG's `presets/rigs`) and its MIDI
+settings are its own (`midi-live.json`). From source, the target is `hephaestus-live-app`; with the
+command-line engine, open `ui/live/index.html?ws=127.0.0.1:8787&token=…`.
 
-If the engine is playing a rig, the page offers **New show**. It builds a console for the
-interface: one channel for each input (at least 8, at most 32), four subgroups, four FX engines
-with their returns, main with a limiter, and a mix matrix feeding every output. It replaces the
-current graph, so save the rig first if you need it.
+It starts with an empty console and offers **New show** and **Open show**. *New show* builds a
+console for the interface: one channel for each input (at least 8, at most 32), four subgroups,
+four FX engines with their returns, main with a limiter, and a mix matrix feeding every output.
+The **Shows** button in the header opens a saved show, deletes one (two clicks) or starts a new
+one, which replaces the show on the console: save it first.
 
 ## The console
 
@@ -69,8 +73,8 @@ restarts for a moment and reverb tails are cut. Do them at soundcheck, not durin
   and offers *Learn GO* and *Learn ‹* for foot switches; *Program change* can recall a snapshot
   of the show as well as a rig. Snapshots are recalled by the engine, so a controller works with
   no page open.
-- **Save** stores the show, snapshots included, in the rig library: a MIDI program change can
-  recall it like any rig ([docs/midi.md](midi.md)).
+- **Save** stores the show, snapshots included, in the show library: a MIDI program change can
+  open it ([docs/midi.md](midi.md)).
 
 ## Coming next
 

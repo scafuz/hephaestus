@@ -12,8 +12,6 @@
         tagline: 'Multieffetto chitarra / basso',
         callbackMax: 'Callback max',
         open: 'Apri…',
-        live: 'Live',
-        liveTitle: 'Apri Hephaestus Live, la console di mix per i concerti',
         export: 'Esporta',
         untitled: 'senza nome',
         generation: 'GRAFO · GENERAZIONE {n}',

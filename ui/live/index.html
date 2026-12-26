@@ -45,7 +45,7 @@
     </div>
     <div class="header-buttons">
       <div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div>
-      <a class="mbtn" id="to-rig" href="../editor/index.html" data-i18n="live.toRig" data-i18n-title="live.toRigTitle">Rig</a>
+      <button class="mbtn" id="btn-shows" type="button" data-i18n="live.shows" data-i18n-title="live.showsTitle">Show</button>
       <button class="mbtn" id="btn-midi" type="button" data-i18n="live.midi" data-i18n-title="live.midiTitle">MIDI</button>
       <button class="mbtn" id="btn-save" type="button" data-i18n="live.save" data-i18n-title="live.saveTitle">Salva</button>
       <button class="mbtn go" id="btn-store" type="button" data-i18n="live.store" data-i18n-title="live.storeTitle">Store</button>
@@ -57,6 +57,7 @@
   <div class="plate no-show" id="no-show" hidden>
     <span data-i18n="live.noShow">Il motore sta suonando un rig, non uno show.</span>
     <button class="mbtn go" id="btn-new-show" type="button" data-i18n="live.newShow">Nuovo show</button>
+    <button class="mbtn" id="btn-open-show" type="button" data-i18n="live.openShow">Apri show</button>
   </div>
 
   <div class="console" id="console" hidden>
@@ -102,6 +103,7 @@
 <script src="js/live-model.js"></script>
 <script src="js/live-show.js"></script>
 <script src="js/live-edit.js"></script>
+<script src="js/live-shows.js"></script>
 <script src="js/live-strips.js"></script>
 <script src="js/live-selected.js"></script>
 <script src="js/live-tabs.js"></script>

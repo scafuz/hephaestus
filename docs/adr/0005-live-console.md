@@ -65,6 +65,16 @@ Solo in place: soloing a channel cuts the others through each node's `cut`
 parameter, which is never part of a snapshot and leaves the channel's own
 mute alone.
 
+### Two apps
+
+Hephaestus (the rig editor) and Hephaestus LIVE are two separate desktop apps
+built from the same sources (`apps/desktop`, target `hephaestus-live-app`
+with `HEP_EDITION_LIVE`): their own name, bundle id, icon, window and start
+page, each shipping only its own page plus the few editor files LIVE borrows
+(style, icons, widgets, MIDI panel). Each keeps its own library (`rigs` or
+`shows`) and MIDI settings, so a rig never shows up in LIVE nor a show in the
+RIG; neither page links to the other. Releases ship one installer per app.
+
 ### The LIVE page
 
 `ui/live/` is a second page on the same engine and protocol, with the LIVE
