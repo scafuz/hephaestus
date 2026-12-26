@@ -186,3 +186,27 @@ TEST(GraphJson, RejectsABadName) {
         EXPECT_TRUE(hasPath(r.errors, "/name"));
     }
 }
+
+TEST(GraphJson, UiObjectIsKeptUntouched) {
+    auto plain = parseGraphJson(kValid);
+    ASSERT_TRUE(plain.graph);
+    EXPECT_TRUE(plain.graph->uiJson.empty());
+    EXPECT_EQ(graphToJson(*plain.graph).find("\"ui\""), std::string::npos);
+
+    auto doc = nlohmann::json::parse(kValid);
+    doc["ui"] = {{"kind", "live"}, {"channels", {{{"name", "Kick"}, {"color", "#ff4d4d"}}}}, {"snapshots", nlohmann::json::array()}};
+    auto withUi = parseGraphJson(doc.dump());
+    ASSERT_TRUE(withUi.graph);
+    EXPECT_EQ(nlohmann::json::parse(graphToJson(*withUi.graph))["ui"], doc["ui"]);
+}
+
+TEST(GraphJson, RejectsABadUiObject) {
+    for (const nlohmann::json& bad : {nlohmann::json(42), nlohmann::json::array(),
+                                      nlohmann::json{{"blob", std::string(kMaxGraphUiBytes, 'x')}}}) {
+        auto doc = nlohmann::json::parse(kValid);
+        doc["ui"] = bad;
+        const auto r = parseGraphJson(doc.dump());
+        EXPECT_FALSE(r.graph);
+        EXPECT_TRUE(hasPath(r.errors, "/ui"));
+    }
+}

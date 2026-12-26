@@ -17,6 +17,8 @@
     { id: 'util', categories: ['utility', 'routing'] },
   ].map(Object.freeze));
   const OTHER = 'other';
+  // Categories never offered as blocks: the LIVE console's nodes are built by its own page.
+  const HIDDEN = new Set(['console']);
 
   const BY_CATEGORY = new Map(SECTIONS.flatMap((s) => s.categories.map((c) => [c, s.id])));
 
@@ -25,16 +27,16 @@
 
   /**
    * Descriptors ({category, …}) → [{ id, items }] in section order, OTHER last,
-   * empty sections dropped, items sorted with `compare`.
+   * empty sections and HIDDEN categories dropped, items sorted with `compare`.
    */
   function group(items, compare) {
     const order = [...SECTIONS.map((s) => s.id), OTHER];
     return order
-      .map((id) => ({ id, items: items.filter((d) => sectionOf(d.category) === id).sort(compare) }))
+      .map((id) => ({ id, items: items.filter((d) => !HIDDEN.has(d.category) && sectionOf(d.category) === id).sort(compare) }))
       .filter((g) => g.items.length > 0);
   }
 
-  const api = { SECTIONS, OTHER, sectionOf, group };
+  const api = { SECTIONS, OTHER, HIDDEN, sectionOf, group };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLibraryModel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

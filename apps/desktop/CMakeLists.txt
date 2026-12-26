@@ -12,7 +12,8 @@ endif()
 
 set(HEP_APP_RESOURCES
     "${PROJECT_SOURCE_DIR}/ui/editor" "${PROJECT_SOURCE_DIR}/ui/lib" "${PROJECT_SOURCE_DIR}/ui/locales"
-    "${PROJECT_SOURCE_DIR}/ui/presets" "${PROJECT_SOURCE_DIR}/ui/rigs" "${PROJECT_SOURCE_DIR}/ui/brand")
+    "${PROJECT_SOURCE_DIR}/ui/presets" "${PROJECT_SOURCE_DIR}/ui/rigs" "${PROJECT_SOURCE_DIR}/ui/brand"
+    "${PROJECT_SOURCE_DIR}/ui/live")
 
 if(APPLE)
     enable_language(OBJCXX)
@@ -52,6 +53,7 @@ add_custom_command(TARGET hephaestus-app POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/ui/presets" "${HEP_APP_RES_DIR}/ui/presets"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/ui/rigs" "${HEP_APP_RES_DIR}/ui/rigs"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/ui/brand" "${HEP_APP_RES_DIR}/ui/brand"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/ui/live" "${HEP_APP_RES_DIR}/ui/live"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_SOURCE_DIR}/configs/graphs/guitar-rig.json" "${HEP_APP_RES_DIR}/graphs/guitar-rig.json"
     COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_SOURCE_DIR}/LICENSE.md" "${PROJECT_SOURCE_DIR}/NOTICE.md"
             "${PROJECT_SOURCE_DIR}/docs/THIRD_PARTY.md" "${HEP_APP_RES_DIR}"

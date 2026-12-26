@@ -68,6 +68,7 @@ Designed for shows, snapshot navigation, scene changes and mixer-style control.
 - Anti-feedback for amplified acoustic guitars: finds howling frequencies and notches them, plus low cut, body notch and phase
 - 101 factory rigs
 - MIDI foot controllers: learn, bypass, any parameter, program change → rig, tap tempo ([docs/midi.md](docs/midi.md))
+- **Hephaestus LIVE**: a mixing console for shows on the same engine: channels with gate, compressor and EQ, subgroups, four FX engines, sends on fader, snapshots with GO, a mix matrix with alignment delays ([docs/live.md](docs/live.md))
 - Offline deterministic rendering
 - Web editor connected to local DSP engine
 

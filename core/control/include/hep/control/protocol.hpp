@@ -24,6 +24,8 @@
 namespace hep::control {
 
 inline constexpr int kProtocolVersion = 1;
+// Most parameters one param.batch may carry (a LIVE snapshot); well under the engine queue.
+inline constexpr std::size_t kMaxParamBatch = 2048;
 
 class MidiService;
 class RigStore;
@@ -61,6 +63,8 @@ public:
 
     // Global tempo (tap tempo, ±, later MIDI clock). Returns the applied BPM.
     double setTempo(double bpm);
+    // The graph's "ui" object (an editor's data, e.g. a LIVE show): stored, never compiled.
+    void setUi(std::string uiJson) { graph_.uiJson = std::move(uiJson); }
 
     const GraphDesc& graph() const noexcept { return graph_; }
     // Descriptor of a node of the current graph; nullptr when there is none.
@@ -127,6 +131,8 @@ private:
     Outgoing handleGraphLoad(const std::string& text, const std::string& idJson);
     Outgoing handleTempo(const std::string& text, const std::string& idJson);
     Outgoing handleBypass(const std::string& text, const std::string& idJson);
+    Outgoing handleParamBatch(const std::string& text, const std::string& idJson);
+    Outgoing handleGraphUi(const std::string& text, const std::string& idJson);
     Outgoing handleMidi(const std::string& type, const std::string& text, const std::string& idJson);
     Outgoing handleMidiSettings(const std::string& text, const std::string& idJson);
     Outgoing handleMidiLearn(const std::string& text, const std::string& idJson);

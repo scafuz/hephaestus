@@ -100,6 +100,10 @@
         state.presets = msg.presets && typeof msg.presets === 'object' ? msg.presets : {};
       } else if (msg.type === 'param') {
         applyParam(msg);
+      } else if (msg.type === 'params' && Array.isArray(msg.params)) {
+        msg.params.forEach(applyParam);
+      } else if (msg.type === 'ui' && state.graph) {
+        state.graph = Object.assign({}, state.graph, { graph: Object.assign({}, state.graph.graph, { ui: msg.ui }) });
       } else if (msg.type === 'bypass') {
         applyBypass(msg);
       } else if (msg.type === 'midi') {
@@ -174,6 +178,13 @@
         queued.set(node + '/' + p, value);
         if (!flushTimer) flushTimer = setTimeout(flush, SEND_INTERVAL_MS);
       },
+      // Many values at once (a LIVE snapshot): [{ node, param, value }], at most 2048.
+      // The ack carries { applied, errors }; every client then gets one 'params'.
+      setParams(list) { return request({ type: 'param.batch', params: list }); },
+      // The graph's "ui" object (a LIVE show's names, colours, snapshots): stored
+      // without recompiling; every client then gets 'ui'.
+      ui() { return (state.graph && state.graph.graph.ui) || null; },
+      setUi(ui) { return request({ type: 'graph.ui', ui }); },
       // Bypass on or off (the engine crossfades); every client then gets 'bypass'.
       setBypass(node, bypass) { return request({ type: 'node.bypass', node, bypass }); },
       isBypassed(nodeId) {

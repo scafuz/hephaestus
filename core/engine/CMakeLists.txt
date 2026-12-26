@@ -35,7 +35,11 @@ add_library(hep_engine STATIC
     src/nodes/chorus_node.cpp
     src/nodes/wah_node.cpp
     src/nodes/eq_node.cpp
+    src/nodes/bus_node.cpp
+    src/nodes/console_sections.cpp
     src/nodes/feedback_node.cpp
+    src/nodes/matrix_node.cpp
+    src/nodes/strip_node.cpp
     src/nodes/geq_node.cpp
     src/nodes/limiter_node.cpp
 )

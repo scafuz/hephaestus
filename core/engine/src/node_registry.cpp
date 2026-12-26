@@ -19,7 +19,10 @@
 #include "hep/engine/nodes/chorus_node.hpp"
 #include "hep/engine/nodes/wah_node.hpp"
 #include "hep/engine/nodes/eq_node.hpp"
+#include "hep/engine/nodes/bus_node.hpp"
 #include "hep/engine/nodes/feedback_node.hpp"
+#include "hep/engine/nodes/matrix_node.hpp"
+#include "hep/engine/nodes/strip_node.hpp"
 #include "hep/engine/nodes/geq_node.hpp"
 #include "hep/engine/nodes/limiter_node.hpp"
 #include "hep/engine/nodes/mix_node.hpp"
@@ -68,6 +71,10 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::AutotuneNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::AutotuneNode::create));
     r.add(nodes::TunerNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::TunerNode::create));
     r.add(nodes::SynthNode::kTypeId, &nodes::SynthNode::create);
+    // Console (Hephaestus LIVE, ADR-0005).
+    r.add(nodes::StripNode::kTypeId, &nodes::StripNode::create);
+    r.add(nodes::BusNode::kTypeId, &nodes::BusNode::create);
+    r.add(nodes::MatrixNode::kTypeId, &nodes::MatrixNode::create);
     return r;
 }
 

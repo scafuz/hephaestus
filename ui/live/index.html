@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hephaestus Live · console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Hephaestus LIVE, the outboard console (docs/adr/0005-live-console.md), from the Claude Design
+  canvas "Multieffetto DSP — UI titanio", board "Live · console outboard". Same engine and protocol
+  as the RIG editor: open  ui/live/index.html?ws=127.0.0.1:8787&token=…
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../editor/editor.css">
+<link rel="stylesheet" href="live.css">
+<link rel="icon" type="image/svg+xml" href="../brand/hephaestus-live-mono.svg">
+</head>
+<body class="live">
+<div class="app">
+  <header class="brushed">
+    <div class="brand">
+      <img class="brand-mark" src="../brand/hephaestus-live.svg" width="48" height="48" alt="">
+      <div class="brand-text">
+        <span class="wordmark">Hephaestus</span>
+        <span class="etch live-tagline" data-i18n="live.tagline">Live · console outboard</span>
+      </div>
+    </div>
+    <div class="lcd show-box">
+      <small id="show-line">—</small>
+      <strong id="snap-name">—</strong>
+    </div>
+    <div class="snap-buttons">
+      <button class="mbtn" id="snap-prev" type="button" data-i18n-aria="live.prev" data-i18n-title="live.prev">‹</button>
+      <button class="mbtn go" id="snap-go" type="button" data-i18n="live.go" data-i18n-title="live.goTitle">GO</button>
+    </div>
+    <div class="layer-box">
+      <span class="etch" data-i18n="live.layer">Layer fader</span>
+      <div class="seg" id="layers" role="group" data-i18n-aria="live.layer"></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="lcd live-status" aria-live="off">
+      <span id="st-rate">—</span><span id="st-io">—</span><span><span data-i18n="live.xrun">XRUN</span> <b class="ok" id="st-xrun">0</b></span>
+      <span id="st-conn"><span class="conn-dot" id="conn-dot"></span><span id="st-conn-text" data-i18n="live.disconnected">disconnesso</span></span>
+      <span id="st-device">—</span><span id="st-dsp">—</span>
+    </div>
+    <div class="header-buttons">
+      <div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div>
+      <a class="mbtn" id="to-rig" href="../editor/index.html" data-i18n="live.toRig" data-i18n-title="live.toRigTitle">Rig</a>
+      <button class="mbtn" id="btn-save" type="button" data-i18n="live.save" data-i18n-title="live.saveTitle">Salva</button>
+      <button class="mbtn go" id="btn-store" type="button" data-i18n="live.store" data-i18n-title="live.storeTitle">Store</button>
+    </div>
+  </header>
+
+  <div class="sof-banner" id="sof-banner" hidden></div>
+
+  <div class="plate no-show" id="no-show" hidden>
+    <span data-i18n="live.noShow">Il motore sta suonando un rig, non uno show.</span>
+    <button class="mbtn go" id="btn-new-show" type="button" data-i18n="live.newShow">Nuovo show</button>
+  </div>
+
+  <div class="console" id="console" hidden>
+    <main class="plate strips-plate">
+      <div class="strips" id="strips"></div>
+    </main>
+    <aside class="plate selected" id="selected"></aside>
+  </div>
+
+  <section class="plate tabs-plate" id="tabs-plate" hidden>
+    <div class="tabs-head">
+      <div class="seg" id="tabs" role="tablist"></div>
+      <span class="sub" id="tab-help"></span>
+    </div>
+    <div id="tab-body"></div>
+  </section>
+</div>
+<dialog class="plate save-dialog" id="save-dialog">
+  <form id="save-form" method="dialog">
+    <label class="etch section-title" for="save-name" data-i18n="live.saveAsk">Nome dello show</label>
+    <input class="lcd save-name" id="save-name" maxlength="64" autocomplete="off" required>
+    <div class="save-buttons">
+      <button class="mbtn" id="save-cancel" type="button" data-i18n="live.cancel">Annulla</button>
+      <button class="mbtn go" type="submit" data-i18n="live.save">Salva</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../lib/hep-client.js"></script>
+<script src="../lib/i18n.js"></script>
+<script src="../locales/en/ui.js"></script>
+<script src="../locales/en/nodes.js"></script>
+<script src="../locales/en/live.js"></script>
+<script src="../locales/it/ui.js"></script>
+<script src="../locales/it/nodes.js"></script>
+<script src="../locales/it/live.js"></script>
+<script src="../lib/marquee.js"></script>
+<script src="../editor/js/icons.js"></script>
+<script src="../editor/js/widgets.js"></script>
+<script src="js/live-model.js"></script>
+<script src="js/live-strips.js"></script>
+<script src="js/live-selected.js"></script>
+<script src="js/live-tabs.js"></script>
+<script src="js/live-app.js"></script>
+</body>
+</html>

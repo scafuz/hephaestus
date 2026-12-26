@@ -17,6 +17,8 @@ namespace {
 
 // Every message but asset.import (a whole file) is small: graphs fit in far less.
 constexpr std::size_t kMaxControlMessageBytes = 1024 * 1024;
+// A graph document carries its "ui" object (up to kMaxGraphUiBytes): room for both.
+constexpr std::size_t kMaxGraphMessageBytes = 4 * 1024 * 1024;
 
 using json = nlohmann::json;
 using detail::ack;
@@ -231,12 +233,15 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
         return {{errorMessage(idJson, "bad_request", "message must be an object with a string 'type'")}, {}};
     }
     const std::string t = type->get<std::string>();
-    if (t != "asset.import" && message.size() > kMaxControlMessageBytes) {
+    const bool graphDocument = t == "graph.load" || t == "graph.ui" || t == "rig.save";
+    if (t != "asset.import" && message.size() > (graphDocument ? kMaxGraphMessageBytes : kMaxControlMessageBytes)) {
         return {{errorMessage(idJson, "too_large", "message too large")}, {}};
     }
     const std::string text(message);
     if (t == "ping") return {{json{{"type", "pong"}, {"id", json::parse(idJson)}}.dump()}, {}};
     if (t == "param.set") return handleParam(text, idJson);
+    if (t == "param.batch") return handleParamBatch(text, idJson);
+    if (t == "graph.ui") return handleGraphUi(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
     if (t == "tempo.set") return handleTempo(text, idJson);
     if (t == "node.bypass") return handleBypass(text, idJson);

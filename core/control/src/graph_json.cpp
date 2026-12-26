@@ -32,6 +32,7 @@ public:
         readIo(doc, g);
         readTempo(doc, g);
         readName(doc, g);
+        readUi(doc, g);
         readNodes(doc, g);
         readConnections(doc, g);
         return finish(std::move(g));
@@ -102,6 +103,22 @@ private:
             return;
         }
         g.name = name;
+    }
+
+    // Optional "ui" object: the engine keeps it for the editors and never reads it.
+    void readUi(const json& doc, GraphDesc& g) {
+        const auto it = doc.find("ui");
+        if (it == doc.end()) return;
+        if (!it->is_object()) {
+            error("/ui", "'ui' must be an object");
+            return;
+        }
+        std::string text = it->dump();
+        if (text.size() > kMaxGraphUiBytes) {
+            error("/ui", "'ui' must be at most " + std::to_string(kMaxGraphUiBytes) + " bytes");
+            return;
+        }
+        g.uiJson = std::move(text);
     }
 
     // Optional global tempo; absent = kDefaultTempoBpm.
@@ -433,6 +450,10 @@ std::string graphToJson(const GraphDesc& graph, int indent) {
                 {"connections", std::move(connections)}};
     if (graph.tempoBpm != kDefaultTempoBpm) doc["tempo"] = graph.tempoBpm;
     if (!graph.name.empty()) doc["name"] = graph.name;
+    if (!graph.uiJson.empty()) {
+        json ui = json::parse(graph.uiJson, nullptr, false);
+        if (ui.is_object()) doc["ui"] = std::move(ui);
+    }
     return doc.dump(indent);
 }
 

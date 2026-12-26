@@ -20,6 +20,7 @@
       utility: 'Utility',
       routing: 'Routing',
       synth: 'Synth',
+      console: 'Console',
     },
     nodes: {
       'hep.amp': {

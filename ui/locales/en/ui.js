@@ -13,6 +13,8 @@
         tagline: 'Guitar / bass multi-effect',
         callbackMax: 'Callback max',
         open: 'Open…',
+        live: 'Live',
+        liveTitle: 'Open Hephaestus Live, the mixing console for shows',
         export: 'Export',
         untitled: 'untitled',
         generation: 'GRAPH · GENERATION {n}',

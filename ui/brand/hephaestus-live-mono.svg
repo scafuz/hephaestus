@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Hephaestus Live">
+  <!-- Monochrome mark for small sizes (under 24 px) and favicons; plasma blue, the Live edition colour. -->
+  <path d="M60 3L109.4 31.5V88.5L60 117L10.6 88.5V31.5ZM60 12L18.4 36V84L60 108L101.6 84V36Z" fill="#42d4ff" fill-rule="evenodd"/>
+  <path d="M30 27H48V34H44V86H48V93H30V86H34V34H30Z M72 27H90V34H86V86H90V93H72V86H76V34H72Z" fill="#42d4ff"/>
+  <path d="M44 60C47 60 48 49 51 49S55 71 58 71S62 45 64.5 45S68 67 70.5 67S73.5 60 76 60" fill="none" stroke="#42d4ff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60 14.5L61.7 20.3L67.5 22L61.7 23.7L60 29.5L58.3 23.7L52.5 22L58.3 20.3Z" fill="#42d4ff"/>
+</svg>

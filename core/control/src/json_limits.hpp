@@ -11,7 +11,7 @@ namespace hep::control::detail {
 
 struct JsonLimits {
     std::size_t maxDepth = 64;
-    std::size_t maxValues = 200000; // scalars + containers
+    std::size_t maxValues = 1000000; // scalars + containers
 };
 
 // True if `text` is JSON within the limits (also false when it is not JSON).

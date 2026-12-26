@@ -1,0 +1,55 @@
+# Hephaestus LIVE: the mixing console
+
+Hephaestus LIVE is the console edition: the same engine and the same audio interface as the RIG
+multi-effect, laid out as an outboard mixer for shows. The design and the reasons behind it are in
+[ADR-0005](adr/0005-live-console.md).
+
+![Hephaestus LIVE: the strip bank, the selected channel and the mix matrix](images/live.png)
+
+## Opening it
+
+From the RIG editor, the **Live** button in the header opens the console (same engine, same
+connection). Alternatively, open `ui/live/index.html?ws=127.0.0.1:8787&token=…` directly.
+
+If the engine is playing a rig, the page offers **New show**. It builds a console for the
+interface: one channel for each input (at least 8, at most 32), four subgroups, four FX engines
+with their returns, main with a limiter, and a mix matrix feeding every output. It replaces the
+current graph, so save the rig first if you need it.
+
+## The console
+
+| Section | What it does |
+|---|---|
+| **Input channels** | Trim, polarity, high-pass, gate, compressor, 4-band EQ, pan, fader, mute, solo, four FX sends (pre or post fader), routing to subgroups 1–4 and main |
+| **Subgroups** | Stereo buses (vocals, drums, instruments, playback by default) with compressor, EQ, balance, fader, mute |
+| **FX returns** | Hall and plate reverbs, a tempo-synced delay, a doubler, fed by the channel sends |
+| **Main** | The stereo mix, through a limiter (−1 dBTP by default) to the matrix |
+| **Mix matrix** | Every output mixes main L/R, the subgroups and the FX returns, with its own level, alignment delay (up to 250 ms, for fill and delay speakers) and mute |
+
+Everything you touch during a show is a parameter: faders, mutes, sends, routing and crosspoints
+glide smoothly, nothing recompiles, and reverb tails never cut off.
+
+- **Faders**: drag, use the arrow keys (½ dB) or Page Up/Down (6 dB); double-click for 0 dB.
+- **Solo** is solo in place: soloing channels silences the other channels, soloing a bus silences
+  the other buses. The FX returns stay open, so you hear the soloed channel's reverb. Solo is never
+  stored in a snapshot.
+- **Fader layer**: *FX 1–4* put that FX send on the channel faders (sends on fader), handy for
+  setting a reverb mix or a monitor send. *Main* puts the faders back.
+- **Selected channel**: click a channel's name to see its chain, the compressor curve with the live
+  level, the EQ response and every setting as a knob.
+- **Matrix**: tap a crosspoint to switch it on (0 dB) or off; drag up or down for its level. Pick
+  an output on the right to set its level, delay and mute.
+
+## Snapshots and saving
+
+- **Store** saves the whole mix (solo excluded) as a new snapshot after the current one.
+- **GO** recalls the next snapshot, **‹** the previous one. The values glide to the snapshot in one
+  go, sent to the engine as a single message.
+- **Save** stores the show, snapshots included, in the rig library: a MIDI program change can
+  recall it like any rig ([docs/midi.md](midi.md)).
+
+## Coming next
+
+Choosing sidechain key sources (ducking a bass from the kick), editing the FX engines and channel
+inserts with the RIG block editor, MIDI control of snapshots and faders, naming channels from the
+page, and the hardware's USB channels.

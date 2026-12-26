@@ -7,6 +7,7 @@ add_library(hep_control STATIC
     src/protocol.cpp
     src/protocol_assets.cpp
     src/protocol_audio.cpp
+    src/protocol_console.cpp
     src/protocol_presets.cpp
     src/encoding.cpp
     src/json_limits.cpp

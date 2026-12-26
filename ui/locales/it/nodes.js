@@ -26,6 +26,7 @@
       utility: 'Utilità',
       routing: 'Instradamento',
       synth: 'Synth',
+      console: 'Console',
     },
     groups: {
       Advanced: 'Avanzate',
@@ -52,6 +53,14 @@
       Ducking: 'Ducking',
       Guitar: 'Chitarra',
       Modulation: 'Modulazione',
+      Gate: 'Gate',
+      Compressor: 'Compressore',
+      EQ: 'EQ',
+      Output: 'Uscita',
+      Routing: 'Instradamento',
+      Sends: 'Mandate',
+      Crosspoints: 'Incroci',
+      Outputs: 'Uscite',
     },
     nodes: {
       'hep.amp': {
@@ -669,6 +678,84 @@
       },
     },
   };
+
+  // --- console (Hephaestus LIVE): sections shared by channels and buses, and the matrix grid ---
+  const COMP = {
+    comp: { name: 'Compressore' },
+    comp_thr: { name: 'Soglia' },
+    comp_ratio: { name: 'Rapporto' },
+    comp_att: { name: 'Attacco' },
+    comp_rel: { name: 'Rilascio' },
+    comp_makeup: { name: 'Makeup' },
+    comp_key: { name: 'Key esterna', description: "Il compressore ascolta l'ingresso key invece del canale" },
+  };
+  const EQ = {
+    eq: { name: 'EQ' },
+    eq_low_gain: { name: 'Bassi' },
+    eq_low_freq: { name: 'Freq' },
+    eq_lmid_gain: { name: 'Medio-bassi' },
+    eq_lmid_freq: { name: 'Freq' },
+    eq_lmid_q: { name: 'Q' },
+    eq_hmid_gain: { name: 'Medio-alti' },
+    eq_hmid_freq: { name: 'Freq' },
+    eq_hmid_q: { name: 'Q' },
+    eq_high_gain: { name: 'Alti' },
+    eq_high_freq: { name: 'Freq' },
+  };
+  const OUTPUT = {
+    fader: { name: 'Fader', description: '−90 dB è spento' },
+    mute: { name: 'Mute' },
+    cut: { name: 'Taglio solo', description: 'Impostato dal solo in place: zittisce il canale senza toccarne il mute' },
+    main: { name: 'Main' },
+  };
+  const CONSOLE_METERS = { post: { name: 'Post' }, gr: { name: 'GR' } };
+  const stripParams = {
+    trim: { name: 'Trim' },
+    phase: { name: 'Fase', description: 'Inverte la polarità' },
+    hpf: { name: 'HPF', description: 'Passa-alto 12 dB/ott; 20 Hz è spento' },
+    gate: { name: 'Gate' },
+    gate_thr: { name: 'Soglia' },
+    gate_range: { name: 'Range', description: 'Di quanto si chiude il gate' },
+    gate_att: { name: 'Attacco' },
+    gate_rel: { name: 'Rilascio' },
+    pan: { name: 'Pan' },
+  };
+  for (let k = 1; k <= 4; ++k) {
+    stripParams['sub' + k] = { name: 'Sub ' + k };
+    stripParams['send' + k] = { name: 'Mandata ' + k };
+    stripParams['send' + k + '_pre'] = { name: 'Mandata ' + k + ' pre', description: 'Prima del fader: per i mix di monitor' };
+  }
+  messages.nodes['hep.strip'] = {
+    name: 'Canale',
+    description: 'Canale di ingresso della console: trim, passa-alto, gate, compressore, EQ, mandate, pan, fader',
+    params: Object.assign(stripParams, COMP, EQ, OUTPUT, {
+      cut: { name: 'Taglio solo', description: 'Impostato dal solo in place: zittisce il canale senza toccarne il mute' },
+    }),
+    meters: Object.assign({ gate: { name: 'Gate' } }, CONSOLE_METERS),
+  };
+  messages.nodes['hep.bus'] = {
+    name: 'Bus console',
+    description: 'Bus stereo della console: sottogruppo, ritorno effetti o main, con compressore, EQ e fader',
+    params: Object.assign({ balance: { name: 'Bilanciamento' } }, COMP, EQ, OUTPUT, {
+      cut: { name: 'Taglio solo', description: 'Impostato dal solo in place: zittisce il bus senza toccarne il mute' },
+    }),
+    meters: CONSOLE_METERS,
+  };
+  const matrixParams = {};
+  for (let r = 1; r <= 12; ++r) {
+    for (let c = 1; c <= 16; ++c) matrixParams['x_' + r + '_' + c] = { name: 'Riga ' + r + ' → uscita ' + c };
+  }
+  for (let c = 1; c <= 16; ++c) {
+    matrixParams['out_' + c + '_level'] = { name: 'Livello uscita ' + c };
+    matrixParams['out_' + c + '_delay'] = { name: 'Ritardo uscita ' + c, description: 'Ritardo di allineamento per casse fill o delay' };
+    matrixParams['out_' + c + '_mute'] = { name: 'Mute uscita ' + c };
+  }
+  messages.nodes['hep.matrix'] = {
+    name: 'Matrice di mix',
+    description: 'Matrice della console: ogni uscita mescola i bus con il suo livello e il suo ritardo di allineamento',
+    params: matrixParams,
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = messages;
   else root.HepI18n.register('it', messages);
 })(typeof window !== 'undefined' ? window : globalThis);

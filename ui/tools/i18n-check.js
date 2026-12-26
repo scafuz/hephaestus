@@ -15,9 +15,16 @@ const path = require('node:path');
 
 const LOCALES_DIR = path.join(__dirname, '..', 'locales');
 const REFERENCE = 'en';
-const AREAS = ['ui', 'nodes'];
+const AREAS = ['ui', 'nodes', 'live'];
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Areas extend each other (live.js adds ui.live to ui.js), as HepI18n.register merges them. */
+function deepMerge(a, b) {
+  const out = Object.assign({}, a);
+  for (const [k, v] of Object.entries(b)) out[k] = isObject(v) && isObject(out[k]) ? deepMerge(out[k], v) : v;
+  return out;
+}
 
 /** {lang → merged messages} from every ui/locales/<lang>/<area>.js. */
 function loadLocales(dir) {
@@ -27,7 +34,7 @@ function loadLocales(dir) {
     out[lang] = {};
     for (const area of AREAS) {
       const file = path.join(root, lang, area + '.js');
-      if (fs.existsSync(file)) Object.assign(out[lang], require(file));
+      if (fs.existsSync(file)) out[lang] = deepMerge(out[lang], require(file));
     }
   }
   return out;

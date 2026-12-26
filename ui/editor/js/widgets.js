@@ -103,7 +103,7 @@
       norm = Hep.param.toNormalized(p, value);
       const deg = -KNOB_SWEEP_DEG / 2 + norm * KNOB_SWEEP_DEG;
       cap.style.transform = `rotate(${deg}deg)`;
-      wrap.style.background = `conic-gradient(from ${-KNOB_SWEEP_DEG / 2}deg, rgba(255,176,32,.55) 0 ${norm * KNOB_SWEEP_DEG}deg, rgba(0,0,0,.5) 0 ${KNOB_SWEEP_DEG}deg, transparent 0)`;
+      wrap.style.background = `conic-gradient(from ${-KNOB_SWEEP_DEG / 2}deg, var(--knob-accent, rgba(255,176,32,.55)) 0 ${norm * KNOB_SWEEP_DEG}deg, rgba(0,0,0,.5) 0 ${KNOB_SWEEP_DEG}deg, transparent 0)`;
       const text = Hep.param.format(p, value);
       val.textContent = text;
       wrap.setAttribute('aria-valuenow', String(Math.round(norm * 100)));

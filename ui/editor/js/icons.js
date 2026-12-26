@@ -22,6 +22,10 @@
     loop: 'M2 8H11a4 4 0 0 1 0 8H5 M8 5L11 8L8 11 M8 13L5 16L8 19 M15 12H22',
     // Not in the design set: balance arrows around a small knob, same grid and stroke.
     pan: `M2 12H8 M16 12H22 M5 9L2 12L5 15 M19 9L22 12L19 15 ${C(12, 12, 3.5)} M12 12L14 9`,
+    // Not in the design set (LIVE console): a fader with its cap, a stereo bus, a crosspoint grid.
+    fader: 'M12 2V22 M8 14H16V18H8Z M5 4H7 M5 8H7 M5 12H7 M17 4H19 M17 8H19 M17 12H19',
+    bus: 'M2 8H22 M2 16H22 M6 4V8 M10 4V8 M14 16V20 M18 16V20',
+    matrix: `M3 3H21V21H3Z M3 9H21 M3 15H21 M9 3V21 M15 3V21 ${C(6, 6, 1.2)} ${C(12, 12, 1.2)} ${C(18, 18, 1.2)}`,
     // Filters
     eq: 'M5 3V21 M12 3V21 M19 3V21 M3 9H7 M10 15H14 M17 7H21',
     parametric: 'M2 17C6 17 8 17 10 11C11 6 13 6 14 11C16 17 18 17 22 17 M2 21H22',
@@ -83,7 +87,7 @@
     'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.feedback': 'notch', 'hep.geq': 'eq', 'hep.geq_bass': 'eq', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
     'hep.ir': 'ir', 'hep.limiter': 'limiter', 'hep.mix': 'mixer', 'hep.nam': 'nam', 'hep.pan': 'pan',
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
-    'hep.split': 'split', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
+    'hep.split': 'split', 'hep.strip': 'fader', 'hep.bus': 'bus', 'hep.matrix': 'matrix', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
     'hep:parallel': 'split', // the editor's split + mix pair
   });
 

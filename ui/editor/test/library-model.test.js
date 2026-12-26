@@ -19,7 +19,7 @@ function engineCategories() {
 test('every engine category has a library section', () => {
   const cats = engineCategories();
   assert.ok(cats.length >= 8, 'categories found');
-  for (const c of cats) assert.notEqual(L.sectionOf(c), L.OTHER, `${c} has no section`);
+  for (const c of cats.filter((x) => !L.HIDDEN.has(x))) assert.notEqual(L.sectionOf(c), L.OTHER, `${c} has no section`);
 });
 
 test('sections follow the signal chain', () => {
@@ -48,4 +48,9 @@ test('group: sections in order, empty ones dropped, items sorted by name, input 
   assert.deepEqual(out.map((g) => g.id), ['sim', 'time', L.OTHER]);
   assert.deepEqual(out[1].items.map((d) => d.name), ['Delay', 'Reverb']);
   assert.deepEqual(items, copy);
+});
+
+test('the LIVE console nodes are not offered as blocks', () => {
+  const groups = L.group([{ type: 'hep.strip', category: 'console' }, { type: 'hep.gain', category: 'utility' }], () => 0);
+  assert.deepEqual(groups.flatMap((g) => g.items.map((d) => d.type)), ['hep.gain']);
 });

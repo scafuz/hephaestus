@@ -285,7 +285,7 @@ TEST_F(Fixture, DeepOrHugeMessagesAreRefusedWithoutParsing) {
     const std::string deep = R"({"type":"ping","x":)" + std::string(5000, '[') + std::string(5000, ']') + "}";
     EXPECT_EQ(only(handler.handle(deep))["code"], "bad_request");
     std::string many = R"({"type":"ping","x":[0)";
-    for (int i = 0; i < 300000; ++i) many += ",0";
+    for (int i = 0; i < 1100000; ++i) many += ",0"; // over the 1 000 000 values a message may hold
     many += "]}";
     EXPECT_EQ(only(handler.handle(many))["code"], "bad_request");
     const std::string big = R"({"type":"ping","pad":")" + std::string(2 << 20, 'a') + R"("})";
@@ -355,4 +355,48 @@ TEST(Origin, TheDesktopAppPageIsAllowedExactly) {
                             "https://evil.localhost", "choc://choc.choc"}) {
         EXPECT_FALSE(isAllowedOrigin(bad)) << bad;
     }
+}
+
+TEST_F(Fixture, ParamBatchAppliesEveryValueAndBroadcastsOnce) {
+    const auto out = handler.handle(R"({"type":"param.batch","id":3,"params":[
+        {"node":"g1","param":"gain_db","value":-6.04},
+        {"node":"p1","param":"pan","value":-0.4},
+        {"node":"nope","param":"gain_db","value":1}]})");
+    const json a = only(out);
+    EXPECT_EQ(a["type"], "ack");
+    EXPECT_EQ(a["applied"], 2);
+    ASSERT_EQ(a["errors"].size(), 1u);
+    EXPECT_EQ(a["errors"][0]["code"], "unknown_node");
+    EXPECT_EQ(a["errors"][0]["index"], 2);
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    const json b = json::parse(out.broadcast[0]);
+    EXPECT_EQ(b["type"], "params");
+    ASSERT_EQ(b["params"].size(), 2u);
+    EXPECT_DOUBLE_EQ(b["params"][0]["value"].get<double>(), -6.0);
+    EXPECT_DOUBLE_EQ(plane.graph().nodes[1].params.at("pan"), -0.4);
+}
+
+TEST_F(Fixture, ParamBatchRejectsABadShape) {
+    for (const char* bad : {R"({"type":"param.batch"})", R"({"type":"param.batch","params":{}})",
+                            R"({"type":"param.batch","params":[{"node":"g1","param":"gain_db"}]})"}) {
+        const json e = only(handler.handle(bad));
+        EXPECT_EQ(e["type"], "error") << bad;
+        EXPECT_EQ(e["code"], "bad_request") << bad;
+    }
+    json big = {{"type", "param.batch"}, {"params", json::array()}};
+    for (std::size_t i = 0; i <= kMaxParamBatch; ++i) big["params"].push_back({{"node", "g1"}, {"param", "gain_db"}, {"value", 0}});
+    EXPECT_EQ(only(handler.handle(big.dump()))["code"], "bad_request");
+}
+
+TEST_F(Fixture, GraphUiIsStoredWithoutRecompiling) {
+    const auto generation = plane.generation();
+    const auto out = handler.handle(R"({"type":"graph.ui","id":1,"ui":{"kind":"live","snapshots":[{"name":"Intro"}]}})");
+    EXPECT_EQ(only(out)["type"], "ack");
+    EXPECT_EQ(plane.generation(), generation);
+    ASSERT_EQ(out.broadcast.size(), 1u);
+    const json b = json::parse(out.broadcast[0]);
+    EXPECT_EQ(b["type"], "ui");
+    EXPECT_EQ(b["ui"]["snapshots"][0]["name"], "Intro");
+    EXPECT_EQ(json::parse(plane.graph().uiJson)["kind"], "live");
+    EXPECT_EQ(only(handler.handle(R"({"type":"graph.ui","ui":3})"))["code"], "bad_request");
 }
