@@ -80,7 +80,7 @@ TEST_F(MidiServiceTest, LearnTakesTheNextControllerAsTheSource) {
     EXPECT_FALSE(midi.learning());
     ASSERT_EQ(midi.settings().mappings.size(), 1u);
     const auto& m = midi.settings().mappings[0];
-    EXPECT_EQ(m.source.port, "FCB1010");
+    EXPECT_TRUE(m.source.port.empty()) << "any port: names change with the USB socket";
     EXPECT_EQ(m.source.channel, 5);
     EXPECT_EQ(m.source.number, 21);
     EXPECT_EQ(m.mode, midi::Mode::Toggle);

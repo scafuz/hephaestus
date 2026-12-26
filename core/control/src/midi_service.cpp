@@ -111,6 +111,9 @@ MidiService::Received MidiService::receive(const std::string& port, const midi::
         midi::MidiSettings next = settings();
         midi::Mapping learned = *learn_;
         learned.source = source;
+        // Not the port: its name changes with the USB socket or a second identical device,
+        // and a footswitch must keep working on stage. Ports can be turned off instead.
+        learned.source.port.clear();
         std::erase_if(next.mappings, [&](const midi::Mapping& x) { return sameTarget(x, learned); });
         next.mappings.push_back(std::move(learned));
         learn_.reset();

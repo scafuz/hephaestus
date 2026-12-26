@@ -116,3 +116,35 @@ dialog #toast { z-index: 10; }
 .ap-notes-box { display: flex; flex-direction: column; gap: 4px; }
 .ap-notes-box .etch { font-size: 10px; color: var(--dim); }
 .ap-notes { margin: 0; padding-left: 18px; font-size: 11px; color: var(--label); max-height: 140px; overflow: auto; }
+
+/* MIDI panel */
+.midi-panel { width: min(980px, 94vw); }
+.midi-panel .am-head .spacer { flex: 1; }
+.mp-section { display: flex; flex-direction: column; gap: 6px; }
+.mp-section > .etch { font-size: 10px; color: var(--dim); }
+.mp-activity { padding: 8px 10px; font-size: 12px; color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-learn { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--amber); border-radius: 6px;
+            color: var(--bright); font-size: 12px; animation: mp-pulse 1s ease-in-out infinite alternate; }
+.mp-learn[hidden] { display: none; }
+@keyframes mp-pulse { from { box-shadow: 0 0 0 rgba(255,176,32,0); } to { box-shadow: 0 0 12px rgba(255,176,32,.45); } }
+.mp-port, .mp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mp-port { padding: 4px 0; }
+.mp-port .led { width: 8px; height: 8px; border-radius: 50%; background: #333; flex: none; }
+.mp-port.on .led { background: var(--green, #3ddc84); box-shadow: 0 0 6px var(--green, #3ddc84); }
+.mp-port-name { min-width: 180px; font-size: 12px; color: var(--bright); }
+.mp-port:not(.on) .mp-port-name { color: var(--dim); }
+.mp-check { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--label); white-space: nowrap; }
+.mp-label { font-size: 11px; color: var(--label); }
+.mp-number { width: 64px; height: 30px; padding: 0 6px; font-size: 12px; color: var(--bright); }
+.mp-row .ap-select, .mp-port .ap-select { height: 30px; }
+.mp-mappings { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow: auto; }
+.mp-mapping { display: grid; grid-template-columns: minmax(170px, 1.2fr) minmax(150px, 1.3fr) 210px 150px 90px 32px; gap: 8px;
+              align-items: center; padding: 4px 6px; border-radius: 4px; font-size: 12px; }
+.mp-mapping:hover { background: #15181b; }
+.mp-source { color: var(--amber); }
+.mp-target { color: var(--bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-range { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--label); }
+.mp-range .mp-number { width: 52px; }
+.mp-mapping .mbtn.danger { height: 28px; padding: 0 8px; }
+.rig-actions { display: flex; gap: 6px; }
+.rig-save-name { height: 32px; width: 180px; padding: 0 8px; font-size: 12px; color: var(--bright); }

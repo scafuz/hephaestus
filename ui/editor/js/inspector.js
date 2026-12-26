@@ -113,6 +113,7 @@
       });
       const bypassBtn = el('button', { class: 'mbtn bypass-btn', type: 'button', title: t('inspector.bypassTitle'),
         'aria-keyshortcuts': 'B', onclick: () => api.setBypass(node.id, !api.isBypassed(node.id)) });
+      const midiBtn = el('button', { class: 'mbtn midi-btn', type: 'button', title: t('inspector.midiTitle'), onclick: () => api.openMidi(node.id) });
       const cpu = el('span', { text: 'CPU —' });
       const chEl = el('span', { class: 'insp-ch' });
       const meterBox = el('div', { class: 'lcd insp-meters' },
@@ -132,7 +133,7 @@
           el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), el('span', { class: 'mono pp', text: `${node.id} · ${d.categoryName || d.category}` })),
           el('button', { class: 'mbtn primary', type: 'button', text: t('inspector.editor'), title: t('inspector.editorTitle'), onclick: () => api.onOpen(node.id) }),
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
-        el('div', { class: 'insp-bypass' }, el('span', { class: 'led' }), bypassBtn,
+        el('div', { class: 'insp-bypass' }, el('span', { class: 'led' }), bypassBtn, midiBtn,
           el('p', { class: 'sub', style: 'margin:0', text: d.description })),
         ...[presets && presets.root].filter(Boolean),
         // branchBox is null for blocks that are not split/mix: never print it.
@@ -140,7 +141,7 @@
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, bypassBtn, mods: {} };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, bypassBtn, midiBtn, mods: {} };
       showChannels();
       showBypass();
     }
@@ -167,6 +168,8 @@
       view.bypassBtn.textContent = off ? t('inspector.bypassed') : t('inspector.active');
       view.bypassBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
       view.bypassBtn.classList.toggle('off', off);
+      const n = api.midiCount ? api.midiCount(view.nodeId) : 0;
+      view.midiBtn.textContent = n ? t('inspector.midiCount', { n }) : t('inspector.midi');
     }
 
     function refreshParams() {

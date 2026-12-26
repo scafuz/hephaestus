@@ -188,8 +188,9 @@
   }
 
   const files = window.HepAssetManager.create({ client, toast, describeError });
-  const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast });
+  const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast, client, describeError });
   const audio = window.HepAudioPanel.create({ client, toast, describeError });
+  const midiPanel = window.HepMidiPanel.create({ client, graph: graphDoc, catalog, toast, describeError });
   function browseAssets(nodeId, slot) {
     files.open({ kind: slot.kind, slotName: slot.name, current: Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === nodeId), slot.id),
       onPick: (id) => setAsset(nodeId, slot.id, id) });
@@ -247,6 +248,8 @@
     setParam,
     setBypass: (n, on) => client.setBypass(n, on).catch((e) => toast(describeError(e))),
     isBypassed: (n) => client.isBypassed(n),
+    openMidi: (n) => midiPanel.open(n),
+    midiCount: (n) => (client.midi() ? window.HepMidiModel.mappingsOf(client.midi(), n).length : 0),
     onRemove: remove,
     onOpen: openEditor,
     budgetUs: () => budgetUs(),
@@ -393,6 +396,9 @@
     .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
     .on('bypass', () => renderGraph())
+    .on('midi', (m) => { onMidiState(m); midiPanel.refresh(); inspector.refreshParams(); })
+    .on('rigs', () => { midiPanel.refresh(); rigs.refresh(); })
+    .on('midi.activity', (a) => { midiPanel.onActivity(a); flashMidi(); })
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
     .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
     .on('param', (m) => {
@@ -446,6 +452,25 @@
   $('btn-files').onclick = () => files.open();
   $('btn-rigs').onclick = () => rigs.open();
   $('btn-audio').onclick = () => audio.open();
+  $('btn-midi').onclick = () => midiPanel.open();
+
+  // --- MIDI: header light, learn feedback -------------------------------------
+  let midiLight = null;
+  function flashMidi() {
+    $('midi-led').classList.add('on');
+    clearTimeout(midiLight);
+    midiLight = setTimeout(() => $('midi-led').classList.remove('on'), 120);
+  }
+  let wasLearning = null;
+  function onMidiState(m) {
+    if (wasLearning && !m.learning) {
+      const made = m.mappings.find((x) => x.action === wasLearning.action && x.node === wasLearning.node &&
+        x.param === wasLearning.param);
+      if (made) toast(t('midi.learned', { source: window.HepMidiModel.sourceText(made, t) }));
+    }
+    wasLearning = m.learning;
+    renderGraph();
+  }
   $('file-open').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';

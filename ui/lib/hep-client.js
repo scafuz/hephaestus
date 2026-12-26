@@ -102,6 +102,10 @@
         applyParam(msg);
       } else if (msg.type === 'bypass') {
         applyBypass(msg);
+      } else if (msg.type === 'midi') {
+        state.midi = msg;
+      } else if (msg.type === 'rigs') {
+        state.rigs = Array.isArray(msg.rigs) ? msg.rigs : [];
       } else if (msg.type === 'tempo' && state.graph) {
         state.graph = Object.assign({}, state.graph, { graph: Object.assign({}, state.graph.graph, { tempo: msg.bpm }) });
       }
@@ -205,6 +209,18 @@
         return request(msg);
       },
       removePreset(nodeType, name) { return request({ type: 'preset.remove', nodeType, name }); },
+      // MIDI (docs/midi.md). state.midi: { ports, mappings, learning }; 'midi.activity' events show what arrives.
+      midi() { return state.midi || null; },
+      setMidiSettings(settings) { return request({ type: 'midi.settings', settings }); },
+      // mapping without its source: the next controller moved becomes it.
+      midiLearn(mapping) { return request({ type: 'midi.learn', mapping }); },
+      cancelMidiLearn() { return request({ type: 'midi.learn.cancel' }); },
+      // The engine's rig library (what program changes recall): names in state.rigs.
+      rigs() { return state.rigs || []; },
+      // graph omitted: the current one, live values included.
+      saveRig(name, graph) { return request(Object.assign({ type: 'rig.save', name }, graph ? { graph } : {})); },
+      loadRig(name) { return request({ type: 'rig.load', name }); },
+      removeRig(name) { return request({ type: 'rig.remove', name }); },
       assetCategories(kind) { return (state.assetCategories && state.assetCategories[kind]) || []; },
       close() { closed = true; if (ws) ws.close(); },
     };

@@ -35,7 +35,8 @@ public:
     const midi::MidiSettings& settings() const noexcept { return mapper_.settings(); }
     // Replaces the settings and saves them; false (nothing changes) when they could not be written.
     bool setSettings(midi::MidiSettings settings);
-    // The next CC, program change or note-on becomes the source of `pending` (its source is ignored).
+    // The next CC, program change or note-on becomes the source of `pending` (its source is ignored):
+    // its channel and number, from any port.
     void learn(midi::Mapping pending);
     void cancelLearn();
     bool learning() const noexcept { return learn_.has_value(); }

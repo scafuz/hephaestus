@@ -304,3 +304,6 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 .insp-bypass:has(.bypass-btn.off) .led { background: #3a2a10; box-shadow: none; }
 .mbtn.bypass-btn { min-width: 84px; flex: none; }
 .mbtn.bypass-btn.off { color: var(--dim); }
+.midi-led { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #3a2a10; vertical-align: middle; }
+.midi-led.on { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.mbtn.midi-btn { flex: none; }
