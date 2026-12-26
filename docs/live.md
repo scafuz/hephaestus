@@ -11,8 +11,9 @@ multi-effect, laid out as an outboard mixer for shows. The design and the reason
 Hephaestus LIVE is its own app: **Hephaestus LIVE.app** on macOS, **Hephaestus LIVE.exe** on
 Windows, with its own icon, window and files. It never opens rigs: its library holds shows
 (`presets/shows` in the Hephaestus user folder, next to the RIG's `presets/rigs`) and its MIDI
-settings are its own (`midi-live.json`). From source, the target is `hephaestus-live-app`; with the
-command-line engine, open `ui/live/index.html?ws=127.0.0.1:8787&token=…`.
+settings are its own (`midi-live.json`). From source, the target is `hephaestus-live-app`. From the
+command line, `./start.sh live` (or `./start.sh live --sim` without an interface) runs the engine
+with the same show library and MIDI settings and opens the console in the browser.
 
 It starts with an empty console and offers **New show** and **Open show**. *New show* builds a
 console for the interface: one channel for each input (at least 8, at most 32), four subgroups,

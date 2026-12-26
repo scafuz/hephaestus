@@ -6,6 +6,8 @@
 #   ./start.sh guitar-rig --play       no interface: loops a riff on headphones/speakers
 #   ./start.sh guitar-rig --play my.wav    ...or your own WAV file (best a dry DI guitar)
 #   ./start.sh guitar-rig --sim        simulated, silent audio: UI only
+#   ./start.sh live                    Hephaestus LIVE, the mixing console (its own shows and MIDI settings)
+#   ./start.sh live --sim              ...without an audio interface
 #
 # Ctrl-C to stop.
 set -euo pipefail
@@ -16,6 +18,15 @@ MODE="${2:-}"
 PORT=8787
 CLI="$ROOT/build/macos-arm64-release/apps/dsp-cli/dsp-cli"
 GRAPH="$ROOT/configs/graphs/$PRESET.json"
+UI_PAGE="ui/editor/index.html"
+EDITION=()
+if [[ "$PRESET" == "live" ]]; then
+    # Like the Hephaestus LIVE app: an empty console, the show library and the LIVE MIDI settings.
+    USER_DIR="$HOME/Library/Application Support/Hephaestus"
+    GRAPH="$ROOT/configs/graphs/live-start.json"
+    UI_PAGE="ui/live/index.html"
+    EDITION=(--rigs "$USER_DIR/presets/shows" --midi-settings "$USER_DIR/midi-live.json")
+fi
 
 if [[ ! -f "$GRAPH" ]]; then
     echo "Preset '$PRESET' not found. Available:" >&2
@@ -40,6 +51,7 @@ EXTRA=()
 case "$MODE" in
     --sim) EXTRA=(--sim yes) ;;
     --play)
+        [[ "$PRESET" == "live" ]] && { echo "--play is for a rig: use ./start.sh live or ./start.sh live --sim" >&2; exit 1; }
         FILE="${3:-$ROOT/demo/di-riff.wav}"
         if [[ ! -f "$FILE" && "$FILE" == "$ROOT/demo/di-riff.wav" ]]; then
             mkdir -p "$ROOT/demo" && python3 "$ROOT/tools/make_di_riff.py" "$FILE"
@@ -55,7 +67,7 @@ case "$MODE" in
     *) echo "Unknown option '$MODE' (use --play or --sim)" >&2; exit 1 ;;
 esac
 
-"$CLI" serve "$GRAPH" --port "$PORT" --token "$TOKEN" ${EXTRA[@]+"${EXTRA[@]}"} &
+"$CLI" serve "$GRAPH" --port "$PORT" --token "$TOKEN" ${EXTRA[@]+"${EXTRA[@]}"} ${EDITION[@]+"${EDITION[@]}"} &
 PID=$!
 trap 'kill -INT $PID 2>/dev/null; wait $PID 2>/dev/null' INT TERM EXIT
 
@@ -70,12 +82,11 @@ fi
 # `open` drops the ?query of file:// URLs, so open a small page that carries
 # the token and redirects to the editor (kept in build/, readable only by you).
 # HEP_UI=dev opens the bare developer console instead.
-UI_PAGE="ui/editor/index.html"
 [[ "${HEP_UI:-}" == "dev" ]] && UI_PAGE="ui/dev/index.html"
 CONSOLE_URL="file://${ROOT// /%20}/$UI_PAGE?ws=127.0.0.1:$PORT&token=$TOKEN"
 LAUNCHER="$ROOT/build/console.html"
 (umask 077 && printf '<!DOCTYPE html><meta charset="utf-8"><title>Hephaestus</title><script>location.replace(%s)</script>\n' \
     "\"$CONSOLE_URL\"" > "$LAUNCHER")
 open "$LAUNCHER"
-echo "Editor open in the browser. Keep this Terminal window open: Ctrl-C to stop."
+echo "Page open in the browser. Keep this Terminal window open: Ctrl-C to stop."
 wait "$PID"
