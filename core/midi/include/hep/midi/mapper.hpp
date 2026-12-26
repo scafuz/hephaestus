@@ -30,6 +30,7 @@ struct Command {
     std::string rig;
     double value = 0.0;   // Param: plain value; Tap: BPM (once two taps are close enough)
     bool bypass = false;  // Bypass
+    int snapshot = 0;     // Snapshot: 1-based
 };
 
 // What the mapper needs to know about the current graph.

@@ -41,6 +41,7 @@ Error codes: `bad_request`, `unknown_type`, `unknown_node`, `unknown_param`, `in
 | `param.set` | `node`, `param`, `value` (number, real units) | The value is clamped to the range and quantised (`step`, bool, enum); `ack.value` reports the applied value. All clients receive `param`. |
 | `param.batch` | `params`: at most 2048 `{ node, param, value }` | Many values at once (a LIVE snapshot, a solo). Each is applied as by `param.set`; one that fails does not stop the others. The `ack` carries `applied` (count) and `errors` (`[{ index, code, message }]`, codes as for `param.set`). All clients receive one `params`. A malformed list is `bad_request` and applies nothing. |
 | `graph.ui` | `ui` (object, at most 2 MiB) | Replaces the graph's `"ui"` object without recompiling anything (the sound does not change). All clients receive `ui`. `too_large` above the limit. |
+| `snapshot.recall` | `index` (integer, 0 = the first) | Recalls a snapshot of the LIVE show in the graph's `"ui"` (ADR-0005): applies the values that differ from now (nodes gone since are skipped), stores `current`. The `ack` carries `applied`. All clients receive `params` (when something changed) and `ui`. `no_show` when the graph is not a LIVE show, `not_found` for a missing snapshot. MIDI mappings `snapshot`, `snapshot.next`, `snapshot.prev` do the same. |
 | `graph.load` | `graph` (graph document v1) | Validation and compilation outside the audio thread, then atomic replacement. If it fails nothing changes and `error` with `diagnostics` is returned. If it succeeds, all clients receive `graph`. |
 | `get` | `what`: `hello`, `catalog`, `setup`, `graph`, `assets` or `presets` | Resends the document. |
 | `asset.import` | `name` (file name, decides the type: `.wav` = IR, `.nam` = NAM model), `data` (the file in base64), optional `category` (a path in the tree, e.g. `cabinets/guitar/4x12`) and `collection` (the collection, e.g. the source pack), `origin` (object of strings for attribution: `source`, `url` https only, `creator`, `license`, `title`; other keys discarded) | The file is validated before being written: mono or stereo IR up to 10 s, NAM with architecture and weights; 32 MB at most. The `ack` carries `asset` and `existed` (the same file was already there: same id). If the file was already there, `category`/`collection` only fill empty fields. Unknown category: `invalid_category`. All clients receive `assets`. |
@@ -112,9 +113,9 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 
 **`param`**: `node`, `param`, `value`. A parameter has changed, from any client or from MIDI.
 
-**`params`**: `params`, `[{ node, param, value }]`: the values a `param.batch` applied, in order.
+**`params`**: `params`, `[{ node, param, value }]`: the values a `param.batch` or a snapshot recall applied, in order.
 
-**`ui`**: `ui`, the graph's new `"ui"` object (after `graph.ui`).
+**`ui`**: `ui`, the graph's new `"ui"` object (after `graph.ui` or a snapshot recall).
 
 **`bypass`**: `node`, `bypass`. A block was bypassed or turned back on, from any client or from MIDI.
 

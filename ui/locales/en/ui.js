@@ -116,6 +116,7 @@
         block: 'Block', control: 'Control', mode: 'Mode', bypass: 'On / bypass',
         modes: { absolute: 'Follow the controller', toggle: 'Toggle on each press' },
         learn: 'Learn', learnTap: 'Learn tap tempo',
+        learnNext: 'Learn GO (next snapshot)', learnPrev: 'Learn ‹ (previous snapshot)', snapshotOption: 'Snapshot {n} · {name}',
         learning: 'Move a controller for {target}…',
         learned: 'MIDI learned: {source}',
         cancel: 'Cancel',
@@ -129,7 +130,7 @@
         remove: 'Remove this mapping',
         failed: 'MIDI: {message}',
         src: { cc: 'CC {number}', pc: 'PC {number}', note: 'Note {name}', channel: 'ch {n}', anyChannel: 'all ch', bank: 'bank {n}' },
-        target: { bypass: '{block}: on / bypass', param: '{block}: {param}', rig: 'Rig "{rig}"', tap: 'Tap tempo' },
+        target: { bypass: '{block}: on / bypass', param: '{block}: {param}', rig: 'Rig "{rig}"', tap: 'Tap tempo', snapshot: 'Snapshot {n}', snapshotNext: 'Next snapshot (GO)', snapshotPrev: 'Previous snapshot' },
       },
       library: {
         parallel: 'Parallel', parallelTitle: 'Split the signal into parallel branches and mix them back (drop it on a cable)',

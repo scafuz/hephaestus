@@ -32,7 +32,9 @@ struct Source {
     int bank = kAnyBank; // program changes only
 };
 
-enum class Action : std::uint8_t { Param, Bypass, Rig, Tap };
+// Snapshot*: a LIVE show's snapshots (ADR-0005): number `snapshot`, the next, the previous.
+enum class Action : std::uint8_t { Param, Bypass, Rig, Tap, Snapshot, SnapshotNext, SnapshotPrev };
+inline constexpr int kMaxSnapshot = 999;
 
 // Absolute: the value follows the controller (latching and momentary pedals;
 // for a switch, ≥ threshold = on). Toggle: every press flips it.
@@ -44,6 +46,7 @@ struct Mapping {
     std::string node;  // Param, Bypass
     std::string param; // Param
     std::string rig;   // Rig: name in the rig library
+    int snapshot = 1;  // Snapshot: 1..kMaxSnapshot
     Mode mode = Mode::Absolute;
     double rangeLo = 0.0; // Param: travel 0..127 at controller 0
     double rangeHi = 127.0; // and at 127

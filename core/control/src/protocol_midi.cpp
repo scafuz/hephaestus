@@ -7,6 +7,8 @@
 #include "hep/control/rig_store.hpp"
 #include "protocol_util.hpp"
 
+#include <exception>
+
 namespace hep::control {
 
 using namespace detail;
@@ -25,7 +27,11 @@ ProtocolHandler::Outgoing ProtocolHandler::midiInput(const std::string& port, co
     const auto received = midi_->receive(port, message, now);
     if (received.activity) out.broadcast.push_back(MidiService::activityMessage(port, message));
     if (received.learned) out.broadcast.push_back(midi_->stateMessage());
-    applyMidi(received.commands, out);
+    try {
+        applyMidi(received.commands, out); // the host calls this from its MIDI callback: nothing may escape
+    } catch (const std::exception&) {
+        out.broadcast.push_back(dumpSafe({{"type", "error"}, {"code", "internal_error"}, {"message", "a MIDI action failed"}}));
+    }
     return out;
 }
 
@@ -50,6 +56,14 @@ void ProtocolHandler::applyMidi(const std::vector<midi::Command>& commands, Outg
         case midi::Action::Tap:
             out.broadcast.push_back(dumpSafe({{"type", "tempo"}, {"bpm", plane_.setTempo(c.value)}}));
             break;
+        case midi::Action::Snapshot:
+        case midi::Action::SnapshotNext:
+        case midi::Action::SnapshotPrev: {
+            const auto step = c.action == midi::Action::Snapshot ? SnapshotStep::Absolute
+                              : c.action == midi::Action::SnapshotNext ? SnapshotStep::Next : SnapshotStep::Previous;
+            recallSnapshot(step, c.snapshot - 1, out.broadcast); // a missing show or snapshot: nothing happens
+            break;
+        }
         }
     }
 }

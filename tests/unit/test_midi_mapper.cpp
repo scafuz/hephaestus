@@ -235,3 +235,30 @@ TEST(MidiMapper, ControllerForInvertsValueFor) {
     const Mapping m = ccParam(1, "d", "time");
     for (int c : {0, 1, 63, 64, 126, 127}) EXPECT_EQ(controllerFor(p, m, valueFor(p, m, c)), c);
 }
+
+TEST(MidiMapper, SnapshotActionsFireOnPressOnly) {
+    Mapping pc;
+    pc.source = {"", kOmni, SourceType::ProgramChange, 3, kAnyBank};
+    pc.action = Action::Snapshot;
+    pc.snapshot = 4;
+    Mapping go;
+    go.source = {"", kOmni, SourceType::ControlChange, 80, kAnyBank};
+    go.action = Action::SnapshotNext;
+    Mapping back = go;
+    back.source.number = 81;
+    back.action = Action::SnapshotPrev;
+    Rig r{{}, Mapper({{}, {pc, go, back}})};
+    auto out = r.send(Message::program(0, 3));
+    ASSERT_EQ(out.size(), 1u);
+    EXPECT_EQ(out[0].action, Action::Snapshot);
+    EXPECT_EQ(out[0].snapshot, 4);
+    ASSERT_EQ(r.send(Message::cc(0, 80, 127)).size(), 1u);
+    EXPECT_TRUE(r.send(Message::cc(0, 80, 127)).empty()) << "held, not pressed again";
+    EXPECT_TRUE(r.send(Message::cc(0, 80, 0)).empty());
+    out = r.send(Message::cc(0, 81, 127));
+    ASSERT_EQ(out.size(), 1u);
+    EXPECT_EQ(out[0].action, Action::SnapshotPrev);
+    Mapping bad = pc;
+    bad.snapshot = 0;
+    EXPECT_FALSE(checkMapping(bad).empty());
+}

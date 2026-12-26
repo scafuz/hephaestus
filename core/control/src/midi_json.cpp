@@ -13,8 +13,9 @@ using namespace hep::midi;
 
 constexpr std::array<std::pair<const char*, SourceType>, 3> kMessages{
     {{"cc", SourceType::ControlChange}, {"pc", SourceType::ProgramChange}, {"note", SourceType::Note}}};
-constexpr std::array<std::pair<const char*, Action>, 4> kActions{
-    {{"param", Action::Param}, {"bypass", Action::Bypass}, {"rig", Action::Rig}, {"tap", Action::Tap}}};
+constexpr std::array<std::pair<const char*, Action>, 7> kActions{
+    {{"param", Action::Param}, {"bypass", Action::Bypass}, {"rig", Action::Rig}, {"tap", Action::Tap},
+     {"snapshot", Action::Snapshot}, {"snapshot.next", Action::SnapshotNext}, {"snapshot.prev", Action::SnapshotPrev}}};
 constexpr std::array<std::pair<const char*, Mode>, 2> kModes{{{"absolute", Mode::Absolute}, {"toggle", Mode::Toggle}}};
 
 template <typename T, std::size_t N>
@@ -144,11 +145,12 @@ private:
         m.source.number = integer(j, "number", -1, path);
         m.source.bank = integer(j, "bank", kAnyBank, path);
         if (!lookup(kMessages, text(j, "message", path, true), m.source.type)) error(path + "/message", "message must be cc, pc or note");
-        if (!lookup(kActions, text(j, "action", path, true), m.action)) error(path + "/action", "action must be param, bypass, rig or tap");
+        if (!lookup(kActions, text(j, "action", path, true), m.action)) error(path + "/action", "action must be param, bypass, rig, tap, snapshot, snapshot.next or snapshot.prev");
         if (j.contains("mode") && !lookup(kModes, text(j, "mode", path, false), m.mode)) error(path + "/mode", "mode must be absolute or toggle");
         m.node = text(j, "node", path, false);
         m.param = text(j, "param", path, false);
         m.rig = text(j, "rig", path, false);
+        m.snapshot = integer(j, "snapshot", m.snapshot, path);
         m.threshold = integer(j, "threshold", m.threshold, path);
         m.pickup = flag(j, "pickup", false, path);
         readRange(j, path, m);
@@ -177,6 +179,7 @@ json mappingJson(const Mapping& m) {
     if (!m.node.empty()) j["node"] = m.node;
     if (!m.param.empty()) j["param"] = m.param;
     if (!m.rig.empty()) j["rig"] = m.rig;
+    if (m.action == Action::Snapshot) j["snapshot"] = m.snapshot;
     if (m.mode != Mode::Absolute) j["mode"] = nameOf(kModes, m.mode);
     if (m.rangeLo != 0.0 || m.rangeHi != 127.0) j["range"] = {m.rangeLo, m.rangeHi};
     if (m.threshold != Mapping{}.threshold) j["threshold"] = m.threshold;

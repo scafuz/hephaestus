@@ -103,6 +103,7 @@
   };
 
   const renamer = Edit.renameDialog(ctx);
+  const midiPanel = window.HepMidiPanel.create({ client, graph: graphDoc, catalog: rawTypes, toast, describeError });
   const strips = window.HepLiveStrips.create($('strips'), ctx);
   const selectedView = window.HepLiveSelected.create($('selected'), ctx);
   const tabs = window.HepLiveTabs.create({ tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
@@ -161,17 +162,12 @@
   }
 
   // --- snapshots --------------------------------------------------------------
-  async function sendBatch(list) {
-    for (let i = 0; i < list.length; i += 2048) await client.setParams(list.slice(i, i + 2048));
-  }
-
   async function recall(index) {
     const s = show();
     const snap = s && s.snapshots[index];
     if (!snap) return;
     try {
-      await sendBatch(L.recallList(snap, graphDoc(), rawTypes()));
-      await client.setUi(Object.assign({}, s, { current: index }));
+      await client.recallSnapshot(index);
       toast(t('live.recalled', { n: index + 1, name: snap.name }));
     } catch (e) { report(e); }
   }
@@ -269,6 +265,9 @@
     .on('params', queueRefresh)
     .on('bypass', queueRefresh)
     .on('requestError', report)
+    .on('midi', () => midiPanel.refresh())
+    .on('rigs', () => midiPanel.refresh())
+    .on('midi.activity', (a) => midiPanel.onActivity(a))
     .on('telemetry', (tele) => {
       renderStatus(tele);
       strips.meters(tele);
@@ -295,6 +294,7 @@
   $('btn-store').onclick = store;
   $('btn-save').onclick = askName;
   $('btn-new-show').onclick = newShow;
+  $('btn-midi').onclick = () => midiPanel.open();
   $('save-form').onsubmit = (e) => {
     e.preventDefault();
     $('save-dialog').close();

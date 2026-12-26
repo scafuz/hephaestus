@@ -31,6 +31,7 @@ std::string checkMapping(const Mapping& m) {
     if ((m.action == Action::Param || m.action == Action::Bypass) && m.node.empty()) return "missing node";
     if (m.action == Action::Param && m.param.empty()) return "missing param";
     if (m.action == Action::Rig && m.rig.empty()) return "missing rig";
+    if (m.action == Action::Snapshot && !inRange(m.snapshot, 1, kMaxSnapshot)) return "snapshot must be 1..999";
     if (!onScale(m.rangeLo) || !onScale(m.rangeHi)) return "range must be within 0..127";
     if (!inRange(m.threshold, 1, kMaxData)) return "threshold must be 1..127";
     return {};

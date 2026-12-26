@@ -65,9 +65,13 @@ restarts for a moment and reverb tails are cut. Do them at soundcheck, not durin
 - **Store** saves the whole mix (solo excluded) as a new snapshot after the current one.
 - **GO** recalls the next snapshot, **‹** the previous one. The values glide to the snapshot in one
   go, sent to the engine as a single message.
+- **MIDI**: the MIDI panel (also in the RIG) learns faders, mutes and any setting of a channel,
+  and offers *Learn GO* and *Learn ‹* for foot switches; *Program change* can recall a snapshot
+  of the show as well as a rig. Snapshots are recalled by the engine, so a controller works with
+  no page open.
 - **Save** stores the show, snapshots included, in the rig library: a MIDI program change can
   recall it like any rig ([docs/midi.md](midi.md)).
 
 ## Coming next
 
-MIDI control of snapshots and faders, and the hardware's USB channels.
+The hardware's USB channels, the 800×600 device screen and a phone layout.

@@ -185,6 +185,9 @@
       // without recompiling; every client then gets 'ui'.
       ui() { return (state.graph && state.graph.graph.ui) || null; },
       setUi(ui) { return request({ type: 'graph.ui', ui }); },
+      // Recalls snapshot `index` (0-based) of the LIVE show: the engine applies the
+      // values that differ and stores it as current; clients get 'params' and 'ui'.
+      recallSnapshot(index) { return request({ type: 'snapshot.recall', index }); },
       // Bypass on or off (the engine crossfades); every client then gets 'bypass'.
       setBypass(node, bypass) { return request({ type: 'node.bypass', node, bypass }); },
       isBypassed(nodeId) {

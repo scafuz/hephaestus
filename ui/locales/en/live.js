@@ -15,6 +15,8 @@
         chips: { trim: 'Trim', hpf: 'HPF', gate: 'Gate', comp: 'Comp', eq: 'EQ', pan: 'Pan', balance: 'Bal' },
         meterGr: 'GR',
         meterIn: 'IN',
+        midi: 'MIDI',
+        midiTitle: 'Controllers: faders, mutes, snapshots by program change, GO and back',
         cancel: 'Cancel',
         tagline: 'Live · outboard console',
         toRig: 'Rig',

@@ -54,9 +54,10 @@ library, MIDI), and the RIG editor still opens it as a plain graph.
 ### Snapshots are batches of parameters
 
 A snapshot keeps the values of the mix parameters (faders, mutes, pans,
-sends, assigns, EQ and dynamics, matrix). GO sends them in one `param.batch`
-message: the engine applies them in one go, the nodes glide to them, every
-client gets one `params` message.
+sends, assigns, EQ and dynamics, matrix). GO asks the engine to recall it
+(`snapshot.recall`): the engine applies the values that differ in one go, the
+nodes glide to them, every client gets one `params` message. (`param.batch`
+remains for the page's own batches, such as solo.)
 
 ### Solo
 
@@ -86,6 +87,9 @@ Console nodes are hidden from the RIG block library.
    between the input and the strip; a key is a connection from a channel's
    direct out to the strip's or bus's key input; names, colours, keys,
    inserts and engine choices live in the show (`ui`).
+   Snapshots are recalled by the engine (`snapshot.recall`, MIDI actions
+   `snapshot`, `snapshot.next`, `snapshot.prev`), which reads them from the
+   `ui` object, so a foot controller works with no page open.
 3. USB inputs and outputs once the hardware is a USB audio device; the 800×600
    device screen; mobile.
 

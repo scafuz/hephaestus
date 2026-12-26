@@ -242,6 +242,7 @@ ProtocolHandler::Outgoing ProtocolHandler::dispatch(std::string_view message) {
     if (t == "param.set") return handleParam(text, idJson);
     if (t == "param.batch") return handleParamBatch(text, idJson);
     if (t == "graph.ui") return handleGraphUi(text, idJson);
+    if (t == "snapshot.recall") return handleSnapshotRecall(text, idJson);
     if (t == "graph.load") return handleGraphLoad(text, idJson);
     if (t == "tempo.set") return handleTempo(text, idJson);
     if (t == "node.bypass") return handleBypass(text, idJson);

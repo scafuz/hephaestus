@@ -130,3 +130,60 @@ TEST_F(MidiProtocol, WithoutMidiTheMessagesAreRefused) {
     EXPECT_EQ(json::parse(out.reply.at(0))["code"], "unavailable");
     EXPECT_EQ(bare.welcome().size(), 6u);
 }
+
+namespace {
+// A LIVE show in the graph's ui: two snapshots of g1's gain.
+const char* kShowUi = R"({"type":"graph.ui","ui":{"kind":"live","current":-1,"snapshots":[
+    {"name":"Soft","values":{"g1":{"gain_db":-12}}},{"name":"Loud","values":{"g1":{"gain_db":6},"gone":{"x":1}}}]}})";
+} // namespace
+
+TEST_F(MidiProtocol, SnapshotRecallAppliesTheValuesAndTheCurrentOne) {
+    reply(kShowUi);
+    auto out = handler.handle(R"({"type":"snapshot.recall","id":2,"index":1})");
+    const json ack = json::parse(out.reply.at(0));
+    ASSERT_EQ(ack["type"], "ack") << ack.dump();
+    EXPECT_EQ(ack["applied"], 1);
+    EXPECT_EQ(types(out.broadcast), (std::vector<std::string>{"params", "ui"}));
+    EXPECT_DOUBLE_EQ(plane.graph().nodes[0].params.at("gain_db"), 6.0);
+    EXPECT_EQ(json::parse(plane.graph().uiJson)["current"], 1);
+    out = handler.handle(R"({"type":"snapshot.recall","id":3,"index":1})");
+    EXPECT_EQ(types(out.broadcast), (std::vector<std::string>{"ui"})) << "nothing differs: no params";
+    EXPECT_EQ(reply(R"({"type":"snapshot.recall","index":5})")["code"], "not_found");
+    EXPECT_EQ(reply(R"({"type":"snapshot.recall","index":"x"})")["code"], "bad_request");
+}
+
+TEST_F(MidiProtocol, SnapshotRecallNeedsAShow) {
+    EXPECT_EQ(reply(R"({"type":"snapshot.recall","index":0})")["code"], "no_show");
+}
+
+TEST_F(MidiProtocol, ControllersRecallSnapshotsAndStepThroughThem) {
+    reply(kShowUi);
+    reply(R"({"type":"midi.settings","settings":{"mappings":[{"message":"pc","number":9,"action":"snapshot","snapshot":2},
+        {"message":"cc","number":80,"action":"snapshot.next"},{"message":"cc","number":81,"action":"snapshot.prev"}]}})");
+    auto out = handler.midiInput("FCB1010", midi::Message::program(0, 9), 1.0);
+    EXPECT_EQ(types(out.broadcast).back(), "ui");
+    EXPECT_DOUBLE_EQ(plane.graph().nodes[0].params.at("gain_db"), 6.0);
+    handler.midiInput("FCB1010", midi::Message::cc(0, 81, 127), 2.0);
+    EXPECT_DOUBLE_EQ(plane.graph().nodes[0].params.at("gain_db"), -12.0);
+    EXPECT_EQ(json::parse(plane.graph().uiJson)["current"], 0);
+    handler.midiInput("FCB1010", midi::Message::cc(0, 81, 0), 2.5);
+    out = handler.midiInput("FCB1010", midi::Message::cc(0, 81, 127), 3.0);
+    EXPECT_EQ(types(out.broadcast), (std::vector<std::string>{"midi.activity"})) << "no snapshot before the first";
+    handler.midiInput("FCB1010", midi::Message::cc(0, 80, 127), 4.0);
+    EXPECT_EQ(json::parse(plane.graph().uiJson)["current"], 1);
+    const auto saved = json::parse(reply(R"({"type":"midi.state"})").dump());
+    EXPECT_EQ(saved["mappings"][0]["snapshot"], 2);
+}
+
+TEST_F(MidiProtocol, AMalformedShowNeverThrowsFromAPedal) {
+    reply(R"({"type":"midi.settings","settings":{"mappings":[{"message":"cc","number":80,"action":"snapshot.next"},
+        {"message":"cc","number":81,"action":"snapshot.prev"}]}})");
+    reply(R"({"type":"graph.ui","ui":{"kind":5}})");
+    EXPECT_NO_THROW(handler.midiInput("FCB1010", midi::Message::cc(0, 80, 127), 1.0));
+    reply(R"({"type":"graph.ui","ui":{"kind":"live","current":9223372036854775807,"snapshots":[{"values":{}}]}})");
+    EXPECT_NO_THROW(handler.midiInput("FCB1010", midi::Message::cc(0, 80, 0), 2.0));
+    EXPECT_NO_THROW(handler.midiInput("FCB1010", midi::Message::cc(0, 80, 127), 3.0));
+    reply(R"({"type":"graph.ui","ui":{"kind":"live","current":-9223372036854775807,"snapshots":[{"values":{}}]}})");
+    handler.midiInput("FCB1010", midi::Message::cc(0, 81, 127), 4.0);
+    EXPECT_EQ(reply(R"({"type":"snapshot.recall","index":0})")["type"], "ack");
+}

@@ -26,8 +26,8 @@ reference.
 
 | Message | Actions |
 |---|---|
-| CC (control change) | parameter, bypass, rig, tap tempo |
-| PC (program change) | rig (usually), bypass, tap |
+| CC (control change) | parameter, bypass, rig, tap tempo, snapshot GO / back |
+| PC (program change) | rig (usually), snapshot, bypass, tap |
 | Note on | bypass, rig, tap, parameter toggle |
 
 **Parameter, absolute** (*follow the controller*): the controller's 0–127 is
@@ -50,6 +50,10 @@ press acts, never the release.
 
 **Rig**: recalls a rig from the engine's library (below), like opening it.
 **Tap tempo**: the average of the last taps (up to four intervals), 30–300 BPM.
+**Snapshot** (Hephaestus LIVE, [docs/live.md](live.md)): recalls snapshot N of
+the show that is loaded; **GO** the next one, **back** the previous one. The
+engine applies them itself, so they work with no page open. Without a show, or
+past the last snapshot, nothing happens.
 
 ## Program changes and the rig library
 
@@ -92,7 +96,7 @@ Saved by the engine on every change as `midi.json` in the user folder
 | `message` | `cc`, `pc`, `note` |
 | `number` | 0–127 (bytes: PC 0 is the panel's PC 1) |
 | `bank` | optional, 0–16383 (CC 0 × 128 + CC 32) |
-| `action` | `param` (`node`, `param`), `bypass` (`node`), `rig` (`rig`), `tap` |
+| `action` | `param` (`node`, `param`), `bypass` (`node`), `rig` (`rig`), `tap`, `snapshot` (`snapshot`: 1–999), `snapshot.next`, `snapshot.prev` |
 | `mode` | `absolute` (default) or `toggle` |
 | `range` | `[lo, hi]` on the 0–127 travel scale; default `[0, 127]` |
 | `threshold` | 0–127, default 64 |

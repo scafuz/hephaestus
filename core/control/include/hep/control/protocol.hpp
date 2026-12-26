@@ -133,6 +133,15 @@ private:
     Outgoing handleBypass(const std::string& text, const std::string& idJson);
     Outgoing handleParamBatch(const std::string& text, const std::string& idJson);
     Outgoing handleGraphUi(const std::string& text, const std::string& idJson);
+    Outgoing handleSnapshotRecall(const std::string& text, const std::string& idJson);
+    // Recalls a snapshot of the LIVE show in the graph's ui (ADR-0005): applies the
+    // values that differ, stores it as current; broadcasts 'params' and 'ui'.
+    enum class SnapshotStep { Absolute, Next, Previous };
+    struct SnapshotResult {
+        std::string code;     // empty: recalled; else no_show or not_found
+        std::size_t applied = 0;
+    };
+    SnapshotResult recallSnapshot(SnapshotStep step, long long index, std::vector<std::string>& broadcast);
     Outgoing handleMidi(const std::string& type, const std::string& text, const std::string& idJson);
     Outgoing handleMidiSettings(const std::string& text, const std::string& idJson);
     Outgoing handleMidiLearn(const std::string& text, const std::string& idJson);

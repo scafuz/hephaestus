@@ -63,8 +63,6 @@ test('a snapshot keeps the mix but never the solo', () => {
   assert.equal(snap.name, 'Intro');
   assert.deepEqual(snap.values.ch1, { fader: -6, mute: 0, send1: -90 });
   assert.deepEqual(snap.values.sub1, { fader: 0 });
-  const now = { nodes: [{ id: 'ch1', type: 'hep.strip', params: { fader: 0, mute: 0, send1: -90 } }, { id: 'sub1', type: 'hep.bus', params: {} }] };
-  assert.deepEqual(L.recallList(snap, now, types), [{ node: 'ch1', param: 'fader', value: -6 }]);
 });
 
 test('solo in place cuts the others of the same kind', () => {

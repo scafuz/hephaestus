@@ -122,6 +122,9 @@ std::optional<Command> Mapper::act(const Mapping& map, State& state, const Messa
     if (m.kind == Kind::ControlChange) state.pressed = pressed;
     if (!edge) return std::nullopt;
     if (map.action == Action::Rig) return Command{Action::Rig, {}, {}, map.rig, 0.0, false};
+    if (map.action == Action::Snapshot || map.action == Action::SnapshotNext || map.action == Action::SnapshotPrev) {
+        return Command{map.action, {}, {}, {}, 0.0, false, map.snapshot};
+    }
     const auto bpm = tap_.tap(now);
     if (!bpm) return std::nullopt;
     return Command{Action::Tap, {}, {}, {}, *bpm, false};

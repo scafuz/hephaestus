@@ -115,6 +115,7 @@
         block: 'Blocco', control: 'Controllo', mode: 'Modo', bypass: 'Attivo / bypass',
         modes: { absolute: 'Segue il controller', toggle: 'Inverte a ogni pressione' },
         learn: 'Learn', learnTap: 'Learn tap tempo',
+        learnNext: 'Learn GO (snapshot successivo)', learnPrev: 'Learn ‹ (snapshot precedente)', snapshotOption: 'Snapshot {n} · {name}',
         learning: 'Muovi un controller per {target}…',
         learned: 'MIDI appreso: {source}',
         cancel: 'Annulla',
@@ -128,7 +129,7 @@
         remove: 'Elimina questa mappatura',
         failed: 'MIDI: {message}',
         src: { cc: 'CC {number}', pc: 'PC {number}', note: 'Nota {name}', channel: 'can {n}', anyChannel: 'tutti i can', bank: 'banco {n}' },
-        target: { bypass: '{block}: attivo / bypass', param: '{block}: {param}', rig: 'Rig "{rig}"', tap: 'Tap tempo' },
+        target: { bypass: '{block}: attivo / bypass', param: '{block}: {param}', rig: 'Rig "{rig}"', tap: 'Tap tempo', snapshot: 'Snapshot {n}', snapshotNext: 'Snapshot successivo (GO)', snapshotPrev: 'Snapshot precedente' },
       },
       library: {
         parallel: 'Parallelo', parallelTitle: 'Divide il segnale in rami paralleli e li rimescola (trascinalo su un cavo)',

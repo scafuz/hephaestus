@@ -201,22 +201,6 @@
     return { name, values };
   }
 
-  /** What to send to recall a snapshot: only the values that differ from now. */
-  function recallList(snapshot, graph, types) {
-    const list = [];
-    for (const n of graph.nodes) {
-      const saved = snapshot.values[n.id];
-      const d = types.get(n.type);
-      if (!saved || !d) continue;
-      for (const p of d.params.filter(snapshotParam)) {
-        if (!(p.id in saved)) continue;
-        const now = n.params && p.id in n.params ? n.params[p.id] : p.default;
-        if (now !== saved[p.id]) list.push({ node: n.id, param: p.id, value: saved[p.id] });
-      }
-    }
-    return list;
-  }
-
   const isChannel = (id) => /^ch\d+$/.test(id);
   const isBus = (id) => /^(sub|fxr)\d+$/.test(id);
 
@@ -312,7 +296,7 @@
 
   const api = {
     MIN_CHANNELS, MAX_CHANNELS, SUBS, FX, OFF_DB, MATRIX_ROWS, COLORS, INSERT_TYPES, MAX_INSERTS, FX_TYPES, KEY_PORT,
-    defaultShow, showOf, buildGraph, fxRole, reshape, valuesOf, insertId, keySource, capture, recallList, soloChanges, layerParam,
+    defaultShow, showOf, buildGraph, fxRole, reshape, valuesOf, insertId, keySource, capture, soloChanges, layerParam,
     faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
