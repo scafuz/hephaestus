@@ -6,6 +6,7 @@
 #include "cli_common.hpp"
 #include "lan_gate.hpp"
 #include "live_support.hpp"
+#include "machine_facts.hpp"
 #include "serve_host.hpp"
 #include "ws_server.hpp"
 
@@ -14,6 +15,7 @@
 #include "hep/control/midi_service.hpp"
 #include "hep/control/protocol.hpp"
 #include "hep/control/rig_store.hpp"
+#include "hep/control/unit_profile.hpp"
 #include "hep/midi/parser.hpp"
 #include "hep/midi_io/midi_inputs.hpp"
 
@@ -140,6 +142,17 @@ private:
     std::vector<WsServer::Client> clients_;
 };
 
+// Which edition this machine is (configs/units, ADR-0006 §1), for hello.
+void describeUnit(const Args& args, ServeHost& audio, control::ProtocolHandler& handler) {
+    std::vector<std::string> errors;
+    const auto profiles = control::loadUnitProfiles(args.text("units", "configs/units"), errors);
+    for (const auto& e : errors) std::cerr << "serve: unit profile " << e << "\n";
+    const auto unit = control::detectUnit(profiles, machineFacts(audio.hardwareDevices(), audio.canPairDevices()));
+    std::cerr << "serve: unit " << unit.edition << (unit.profile.empty() ? "" : " (" + unit.profile + ")")
+              << (unit.capabilities.localAudio ? ", local audio" : ", no local audio") << "\n";
+    handler.setUnit(control::unitToJson(unit));
+}
+
 bool lanMode(const Args& args) { return args.text("lan", "no") == "yes"; }
 
 std::string listenHost(const Args& args) {
@@ -185,6 +198,7 @@ int runServe(const Args& args, const ServeHooks& hooks) {
     control::RigStore rigs(rigsDir);
     control::MidiService midi(plane, args.text("midi-settings", control::MidiService::defaultFile().string()));
     handler.attachMidi(&midi, &rigs);
+    describeUnit(args, audio, handler);
     const auto midiIn = midi_io::createMidiInputs();
     midi.setConnectedPorts(midiIn->refresh());
     std::cerr << "serve: rigs in " << rigsDir << ", MIDI via " << midiIn->systemName() << "\n";

@@ -67,6 +67,9 @@ public:
     control::ServerInfo info() const override { return backend_->info(); }
     std::string setupJson() const override { return backend_->setupJson(); }
     std::string devicesJson() override;
+    // The real devices of every audio system in use (no simulation): what the unit has.
+    std::vector<audio::DeviceInfo> hardwareDevices();
+    bool canPairDevices() const;
     control::AudioSwitch select(const control::AudioRequest& request) override;
 
 private:

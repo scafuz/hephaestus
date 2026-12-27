@@ -50,13 +50,22 @@ std::string parseRequest(const json& msg, AudioRequest& out) {
 
 std::string ProtocolHandler::helloMessage() const {
     const ServerInfo info = host_.info();
-    return dumpSafe(json{{"type", "hello"},
-                         {"protocol", kProtocolVersion},
-                         {"server", "hephaestus"},
-                         {"mode", info.mode},
-                         {"device", info.device},
-                         {"sampleRate", info.sampleRate},
-                         {"bufferFrames", info.bufferFrames}});
+    json hello{{"type", "hello"},
+               {"protocol", kProtocolVersion},
+               {"server", "hephaestus"},
+               {"mode", info.mode},
+               {"device", info.device},
+               {"sampleRate", info.sampleRate},
+               {"bufferFrames", info.bufferFrames}};
+    if (!unitJson_.empty()) {
+        const json unit = json::parse(unitJson_, nullptr, false);
+        if (unit.is_object()) {
+            for (const char* key : {"unit", "capabilities"}) {
+                if (unit.contains(key)) hello[key] = unit[key];
+            }
+        }
+    }
+    return dumpSafe(hello);
 }
 
 std::string ProtocolHandler::setupMessage() const {

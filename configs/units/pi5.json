@@ -1,0 +1,15 @@
+{
+  "format": "hephaestus.unit",
+  "version": 1,
+  "id": "pi5",
+  "edition": "free",
+  "description": "Raspberry Pi 5: DSP over Ethernet; with an ADC/DAC HAT also RIG and LIVE. The HAT's ALSA card id is not pinned yet: any full-duplex card but HDMI counts as local audio.",
+  "platform": "linux",
+  "model": "Raspberry Pi 5",
+  "audioCards": ["*"],
+  "ignoreCards": ["vc4hdmi*"],
+  "networkInsert": true,
+  "display": true,
+  "maxSessions": 2,
+  "home": "rig"
+}

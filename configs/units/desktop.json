@@ -1,0 +1,13 @@
+{
+  "format": "hephaestus.unit",
+  "version": 1,
+  "id": "desktop",
+  "edition": "desktop",
+  "description": "The free desktop apps on a Mac or PC, with the computer's own audio interface.",
+  "platform": "*",
+  "audioCards": ["*"],
+  "networkInsert": false,
+  "display": true,
+  "maxSessions": 1,
+  "home": "rig"
+}

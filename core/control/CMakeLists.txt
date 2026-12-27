@@ -22,6 +22,7 @@ add_library(hep_control STATIC
     src/audio_memory.cpp
     src/protocol_midi.cpp
     src/lan_access.cpp
+    src/unit_profile.cpp
 )
 add_library(hep::control ALIAS hep_control)
 target_include_directories(hep_control PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

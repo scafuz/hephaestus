@@ -70,6 +70,7 @@ add_executable(hep_tests
     unit/test_plugin_macros.cpp
     unit/test_alsa_duplex.cpp
     unit/test_lan_access.cpp
+    unit/test_unit_profile.cpp
 )
 target_link_libraries(hep_tests PRIVATE
     hep::engine hep::audio hep::audio_systems hep::asio_logic hep::alsa_logic hep::desktop_support hep::midi hep::midi_io hep::control hep::plugin_core hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json

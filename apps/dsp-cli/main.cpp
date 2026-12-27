@@ -43,7 +43,8 @@ commands:
                                       from --ui <dir> (default ui) on the same port, pair new
                                       clients with a code printed here (--clients <file>);
                                       pairing is open 10 minutes after start; --host-names a,b:
-                                      names of the device besides its IP, localhost and *.local
+                                      names of the device besides its IP, localhost and *.local;
+                                      --units <dir>: unit profiles (default configs/units)
                                       --sim yes: simulated audio, no interface needed
                                       (without a usable device serve starts simulated too);
                                       the UI changes device, rate and buffer while running

@@ -103,6 +103,15 @@ TEST_F(HostFixture, HelloAndSetupComeFromTheHost) {
     EXPECT_EQ(json::parse(w[2])["setup"]["sampleRate"], 48000.0);
 }
 
+TEST_F(HostFixture, HelloCarriesTheUnitWhenKnown) {
+    EXPECT_FALSE(json::parse(handler.welcome()[0]).contains("unit"));
+    handler.setUnit(R"({"unit":{"edition":"free"},"capabilities":{"localAudio":false,"maxSessions":2}})");
+    const json hello = json::parse(handler.welcome()[0]);
+    EXPECT_EQ(hello["unit"]["edition"], "free");
+    EXPECT_EQ(hello["capabilities"]["maxSessions"], 2);
+    EXPECT_EQ(hello["device"], "A"); // the audio device stays where it was
+}
+
 TEST_F(HostFixture, DeviceListRepliesWithTheHostDevices) {
     const auto out = handler.handle(R"({"type":"device.list","id":3})");
     ASSERT_EQ(out.reply.size(), 1u);

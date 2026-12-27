@@ -112,6 +112,10 @@ public:
     std::vector<std::string> welcome() const;
     Outgoing handle(std::string_view message);
 
+    // What this unit is (unitToJson in unit_profile.hpp): hello then carries its
+    // "unit" and "capabilities". Without it hello has neither.
+    void setUnit(std::string unitJson) { unitJson_ = std::move(unitJson); }
+
     // MIDI and the rig library (protocol_midi.cpp); both must outlive the handler.
     // Without them the midi.* and rig.* messages answer 'unavailable'.
     void attachMidi(MidiService* midi, RigStore* rigs);
@@ -167,6 +171,7 @@ private:
     AudioHost& host_;
     BlockPresetStore* presets_ = nullptr;
     MidiService* midi_ = nullptr;
+    std::string unitJson_;
     RigStore* rigs_ = nullptr;
 };
 

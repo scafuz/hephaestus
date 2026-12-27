@@ -408,6 +408,23 @@ audio::AudioSystem* ServeHost::ownerOf(const std::string& uid) {
     return it != owners_.end() ? it->second : nullptr;
 }
 
+std::vector<audio::DeviceInfo> ServeHost::hardwareDevices() {
+    std::vector<audio::DeviceInfo> devices;
+    for (audio::AudioSystem* s : liveSystems()) {
+        try {
+            for (auto& d : s->enumerateDevices()) devices.push_back(std::move(d));
+        } catch (const std::exception&) {
+            // a system that cannot list its devices adds none
+        }
+    }
+    return devices;
+}
+
+bool ServeHost::canPairDevices() const {
+    const auto systems = liveSystems();
+    return std::any_of(systems.begin(), systems.end(), [](const audio::AudioSystem* s) { return s->canPairDevices(); });
+}
+
 std::string ServeHost::devicesJson() {
     std::vector<audio::DeviceInfo> devices{simulationDevice(graphInputs(), graphOutputs(), backend_->info())};
     std::vector<audio::AudioSystem*> sources{nullptr}; // per device: its system (none for the simulation)
