@@ -3,19 +3,24 @@
 #include <cerrno>
 #include <chrono>
 #include <cstring>
+#include <thread>
 
 namespace hep::alsa {
 namespace {
 
-constexpr int kRetries = 64; // -EAGAIN / -EINTR in a row before giving up on a period
-#if defined(ESTRPIPE)
-constexpr long kSuspended = ESTRPIPE;
-#else
-constexpr long kSuspended = 86; // Linux's value; the loop is also built and tested elsewhere
-#endif
+constexpr int kAgainRetries = 64;  // -EAGAIN (or 0 frames) in a row before giving up on a period
+constexpr int kResumeRetries = 20; // -EAGAIN from resume, about 20 × 50 ms
+constexpr auto kResumeWait = std::chrono::milliseconds(50);
 
-bool isXrun(long e) noexcept { return e == -EPIPE || e == -kSuspended; }
-bool isRetry(long e) noexcept { return e == -EAGAIN || e == -EINTR; }
+bool isSuspend(long e) noexcept {
+#if defined(ESTRPIPE) // Linux; the loop is also built and tested where it does not exist
+    return e == -ESTRPIPE;
+#else
+    (void)e;
+    return false;
+#endif
+}
+bool isXrun(long e) noexcept { return e == -EPIPE || isSuspend(e); }
 
 } // namespace
 
@@ -33,6 +38,8 @@ std::string Duplex::start() {
     if (playbackFormat_.periods < 2) return "playback needs at least two periods";
     if (capture_ != nullptr && captureFormat_.periodFrames != period) return "capture and playback periods differ";
     if (capture_ != nullptr && captureFormat_.channels == 0) return "the device has no inputs";
+    alive_ = true;
+    recoveriesInARow_ = 0;
 
     const std::uint32_t inCh = captureFormat_.channels;
     const std::uint32_t outCh = playbackFormat_.channels;
@@ -45,7 +52,10 @@ std::string Duplex::start() {
     for (std::uint32_t c = 0; c < inCh; ++c) inputPtrs_[c] = inputs_.data() + static_cast<std::size_t>(c) * period;
     for (std::uint32_t c = 0; c < outCh; ++c) outputPtrs_[c] = outputs_.data() + static_cast<std::size_t>(c) * period;
 
-    linked_ = capture_ != nullptr && capture_->link(playback_) >= 0;
+    if (capture_ != nullptr) {
+        const int r = capture_->link(playback_);
+        linked_ = r >= 0 || r == -EALREADY;
+    }
     if (!restart()) return "the device did not start";
     return {};
 }
@@ -73,11 +83,25 @@ bool Duplex::recoverOrFail(long error) noexcept {
         return false;
     }
     overloads_.fetch_add(1, std::memory_order_relaxed);
+    if (++recoveriesInARow_ > kMaxRecoveriesInARow) {
+        alive_ = false;
+        return false;
+    }
+    if (isSuspend(error)) resumeAfterSuspend();
     if (capture_ != nullptr) capture_->drop();
     playback_.drop();
     if (restart()) return true;
     alive_ = false;
     return false;
+}
+
+// Not real time any more: the system was asleep. Linked streams resume as one.
+void Duplex::resumeAfterSuspend() noexcept {
+    Pcm* const pcms[] = {&playback_, linked_ ? nullptr : capture_};
+    for (Pcm* pcm : pcms) {
+        if (pcm == nullptr) continue;
+        for (int i = 0; i < kResumeRetries && pcm->resume() == -EAGAIN; ++i) std::this_thread::sleep_for(kResumeWait);
+    }
 }
 
 // A whole period in or out; false on an xrun or a fatal error (alive_ tells which).
@@ -96,7 +120,8 @@ bool Duplex::transfer(bool reading) noexcept {
             retries = 0;
             continue;
         }
-        if ((n == 0 || isRetry(n)) && ++retries < kRetries) continue;
+        if (n == -EINTR) continue; // a signal, not a fault
+        if ((n == 0 || n == -EAGAIN) && ++retries < kAgainRetries) continue;
         recoverOrFail(n < 0 ? n : -EIO);
         return false;
     }
@@ -126,12 +151,15 @@ bool Duplex::runPeriod() noexcept {
                          playbackFormat_.channels);
     }
     if (!transfer(false)) return alive_.load();
+    recoveriesInARow_ = 0;
     return true;
 }
 
 void Duplex::stop() noexcept {
     if (capture_ != nullptr) capture_->drop();
     playback_.drop();
+    if (linked_ && capture_ != nullptr) capture_->unlink();
+    linked_ = false;
 }
 
 audio::StreamStatus Duplex::status() {

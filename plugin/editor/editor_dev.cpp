@@ -12,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -29,9 +30,11 @@ int main(int argc, char** argv) {
         std::cerr << "usage: plugin-editor-dev <graph.json>\n";
         return 2;
     }
-    std::ifstream in(argv[1], std::ios::binary);
+    std::ifstream in(argv[1], std::ios::binary | std::ios::ate);
     hep::plugin::LocalEngineOptions options;
-    options.initialGraphJson.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    options.initialGraphJson.resize(static_cast<std::size_t>(std::max<std::streamoff>(0, in.tellg())));
+    in.seekg(0);
+    in.read(options.initialGraphJson.data(), static_cast<std::streamsize>(options.initialGraphJson.size()));
     options.assetsDir = hep::control::AssetStore::defaultDirectory();
     options.presetsDir = hep::control::BlockPresetStore::defaultDirectory();
     options.rigsDir = hep::control::BlockPresetStore::defaultDirectory().parent_path() / "rigs";

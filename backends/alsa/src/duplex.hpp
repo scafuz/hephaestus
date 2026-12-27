@@ -18,8 +18,14 @@
 
 namespace hep::alsa {
 
+// Recoveries without one good period in between before the stream is given up:
+// a device that xruns at once after every restart would otherwise keep a
+// SCHED_FIFO thread spinning.
+inline constexpr std::uint32_t kMaxRecoveriesInARow = 50;
+
 // What ALSA calls return, as the loop needs it: frames moved, or a negative errno
-// (-EPIPE xrun, -ESTRPIPE suspended, -EAGAIN/-EINTR try again, anything else fatal).
+// (-EPIPE xrun, -ESTRPIPE suspended, -EINTR/-EAGAIN try again, anything else fatal,
+// including a timeout the adapter reports when the device clock stops).
 class Pcm {
 public:
     Pcm() = default;
@@ -34,6 +40,9 @@ public:
     virtual int drop() noexcept = 0;
     // Start and stop together with `other` (same card, same clock); < 0 when not possible.
     virtual int link(Pcm& other) noexcept = 0;
+    virtual int unlink() noexcept = 0;
+    // After a suspend (-ESTRPIPE); -EAGAIN while the hardware is not ready yet.
+    virtual int resume() noexcept = 0;
 };
 
 struct PcmFormat {
@@ -49,7 +58,8 @@ public:
     Duplex(Pcm* capture, PcmFormat captureFormat, Pcm& playback, PcmFormat playbackFormat,
            audio::AudioCallback& callback);
 
-    // Allocates, prepares, links, queues silence and starts. Returns an error text, empty on success.
+    // Allocates, prepares, links, queues silence and starts; again after stop().
+    // Returns an error text, empty on success.
     std::string start();
     // One period. False when the stream cannot go on (device lost).
     bool runPeriod() noexcept;
@@ -62,6 +72,7 @@ private:
     bool queueSilence() noexcept;
     bool restart() noexcept;
     bool recoverOrFail(long error) noexcept;
+    void resumeAfterSuspend() noexcept;
 
     Pcm* capture_;
     PcmFormat captureFormat_;
@@ -69,6 +80,7 @@ private:
     PcmFormat playbackFormat_;
     audio::AudioCallback& callback_;
     bool linked_ = false;
+    std::uint32_t recoveriesInARow_ = 0;
 
     std::vector<std::uint8_t> captureBytes_;
     std::vector<std::uint8_t> playbackBytes_;

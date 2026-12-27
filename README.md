@@ -108,6 +108,7 @@ cmake --build --preset macos-arm64-release
 # Linux ARM64 (Pi 5 / Radxa)
 cmake --preset linux-arm64-release
 cmake --build --preset linux-arm64-release
+tools/linux_build.sh   # the same in a container, from a Mac (Docker)
 
 ./start.sh guitar-rig --play
 
