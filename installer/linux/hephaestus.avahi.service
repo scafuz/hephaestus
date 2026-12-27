@@ -1,0 +1,24 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!--
+  Hephaestus device on the LAN (ADR-0006 §3): installed as
+  /etc/avahi/services/hephaestus.service, it announces the engine's port, where
+  `dsp-cli serve` in LAN mode answers both the UI (HTTP) and the protocol (WebSocket).
+  _hephaestus._tcp is what the plugin and the desktop apps browse for;
+  _http._tcp makes the device show up in browsers and network tools.
+  Keep the port in step with the port option of the daemon (default 8787).
+-->
+<service-group>
+  <name replace-wildcards="yes">Hephaestus on %h</name>
+  <service>
+    <type>_hephaestus._tcp</type>
+    <port>8787</port>
+    <txt-record>proto=1</txt-record>
+    <txt-record>path=/</txt-record>
+  </service>
+  <service>
+    <type>_http._tcp</type>
+    <port>8787</port>
+    <txt-record>path=/</txt-record>
+  </service>
+</service-group>

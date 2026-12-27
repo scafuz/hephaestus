@@ -20,13 +20,14 @@
   const TOAST_MS = 6000;
   const MAX_NODES = 320; // kMaxGraphNodes
 
-  const query = new URLSearchParams(location.search);
-  const DEFAULT_ADDRESS = '127.0.0.1:8787';
-  const LOCAL_ADDRESS = /^(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/; // the engine only listens locally
-  const requested = query.get('ws') || DEFAULT_ADDRESS;
-  const address = LOCAL_ADDRESS.test(requested) ? requested : DEFAULT_ADDRESS;
-  const token = query.get('token') || '';
-  const client = window.Hep.connect('ws://' + address + '/?token=' + encodeURIComponent(token));
+  const Endpoint = window.HepEndpoint;
+  const endpoint = Endpoint.resolve(location, window.localStorage);
+  if (endpoint.mustPair) {
+    location.assign(Endpoint.pairUrl(location)); // a device's page, not paired yet
+    return;
+  }
+  const client = window.Hep.connect(endpoint.url);
+  Endpoint.watch(client, endpoint, location, window.localStorage);
 
   let selected = null;
   let portViews = { in: [], out: [] };
@@ -62,8 +63,8 @@
     const diags = (e.diagnostics || []).filter((d) => d.severity !== 'warning').map((d) => '• ' + d.message + (d.path ? ' (' + d.path + ')' : ''));
     return [(e.code ? I18n.errorText(e.code) + ': ' : '') + (e.message || ''), ...diags].join('\n');
   }
-  if (address !== requested) toast(t('toast.addressIgnored', { address: DEFAULT_ADDRESS }));
-  if (!token) toast(t('toast.missingToken'));
+  if (endpoint.ignored) toast(t('toast.addressIgnored', { address: Endpoint.DEFAULT_ADDRESS }));
+  if (endpoint.missingToken) toast(t('toast.missingToken'));
 
   // --- helpers --------------------------------------------------------------
   // Block descriptors in the user's language (memoised copies; the engine's labels stay in enumKeys).

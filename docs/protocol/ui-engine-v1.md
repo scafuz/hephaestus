@@ -24,6 +24,31 @@ Security:
 - messages of at most 48 MiB, 8 connections, an incoming queue limited in bytes (a client that saturates it is closed), graphs of up to 320 nodes and 4096 connections. Telemetry skips clients that are not reading, while essential responses to a stalled client close the connection;
 - native clients (without `Origin`) have no authentication other than the token: do not expose the server on the network.
 
+### On the network (`--lan yes`)
+
+A device (ADR-0006) is edited from other computers and phones. `dsp-cli serve --lan yes` listens on `0.0.0.0` (or `--host`) and adds:
+
+- **the UI over HTTP** on the WebSocket's port, from `--ui <dir>` (default `ui`): `http://<device>:8787/` redirects to `/editor/`, `/live/` is the console, `/pair/` pairs. Only `GET`/`HEAD` of the UI's file types in `editor`, `live`, `pair`, `lib`, `locales`, `presets`, `rigs` and `brand` (not the developer console, the tools or the tests); dotfiles, `..`, encoded dots, backslashes, `:` and links that leave the folder are `404`. Responses carry `Cache-Control: no-cache`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a `Content-Security-Policy` (scripts and styles from the device, fonts from Google Fonts, connections to the device and to https model libraries, no frames);
+- **host names a web page cannot borrow**: the `Host` of every request and connection must be an IP address, `localhost`, a `.local` (mDNS) name, or one of `--host-names a,b`. Anything else is `421` over HTTP and a refused connection: this stops DNS rebinding, where a site makes its own name point at the device;
+- **the device's own pages as an Origin**: an `Origin` naming the same host and port as `Host` is accepted, next to the local ones above. Other origins are refused;
+- **pairing**, open for 10 minutes after the device starts and for 2 minutes after `pair.open` from a connected page (later also from the device's screen); at other times `pair.request` answers `closed`, so a web page elsewhere cannot start it. A page served by the device with no credentials opens `/pair/`, which connects with `?pair=1`: only from the device's own page (an `Origin` that is the device itself; no `null`, `file://` or missing Origin), at most 2 such connections at a time, each answering one request and closing, and closed after 30 s anyway. Messages:
+
+| type | Fields | Effect |
+|---|---|---|
+| `pair.request` | `name` (what the client calls itself, at most 64 bytes, controls and bidi overrides removed) | The device shows a 6-digit code (its console today, its screen later) valid for 2 minutes, with the requester's IP address and Origin: the owner checks who is asking. `ack`, or `error` `closed` (pairing is not open), `busy` (another code is waiting: it is never replaced while valid), `locked` |
+| `pair.confirm` | `code` | The `ack` carries `client`, a 256-bit client token. Errors: `wrong_code` (5 tries per code), `expired`, `no_pairing`, `locked` (20 wrong codes in 15 minutes lock pairing for 15 minutes), `too_many_clients` (32), `io_error` |
+
+  The browser keeps the token (`localStorage["hep.client"]`) and connects with `?client=<token>`; a refused token (revoked) sends it back to `/pair/`. The device keeps only the SHA-256 of each token, in `--clients <file>` (default `clients.json` next to the user's presets, readable by its owner only). The session token printed at start keeps working; in LAN mode it is printed only when the console is a terminal, not into a service's log;
+- **paired clients and pairing**, from any connected page:
+
+| type | Fields | Effect |
+|---|---|---|
+| `clients.list` | | `ack`, then `clients`: `[{ id, name, pairedAt }]` (no tokens) |
+| `clients.revoke` | `client` (an `id`) | The client's open connections close at once and its token stops working. `not_found` for an unknown id. Everyone receives `clients` |
+| `pair.open` | | Opens pairing for 2 minutes. The `ack` carries `seconds` |
+
+There is no TLS yet: a paired token crosses the LAN in clear, in the WebSocket address, like the session token on loopback, and stays valid until revoked. LAN mode assumes a network you trust (your own wired network or Wi-Fi, not a shared or guest one); wired Ethernet for the plugin's audio in any case. Removing the token from the address (a challenge answered with it) and TLS are planned.
+
 ## Requests and responses
 
 Every request may have an `id` (integer or string). The response echoes it in an `ack` or `error` message.

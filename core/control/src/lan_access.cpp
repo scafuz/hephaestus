@@ -53,8 +53,35 @@ bool equalConstantTime(std::string_view a, std::string_view b) {
     return diff == 0;
 }
 
+// Without C0/C1 controls, DEL and bidi overrides: the name is printed on the
+// device's console and shown in pages.
+std::string withoutControls(const std::string& in) {
+    std::string out;
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        const auto c = static_cast<unsigned char>(in[i]);
+        if (c < 0x20 || c == 0x7f) continue;
+        if (c == 0xc2 && i + 1 < in.size() && static_cast<unsigned char>(in[i + 1]) >= 0x80 &&
+            static_cast<unsigned char>(in[i + 1]) <= 0x9f) {
+            ++i; // U+0080..U+009F
+            continue;
+        }
+        if (c == 0xe2 && i + 2 < in.size()) {
+            const auto b1 = static_cast<unsigned char>(in[i + 1]);
+            const auto b2 = static_cast<unsigned char>(in[i + 2]);
+            const bool embedding = b1 == 0x80 && b2 >= 0xaa && b2 <= 0xae; // U+202A..U+202E
+            const bool isolate = b1 == 0x81 && b2 >= 0xa6 && b2 <= 0xa9;   // U+2066..U+2069
+            if (embedding || isolate) {
+                i += 2;
+                continue;
+            }
+        }
+        out += in[i];
+    }
+    return out;
+}
+
 std::string cleanName(std::string name) {
-    std::erase_if(name, [](char c) { return static_cast<unsigned char>(c) < 0x20; });
+    name = withoutControls(name);
     const auto first = name.find_first_not_of(' ');
     name = first == std::string::npos ? std::string{} : name.substr(first, name.find_last_not_of(' ') - first + 1);
     if (name.size() > kMaxClientNameBytes) {
@@ -112,7 +139,9 @@ bool ClientRegistry::save() const {
     const std::string text = nlohmann::json{{"format", kFormat}, {"version", kVersion}, {"clients", list}}.dump(2);
     std::error_code ec;
     fs::create_directories(file_.parent_path(), ec);
-    return detail::writeAtomically(file_, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+    if (!detail::writeAtomically(file_, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()})) return false;
+    fs::permissions(file_, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace, ec); // the owner's only
+    return true;
 }
 
 bool ClientRegistry::locked(LanClock::time_point now) {
@@ -120,11 +149,14 @@ bool ClientRegistry::locked(LanClock::time_point now) {
     return failures_.size() >= static_cast<std::size_t>(kMaxPairingFailures);
 }
 
-std::optional<std::string> ClientRegistry::requestPairing(std::string clientName, LanClock::time_point now) {
-    if (locked(now)) return std::nullopt;
-    if (pending_ && now <= pending_->expires && now - pending_->issued < kMinPairingInterval) return std::nullopt;
-    pending_ = Pending{randomCode(), cleanName(std::move(clientName)), now, now + kPairingCodeLifetime, 0};
-    return pending_->code;
+void ClientRegistry::openPairing(LanClock::time_point now, LanClock::duration length) { openUntil_ = now + length; }
+
+PairingRequest ClientRegistry::requestPairing(std::string clientName, LanClock::time_point now) {
+    if (locked(now)) return {std::nullopt, "locked"};
+    if (!pairingOpen(now)) return {std::nullopt, "closed"};
+    if (pending_ && now <= pending_->expires) return {std::nullopt, "busy"}; // the code on the screen stays
+    pending_ = Pending{randomCode(), cleanName(std::move(clientName)), now + kPairingCodeLifetime, 0};
+    return {pending_->code, {}};
 }
 
 std::optional<std::string> ClientRegistry::pendingCode(LanClock::time_point now) const {
@@ -161,11 +193,13 @@ PairingResult ClientRegistry::confirm(std::string_view code, LanClock::time_poin
     return {std::move(token), {}};
 }
 
-bool ClientRegistry::isValid(std::string_view token) const {
-    if (token.empty()) return false;
+std::optional<std::string> ClientRegistry::clientOf(std::string_view token) const {
+    if (token.empty()) return std::nullopt;
     const std::string hash = hashOf(token);
-    bool found = false;
-    for (const auto& s : stored_) found = equalConstantTime(hash, s.tokenHash) || found;
+    std::optional<std::string> found;
+    for (const auto& s : stored_) {
+        if (equalConstantTime(hash, s.tokenHash)) found = s.client.id; // no early exit
+    }
     return found;
 }
 
@@ -177,6 +211,42 @@ bool ClientRegistry::revoke(std::string_view id) {
     clients_.erase(clients_.begin() + index);
     save();
     return true;
+}
+
+namespace {
+
+bool isIpv4(std::string_view s) {
+    int parts = 0;
+    std::size_t start = 0;
+    while (start <= s.size()) {
+        const std::size_t end = std::min(s.find('.', start), s.size());
+        const std::string_view part = s.substr(start, end - start);
+        if (part.empty() || part.size() > 3 || !std::all_of(part.begin(), part.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+            return false;
+        }
+        if (std::stoi(std::string(part)) > 255) return false;
+        ++parts;
+        start = end + 1;
+    }
+    return parts == 4;
+}
+
+} // namespace
+
+bool isTrustedHost(std::string_view hostHeader, const std::vector<std::string>& names) {
+    std::string host = lower(hostHeader);
+    if (host.empty()) return false;
+    if (host.front() == '[') { // [IPv6]:port
+        const auto close = host.find(']');
+        return close != std::string::npos && close > 1 &&
+               host.find_first_not_of("0123456789abcdef:.%", 1) == close;
+    }
+    if (const auto colon = host.rfind(':'); colon != std::string::npos) host.resize(colon);
+    if (host.empty()) return false;
+    if (isIpv4(host) || host == "localhost") return true;
+    const std::string_view local = ".local";
+    if (host.size() > local.size() && host.compare(host.size() - local.size(), local.size(), local) == 0) return true;
+    return std::any_of(names.begin(), names.end(), [&](const std::string& n) { return lower(n) == host; });
 }
 
 bool isSameOrigin(std::string_view origin, std::string_view host) {
@@ -233,11 +303,13 @@ std::optional<fs::path> resolveStaticPath(const fs::path& root, std::string_view
     while (start <= decoded->size()) {
         const std::size_t end = std::min(decoded->find('/', start), decoded->size());
         const std::string seg = decoded->substr(start, end - start);
-        if (seg == ".." || seg == ".") return std::nullopt;
+        if (!seg.empty() && seg.front() == '.') return std::nullopt; // "..", ".", dotfiles
+        if (seg.find(':') != std::string::npos) return std::nullopt; // drive or stream names on Windows
         if (!seg.empty()) rel /= seg;
         start = end + 1;
     }
     if (decoded->back() == '/') rel /= "index.html";
+    if (contentTypeFor(rel).empty()) return std::nullopt;
     std::error_code ec;
     const fs::path base = fs::weakly_canonical(root, ec);
     if (ec) return std::nullopt;
@@ -261,7 +333,7 @@ std::string contentTypeFor(const fs::path& file) {
     if (ext == ".woff2") return "font/woff2";
     if (ext == ".woff") return "font/woff";
     if (ext == ".wav") return "audio/wav";
-    return "application/octet-stream";
+    return {};
 }
 
 } // namespace hep::control

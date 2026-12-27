@@ -91,3 +91,8 @@ if(TARGET hep_plugin_editor)
 endif()
 
 gtest_discover_tests(hep_tests DISCOVERY_MODE PRE_TEST)
+
+if(TARGET hep_ws)
+    target_sources(hep_tests PRIVATE unit/test_lan_server.cpp)
+    target_link_libraries(hep_tests PRIVATE hep::ws)
+endif()

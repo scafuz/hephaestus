@@ -39,6 +39,11 @@ commands:
                                       --device (outputs); the two are paired, drift-compensated
   serve <graph.json> [--sim yes] [--port 8787] [--host 127.0.0.1] [--token <fixed>] [--play file.wav] [--device ...] [--input-device ...] [--sr] [--block] [--map ...]
                                       UI protocol over WebSocket (docs/protocol/ui-engine-v1.md);
+                                      --lan yes: listen on the network (0.0.0.0), serve the UI
+                                      from --ui <dir> (default ui) on the same port, pair new
+                                      clients with a code printed here (--clients <file>);
+                                      pairing is open 10 minutes after start; --host-names a,b:
+                                      names of the device besides its IP, localhost and *.local
                                       --sim yes: simulated audio, no interface needed
                                       (without a usable device serve starts simulated too);
                                       the UI changes device, rate and buffer while running

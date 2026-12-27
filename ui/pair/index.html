@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hephaestus · pairing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Pairing with a Hephaestus device (ADR-0006 §3), served by `dsp-cli serve --lan yes`.
+  The device shows a 6-digit code (screen or console); the code becomes a client
+  token this browser keeps, then the page goes back where it came from.
+-->
+<link rel="stylesheet" href="pair.css">
+</head>
+<body>
+<main class="card">
+  <h1 data-i18n="pair.title"></h1>
+  <p class="intro" data-i18n="pair.intro"></p>
+  <form id="ask">
+    <label for="name" data-i18n="pair.name"></label>
+    <input id="name" maxlength="64" autocomplete="off">
+    <button type="submit" data-i18n="pair.request"></button>
+  </form>
+  <form id="confirm" hidden>
+    <p class="hint" data-i18n="pair.lookAtDevice"></p>
+    <label for="code" data-i18n="pair.code"></label>
+    <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+    <button type="submit" data-i18n="pair.confirm"></button>
+  </form>
+  <p id="status" class="status" role="status"></p>
+</main>
+<script src="../lib/i18n.js"></script>
+<script src="../locales/en/ui.js"></script>
+<script src="../locales/it/ui.js"></script>
+<script src="../lib/endpoint.js"></script>
+<script src="pair.js"></script>
+</body>
+</html>

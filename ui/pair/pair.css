@@ -1,0 +1,30 @@
+/* Pairing page: the editor's palette (editor.css), one centred card, touch friendly. */
+:root {
+  --bg: #0d0e10; --text: #d7dbe0; --bright: #eef0f2; --dim: #9aa1a9;
+  --amber: #ffb020; --amber-edge: #6b4a10; --well: #121416; --red: #ff4d3d; --ok: #36d39a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: grid; place-items: center;
+  background: var(--bg); color: var(--text);
+  font: 16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.card { width: min(420px, 92vw); padding: 28px; background: var(--well); border: 1px solid #23262a; border-radius: 10px; }
+h1 { margin: 0 0 8px; font-size: 22px; color: var(--bright); letter-spacing: 0.04em; }
+.intro, .hint { margin: 0 0 18px; color: var(--dim); }
+form { display: grid; gap: 10px; }
+label { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
+input {
+  padding: 12px; font-size: 18px; color: var(--bright); background: var(--bg);
+  border: 1px solid #2c3036; border-radius: 6px;
+}
+#code { font-family: "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.4em; text-align: center; font-size: 26px; }
+input:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+button {
+  margin-top: 6px; padding: 12px; font-size: 16px; font-weight: 600; cursor: pointer;
+  color: #1a1206; background: var(--amber); border: 1px solid var(--amber-edge); border-radius: 6px;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.status { min-height: 1.4em; margin: 16px 0 0; color: var(--dim); }
+.status.error { color: var(--red); }
+.status.ok { color: var(--ok); }

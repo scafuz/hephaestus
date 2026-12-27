@@ -1,6 +1,6 @@
 # hep_ws — the loopback WebSocket transport of the UI protocol, shared by the
 # server, the desktop apps and the plugin window.
-add_library(hep_ws STATIC ws_server.cpp)
+add_library(hep_ws STATIC ws_server.cpp lan_gate.cpp)
 add_library(hep::ws ALIAS hep_ws)
 target_include_directories(hep_ws PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(hep_ws PUBLIC hep::control ixwebsocket::ixwebsocket PRIVATE hep::compile_options)

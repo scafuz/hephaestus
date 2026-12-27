@@ -22,12 +22,14 @@
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 5000;
 
-  const query = new URLSearchParams(location.search);
-  const DEFAULT_ADDRESS = '127.0.0.1:8787';
-  const LOCAL_ADDRESS = /^(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/; // the engine only listens locally
-  const requested = query.get('ws') || DEFAULT_ADDRESS;
-  const address = LOCAL_ADDRESS.test(requested) ? requested : DEFAULT_ADDRESS;
-  const client = window.Hep.connect('ws://' + address + '/?token=' + encodeURIComponent(query.get('token') || ''));
+  const Endpoint = window.HepEndpoint;
+  const endpoint = Endpoint.resolve(location, window.localStorage);
+  if (endpoint.mustPair) {
+    location.assign(Endpoint.pairUrl(location)); // a device's page, not paired yet
+    return;
+  }
+  const client = window.Hep.connect(endpoint.url);
+  Endpoint.watch(client, endpoint, location, window.localStorage);
   document.title = t('live.title');
 
   // --- feedback ---------------------------------------------------------------
@@ -56,7 +58,7 @@
   }
   const describeError = (e) => (e && e.code ? I18n.errorText(e.code) + (e.message ? ': ' + e.message : '') : (e && e.message) || t('errors.unknown'));
   const report = (e) => toast(describeError(e));
-  if (address !== requested) toast(t('toast.addressIgnored', { address: DEFAULT_ADDRESS }));
+  if (endpoint.ignored) toast(t('toast.addressIgnored', { address: Endpoint.DEFAULT_ADDRESS }));
 
   // --- state ------------------------------------------------------------------
   const graphDoc = () => client.state.graph && client.state.graph.graph;

@@ -4,10 +4,12 @@
 // simulated stream (--sim); the UI switches between them while serving.
 
 #include "cli_common.hpp"
+#include "lan_gate.hpp"
 #include "live_support.hpp"
 #include "serve_host.hpp"
 #include "ws_server.hpp"
 
+#include "hep/control/block_presets.hpp"
 #include "hep/control/graph_json.hpp"
 #include "hep/control/midi_service.hpp"
 #include "hep/control/protocol.hpp"
@@ -17,12 +19,21 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <thread>
+#ifdef _WIN32
+#include <io.h>
+#define isatty _isatty
+#define STDERR_FILENO 2
+#else
+#include <unistd.h>
+#endif
 
 namespace hep::cli {
+namespace fs = std::filesystem;
 namespace {
 
 constexpr int kDefaultPort = 8787;
@@ -34,9 +45,9 @@ constexpr auto kMidiPortsInterval = std::chrono::seconds(1);      // MIDI device
 class Session {
 public:
     Session(WsServer& server, control::ProtocolHandler& handler, Engine& engine, control::TelemetryAggregator& telemetry,
-            ServeHost& host, midi_io::MidiInputs& midiIn, control::MidiService& midi)
+            ServeHost& host, midi_io::MidiInputs& midiIn, control::MidiService& midi, LanGate* lan)
         : server_(server), handler_(handler), engine_(engine), telemetry_(telemetry), host_(host), midiIn_(midiIn),
-          midi_(midi) {}
+          midi_(midi), lan_(lan) {}
 
     int run() {
         const auto started = std::chrono::steady_clock::now();
@@ -89,6 +100,7 @@ private:
             break;
         case WsServer::Event::Kind::Message: {
             if (!isClient(e.client)) return; // origin was rejected
+            if (lan_ != nullptr && LanGate::isDeviceMessage(e.text)) return onDevice(e);
             const auto out = handler_.handle(e.text); // never throws
             for (const auto& m : out.reply) WsServer::send(e.client, m);
             for (const auto& m : out.broadcast) broadcast(m);
@@ -96,6 +108,13 @@ private:
         }
         case WsServer::Event::Kind::Close: break; // pruned once expired
         }
+    }
+    // Paired LAN clients (listed, revoked) and pairing, from any connected page.
+    void onDevice(const WsServer::Event& e) {
+        const auto out = lan_->device(e.text);
+        for (const auto& m : out.reply) WsServer::send(e.client, m);
+        if (!out.revoked.empty()) server_.closeClient(out.revoked);
+        if (out.listChanged) broadcast(lan_->clientsMessage());
     }
     bool isClient(const WsServer::Client& c) const {
         return std::any_of(clients_.begin(), clients_.end(),
@@ -116,15 +135,18 @@ private:
     ServeHost& host_;
     midi_io::MidiInputs& midiIn_;
     control::MidiService& midi_;
+    LanGate* lan_;
     std::map<std::string, midi::Parser> parsers_;
     std::vector<WsServer::Client> clients_;
 };
 
+bool lanMode(const Args& args) { return args.text("lan", "no") == "yes"; }
+
 std::string listenHost(const Args& args) {
-    const std::string host = args.text("host", "127.0.0.1");
-    if (host != "127.0.0.1" && host != "localhost" && host != "::1") {
+    const std::string host = args.text("host", lanMode(args) ? "0.0.0.0" : "127.0.0.1");
+    if (!lanMode(args) && host != "127.0.0.1" && host != "localhost" && host != "::1") {
         std::cerr << "serve: warning, listening on " << host
-                  << ": the protocol has no authentication, any device on that network can control the engine\n";
+                  << " without --lan yes: anyone with the session token can control the engine\n";
     }
     return host;
 }
@@ -169,7 +191,25 @@ int runServe(const Args& args, const ServeHooks& hooks) {
 
     const std::string host = listenHost(args);
     const std::string token = args.text("token", control::generateSessionToken());
-    WsServer server(host, static_cast<int>(args.uint("port", kDefaultPort, 0, 65535)), token);
+    std::unique_ptr<LanGate> lan;
+    if (lanMode(args)) {
+        const fs::path ui = args.text("ui", "ui");
+        const fs::path clients =
+            args.text("clients", (control::BlockPresetStore::defaultDirectory().parent_path() / "clients.json").string());
+        if (!fs::is_regular_file(ui / "editor" / "index.html")) {
+            std::cerr << "serve: --ui " << ui.string() << " has no editor/index.html\n";
+            return kExitUsage;
+        }
+        std::vector<std::string> names;
+        for (std::string rest = args.text("host-names", ""); !rest.empty();) {
+            const auto comma = rest.find(',');
+            if (const std::string name = rest.substr(0, comma); !name.empty()) names.push_back(name);
+            rest = comma == std::string::npos ? std::string{} : rest.substr(comma + 1);
+        }
+        lan = std::make_unique<LanGate>(ui, clients, names);
+        std::cerr << "serve: LAN, UI from " << ui.string() << ", paired clients in " << clients.string() << "\n";
+    }
+    WsServer server(host, static_cast<int>(args.uint("port", kDefaultPort, 0, 65535)), token, lan.get());
     if (const std::string error = server.start(); !error.empty()) {
         std::cerr << "serve: cannot listen: " << error << "\n";
         return kExitUsage;
@@ -179,11 +219,20 @@ int runServe(const Args& args, const ServeHooks& hooks) {
     const auto info = audio.info();
     const std::string address = host + ":" + std::to_string(server.port());
     std::cerr << "serve: " << info.mode << " " << (info.device.empty() ? "" : info.device + " ") << info.sampleRate
-              << " Hz / " << info.bufferFrames << " frames on ws://" << address << " (Ctrl-C to stop)\n"
-              << "serve: editor   ui/editor/index.html?ws=" << address << "&token=" << token << "\n"
-              << "serve: console  ui/dev/index.html?ws=" << address << "&token=" << token << "\n";
+              << " Hz / " << info.bufferFrames << " frames on ws://" << address << " (Ctrl-C to stop)\n";
+    // A device's log (journald) is readable by more people than its console: the
+    // session token, which opens the engine to anyone, goes to a terminal only.
+    if (!lan || ::isatty(STDERR_FILENO) != 0) {
+        std::cerr << "serve: editor   ui/editor/index.html?ws=" << address << "&token=" << token << "\n"
+                  << "serve: console  ui/dev/index.html?ws=" << address << "&token=" << token << "\n";
+    }
+    if (lan) {
+        std::cerr << "serve: from the network, open http://<this device>:" << server.port()
+                  << "/ and pair with the code printed here\n";
+        lan->openPairing(kPairingAtStart);
+    }
 
-    Session session(server, handler, *engine, telemetry, audio, *midiIn, midi);
+    Session session(server, handler, *engine, telemetry, audio, *midiIn, midi, lan.get());
     const int code = session.run();
     server.stop();
     audio.stop();

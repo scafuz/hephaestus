@@ -125,11 +125,11 @@
       ws = new WebSocket(url);
       ws.onopen = () => { state.connected = true; retryMs = 250; emit('open', null); };
       ws.onmessage = onMessage;
-      ws.onclose = () => {
+      ws.onclose = (e) => {
         state.connected = false;
         for (const { reject } of pending.values()) reject({ type: 'error', code: 'disconnected' });
         pending.clear();
-        emit('close', null);
+        emit('close', { code: e.code, reason: e.reason });
         if (!closed && options.reconnect !== false) {
           setTimeout(open, retryMs);
           retryMs = Math.min(RECONNECT_MAX_MS, retryMs * 2);
