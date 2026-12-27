@@ -150,7 +150,7 @@ The Free Pi does **not** act as a USB audio interface: it reaches a computer ove
 
 ## Progress
 
-- **P3a, first step (2026-12-27)**: CLAP, VST3 and AUv2 on macOS with the engine in process, stereo insert, the state in the DAW project, latency reported, the RIG editor in the plugin window, the rig library shared with the RIG app. clap-validator, pluginval (strictness 5) and auval pass. The window talks to its engine over a loopback WebSocket with its own token, as the desktop apps do, instead of a WebView bridge: the editor runs unchanged, and the remote mode will point the same window at a unit. Still to do in P3a: host parameters (macro slots), the DAW's tempo, Windows. See [docs/plugin.md](../plugin.md).
+- **P3a, first step (2026-12-27)**: CLAP, VST3 and AUv2 on macOS with the engine in process, stereo insert, the state in the DAW project, latency reported, the RIG editor in the plugin window, the rig library shared with the RIG app. clap-validator, pluginval (strictness 5) and auval pass. The window talks to its engine over a loopback WebSocket with its own token, as the desktop apps do, instead of a WebView bridge: the editor runs unchanged, and the remote mode will point the same window at a unit. Then: 16 macro slots as host parameters, applied at their sample offset on the audio thread (`Engine::setParamNow`), saved in the state, assigned through `macro.set` (the assignment UI belongs to the control-surface work), and the DAW's tempo. Still to do in P3a: Windows. See [docs/plugin.md](../plugin.md).
 
 ## Risks
 

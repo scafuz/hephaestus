@@ -73,6 +73,15 @@ public:
     double tempo() const noexcept;
 
     // --- audio thread -----------------------------------------------------
+    // Adopts a published graph and the queued parameter changes now, as the next
+    // process() would (it does it again, finding nothing new). A plugin calls it
+    // before applying host automation with setParamNow().
+    void adoptChanges() noexcept;
+    // Sets a value on the active graph at once, if it is that generation and the
+    // address exists: host automation in the block it arrives in. `value` is a
+    // plain value, already quantised. Returns false when it was not applied.
+    bool setParamNow(std::uint64_t generation, ParamAddress address, double value) noexcept;
+
     // Any frame count: blocks larger than the graph's maxBlockFrames are split.
     // Output channels the graph does not drive are cleared. Silence until a
     // graph is published.

@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +70,8 @@ public:
     const GraphDesc& graph() const noexcept { return graph_; }
     // Descriptor of a node of the current graph; nullptr when there is none.
     const NodeDescriptor* descriptorOf(const std::string& nodeId) const;
+    // Index of a node in the compiled graph (ParamAddress::nodeIndex); empty when there is none.
+    std::optional<std::uint32_t> nodeIndexOf(const std::string& nodeId) const;
     std::uint64_t generation() const noexcept { return generation_; }
     const PrepareSpec& spec() const noexcept { return spec_; }
     AssetStore* assets() const noexcept { return assets_; }

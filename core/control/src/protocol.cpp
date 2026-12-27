@@ -107,6 +107,12 @@ const NodeDescriptor* ControlPlane::descriptorOf(const std::string& nodeId) cons
     return node != nodes_.end() ? &node->descriptor : nullptr;
 }
 
+std::optional<std::uint32_t> ControlPlane::nodeIndexOf(const std::string& nodeId) const {
+    const auto node = std::find_if(nodes_.begin(), nodes_.end(), [&](const NodeInfo& n) { return n.id == nodeId; });
+    if (node == nodes_.end()) return std::nullopt;
+    return node->index;
+}
+
 double ControlPlane::setTempo(double bpm) {
     graph_.tempoBpm = std::clamp(bpm, kMinTempoBpm, kMaxTempoBpm);
     engine_.setTempo(graph_.tempoBpm);

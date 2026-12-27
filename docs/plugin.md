@@ -23,12 +23,24 @@ Built by `cmake --build --preset macos-arm64-release` into `build/macos-arm64-re
 - Every instance shares these folders: the last instance to save a rig or a block preset wins, as between two app windows. Files are written atomically, so a save never leaves a half-written file.
 - **Latency** is the graph's (oversampling, NAM resampling), reported to the DAW, which compensates it. When an edit changes it, the plugin asks the DAW to restart it so the new value is used.
 - **Offline render** (bounce): the engine knows when the DAW renders faster than real time.
+- **16 macros for automation**: the DAW sees 16 parameters, `Macro 1` … `Macro 16` (or the slot's name), 0–100 %. Each macro drives any number of block parameters, each over a range of its knob's travel (0..127, as in MIDI mappings; lo > hi inverts), and block bypasses (on from 50 %). Automation is applied at the exact sample offset inside the block where it arrives; the graph document, the editor's knobs and the saved state follow within a telemetry tick. Macros and their values are saved in the project. For now they are assigned with the `macro.set` protocol message (below): the assignment UI will come with the control-surface work.
+- **The DAW's tempo**: when the transport has one, tempo-synced parameters (delay times, modulation rates) follow it, and the editor shows it.
 - Any sample rate and block size the DAW chooses.
 
 Not there yet:
-- **Host parameters and automation**: the DAW sees no parameters. The plan is macro slots, mapped like MIDI (ADR-0001).
-- The tempo follows the editor's tempo, not the DAW's transport.
+- An editor panel to assign macros (planned with control-surface standards rather than a one-off panel).
 - Windows and Linux builds.
+
+## Macro messages (plugin only)
+
+| type | Fields | Effect |
+|---|---|---|
+| `macro.list` | | Replies `macros`. |
+| `macro.set` | `index` (0–15), optional `name` (at most 64 bytes, empty = `Macro <n>`), `targets`: at most 32 of `{ "node", "param", "range": [lo, hi] }` (range in 0..127, default [0, 127]) or `{ "node", "bypass": true }` | Replaces the slot. Targets need not be in the current graph: missing ones are ignored, so a macro survives a rig change and works again with the next rig that has the block. Errors: `bad_request`, `invalid_value`. Everyone receives `macros`; the DAW rescans the parameter names. |
+
+**`macros`** (also in the welcome sequence): `macros`, 16 entries `{ index, name, value (0..1), targets }`.
+
+In the state: `"macros": [ { "index", "name", "value", "targets" } ]`, only the slots in use. A state without `macros` (an older project) clears them.
 
 ## How it works
 
@@ -57,4 +69,4 @@ pluginval --strictness-level 5 --validate build/macos-arm64-release/plugin/Hepha
 auval -v aufx HpFx Hphs   # after copying the .component into ~/Library/Audio/Plug-Ins/Components
 ```
 
-When the plugin was first built, all three passed: clap-validator with no failures (the parameter tests are skipped, since there are no parameters yet), pluginval at strictness 5, and auval.
+When the plugin was first built, all three passed: clap-validator with no failures (33 passed, including the parameter and state-reproducibility tests), pluginval at strictness 5, and auval.

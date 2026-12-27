@@ -22,6 +22,7 @@ endif()
 add_library(hep_plugin_impl STATIC
     clap/hep_plugin.cpp
     clap/plugin_gui.cpp
+    clap/plugin_params.cpp
     clap/plugin_view.cpp
     clap/plugin_entry.cpp)
 if(APPLE)

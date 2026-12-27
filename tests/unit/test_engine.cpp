@@ -372,3 +372,26 @@ TEST(Engine, TempoComesFromTheGraphAndCanChangeLive) {
     engine.setTempo(5.0);
     EXPECT_DOUBLE_EQ(engine.tempo(), kMinTempoBpm);
 }
+
+// A plugin applies host automation on the audio thread, in the block it arrives in.
+TEST(Engine, ParamsSetOnTheAudioThreadApplyToTheActiveGraphOnly) {
+    Engine e;
+    auto graph = compile(gainStereo(0.0));
+    const auto addr = *graph->findParam("g", "gain_db");
+    const auto gen = e.publish(std::move(graph));
+    EXPECT_FALSE(e.setParamNow(gen, addr, -120.0)); // not adopted yet
+    e.adoptChanges();
+    EXPECT_TRUE(e.setParamNow(gen, addr, -120.0));
+    EXPECT_FALSE(e.setParamNow(gen + 1, addr, 0.0)); // another graph
+    EXPECT_FALSE(e.setParamNow(gen, ParamAddress{7, 0}, 0.0)); // no such node
+    {
+        test::AllocationGuard guard; // real-time: no allocation
+        EXPECT_TRUE(e.setParamNow(gen, addr, -120.0));
+        EXPECT_EQ(guard.count(), 0u);
+    }
+    Buffers ones(2, 2400);
+    for (auto& c : ones.data)
+        for (float& v : c) v = 1.0f;
+    const auto out = render(e, ones, 2, {32});
+    EXPECT_EQ(out.data[0].back(), 0.0f);
+}

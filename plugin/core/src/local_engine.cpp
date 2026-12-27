@@ -88,9 +88,13 @@ LocalEngine::LocalEngine(LocalEngineOptions options)
         midi_ = std::make_unique<control::MidiService>(*plane_, options_.midiFile);
         handler_->attachMidi(midi_.get(), rigs_.get());
     }
+    rebuildMacroTable();
 }
 
-LocalEngine::~LocalEngine() = default;
+LocalEngine::~LocalEngine() {
+    // The audio side has stopped (the host deactivated us before destroying).
+    freeMacroTables();
+}
 
 void LocalEngine::setListener(Listener listener) {
     std::lock_guard lock(listenerMutex_);
@@ -115,6 +119,7 @@ Outcome LocalEngine::activate(double sampleRate, std::uint32_t maxFrames) {
             const auto prepared = plane_->prepare(PrepareSpec{sampleRate, maxFrames});
             if (!prepared.ok) return {false, describe(prepared.errors)};
             if (midi_) midi_->graphChanged();
+            rebuildIfGraphChanged();
             host_->setStream(sampleRate, maxFrames);
             maxFrames_ = maxFrames;
             scratch_.assign(static_cast<std::size_t>(options_.inputs) * maxFrames, 0.0f);
@@ -131,11 +136,17 @@ Outcome LocalEngine::activate(double sampleRate, std::uint32_t maxFrames) {
 void LocalEngine::deactivate() { active_.store(false, std::memory_order_release); }
 
 std::string LocalEngine::saveState() {
-    std::lock_guard lock(mutex_);
+    std::vector<std::string> changed;
     nlohmann::json state;
-    state["format"] = kStateFormat;
-    state["version"] = kStateVersion;
-    state["graph"] = nlohmann::json::parse(control::graphToJson(plane_->graph(), -1));
+    {
+        std::lock_guard lock(mutex_);
+        syncMacros(changed); // the document holds what the host automated
+        state["format"] = kStateFormat;
+        state["version"] = kStateVersion;
+        state["graph"] = nlohmann::json::parse(control::graphToJson(plane_->graph(), -1));
+        macrosToState(state);
+    }
+    notify(changed);
     return state.dump();
 }
 
@@ -159,12 +170,17 @@ Outcome LocalEngine::loadState(std::string_view text) {
         std::vector<std::string> changed;
         {
             std::lock_guard lock(mutex_);
+            if (const auto error = macrosFromState(state, false); !error.empty()) return {false, "macros: " + error};
             const auto loaded = plane_->load(*parsed.graph);
             if (!loaded.ok) return {false, describe(loaded.errors)};
             if (midi_) midi_->graphChanged(); // mappings follow the new nodes, as after graph.load
-            changed = {handler_->graphMessage()};
+            macrosFromState(state, true);
+            macroDirty_ = 0; // the graph already holds what the macros did
+            rebuildMacroTable();
+            changed = {handler_->graphMessage(), macrosMessage()};
         }
         notify(changed);
+        macrosChangedNow();
         return {true, {}};
     } catch (const std::exception& e) {
         return {false, e.what()};
@@ -175,16 +191,48 @@ std::uint32_t LocalEngine::latencySamples() const { return engine_->latencySampl
 
 std::vector<std::string> LocalEngine::welcome() {
     std::lock_guard lock(mutex_);
-    return handler_->welcome();
+    auto messages = handler_->welcome();
+    messages.push_back(macrosMessage());
+    return messages;
 }
 
+namespace {
+// Only macro.* messages are parsed twice; an asset upload is never looked into.
+bool isMacroMessage(std::string_view message) {
+    constexpr std::size_t kHead = 256;
+    return message.substr(0, kHead).find("\"macro.") != std::string_view::npos;
+}
+} // namespace
+
 control::ProtocolHandler::Outgoing LocalEngine::handle(std::string_view message) {
-    std::lock_guard lock(mutex_);
-    return handler_->handle(message);
+    control::ProtocolHandler::Outgoing out;
+    bool macros = false;
+    {
+        std::lock_guard lock(mutex_);
+        if (isMacroMessage(message)) {
+            const auto type = nlohmann::json::parse(message, nullptr, false);
+            macros = type.is_object() && type.value("type", "").rfind("macro.", 0) == 0;
+        }
+        out = macros ? handleMacro(message) : handler_->handle(message);
+        rebuildIfGraphChanged(); // graph.load, rig.load...
+    }
+    if (macros && !out.broadcast.empty()) macrosChangedNow();
+    return out;
 }
 
 std::string LocalEngine::telemetry(double nowMs) {
-    std::lock_guard lock(mutex_);
+    std::vector<std::string> changed;
+    std::string message;
+    {
+        std::lock_guard lock(mutex_);
+        syncMacros(changed);
+        message = telemetryLocked(nowMs);
+    }
+    notify(changed);
+    return message;
+}
+
+std::string LocalEngine::telemetryLocked(double nowMs) {
     engine_->collectGarbage();
     const auto info = host_->info();
     control::HostStatus status;
@@ -205,6 +253,7 @@ void LocalEngine::process(const float* const* inputs, std::uint32_t numInputs, f
         return;
     }
     const auto started = std::chrono::steady_clock::now();
+    beginBlock();
     for (std::uint32_t offset = 0; offset < frames; offset += maxFrames_) {
         processChunk(inputs, numInputs, outputs, numOutputs, offset, std::min(maxFrames_, frames - offset), offline);
     }

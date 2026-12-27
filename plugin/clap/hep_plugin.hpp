@@ -48,6 +48,15 @@ private:
     std::uint32_t latency();
     bool setRenderMode(clap_plugin_render_mode mode);
 
+    // Host parameters: the macro slots (plugin_params.cpp).
+    static const void* paramsExtension();
+    bool paramInfo(std::uint32_t index, clap_param_info_t* info);
+    void applyEvent(const clap_event_header_t* event);
+    void flush(const clap_input_events_t* in);
+    void onMacrosChanged();
+    void rescanParams();
+    void runAudio(const clap_process_t* process, std::uint32_t from, std::uint32_t to);
+
     // The window (plugin_gui.cpp).
     static const void* guiExtension();
     bool guiCreate();
@@ -67,6 +76,7 @@ private:
     std::atomic<std::uint32_t> reportedLatency_{0};
     std::uint32_t restartRequestedFor_ = 0; // main thread: the latency a restart was already asked for
     std::atomic<bool> latencyCallbackPending_{false};
+    std::atomic<bool> macrosChangedPending_{false};
     std::atomic<std::uint32_t> restartAskedAudio_{0}; // audio thread: the latency it already woke the main thread for
     bool active_ = false; // main thread
     std::uint32_t guiWidth_ = 1280;

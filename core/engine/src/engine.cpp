@@ -114,6 +114,20 @@ void Engine::adoptPendingGraph() noexcept {
     swaps_.fetch_add(1, std::memory_order_relaxed);
 }
 
+void Engine::adoptChanges() noexcept {
+    adoptPendingGraph();
+    applyParamChanges();
+}
+
+bool Engine::setParamNow(std::uint64_t generation, ParamAddress address, double value) noexcept {
+    if (active_ == nullptr || active_->generation_ != generation || address.nodeIndex >= active_->nodeCount() ||
+        !std::isfinite(value)) {
+        return false;
+    }
+    active_->setParam(address, value);
+    return true;
+}
+
 void Engine::applyParamChanges() noexcept {
     const std::uint64_t current = active_ != nullptr ? active_->generation_ : 0;
     while (const ParamChange* change = params_.front()) {

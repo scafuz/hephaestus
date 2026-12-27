@@ -7,6 +7,8 @@
 #include "hep/control/block_presets.hpp"
 #include "hep/control/midi_service.hpp"
 
+#include <algorithm>
+#include <array>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -116,6 +118,7 @@ bool HepPlugin::init() {
     options.hostName = host_ && host_->name ? host_->name : "DAW";
     try {
         engine_ = std::make_unique<LocalEngine>(std::move(options));
+        engine_->setMacrosChanged([this] { onMacrosChanged(); });
         return true;
     } catch (const std::exception& e) {
         std::cerr << "hephaestus: cannot start the engine: " << e.what() << "\n";
@@ -145,14 +148,41 @@ void HepPlugin::deactivate() {
     engine_->deactivate();
 }
 
-clap_process_status HepPlugin::process(const clap_process_t* p) {
-    const bool hasIn = p->audio_inputs_count > 0 && p->audio_inputs[0].data32 != nullptr;
-    const bool hasOut = p->audio_outputs_count > 0 && p->audio_outputs[0].data32 != nullptr;
-    if (!hasOut) return CLAP_PROCESS_CONTINUE;
+// Frames [from, to) of the block.
+void HepPlugin::runAudio(const clap_process_t* p, std::uint32_t from, std::uint32_t to) {
+    if (to <= from || p->audio_outputs_count == 0 || p->audio_outputs[0].data32 == nullptr) return;
     const auto& out = p->audio_outputs[0];
-    const float* const* in = hasIn ? p->audio_inputs[0].data32 : nullptr;
-    const std::uint32_t nIn = hasIn ? p->audio_inputs[0].channel_count : 0;
-    engine_->process(in, nIn, out.data32, out.channel_count, p->frames_count, offline_.load(std::memory_order_relaxed));
+    const bool hasIn = p->audio_inputs_count > 0 && p->audio_inputs[0].data32 != nullptr;
+    const std::uint32_t nIn = hasIn ? std::min(p->audio_inputs[0].channel_count, kMaxPluginChannels) : 0;
+    const std::uint32_t nOut = std::min(out.channel_count, kMaxPluginChannels);
+    std::array<const float*, kMaxPluginChannels> in{};
+    std::array<float*, kMaxPluginChannels> outs{};
+    for (std::uint32_t c = 0; c < nIn; ++c) {
+        const float* ch = p->audio_inputs[0].data32[c];
+        in[c] = ch != nullptr ? ch + from : nullptr;
+    }
+    for (std::uint32_t c = 0; c < nOut; ++c) outs[c] = out.data32[c] != nullptr ? out.data32[c] + from : nullptr;
+    engine_->process(in.data(), nIn, outs.data(), nOut, to - from, offline_.load(std::memory_order_relaxed));
+}
+
+clap_process_status HepPlugin::process(const clap_process_t* p) {
+    engine_->beginBlock();
+    if (p->transport != nullptr && (p->transport->flags & CLAP_TRANSPORT_HAS_TEMPO)) {
+        engine_->setHostTempo(p->transport->tempo);
+    }
+    // Automation lands where it belongs in the block: the audio runs up to each event.
+    std::uint32_t cursor = 0;
+    const std::uint32_t count = p->in_events != nullptr ? p->in_events->size(p->in_events) : 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const clap_event_header_t* event = p->in_events->get(p->in_events, i);
+        const std::uint32_t at = std::min(event->time, p->frames_count);
+        if (at > cursor) {
+            runAudio(p, cursor, at);
+            cursor = at;
+        }
+        applyEvent(event);
+    }
+    runAudio(p, cursor, p->frames_count);
 
     // A graph edited from the window may change the latency: the host must restart us to learn it.
     // Asked once per change (the main thread compares with what it already requested).
@@ -168,6 +198,7 @@ clap_process_status HepPlugin::process(const clap_process_t* p) {
 void HepPlugin::onMainThread() {
     latencyCallbackPending_ = false;
     requestRestartIfLatencyChanged();
+    rescanParams();
 }
 
 // Once per new latency: a host that defers or ignores the restart is not asked again and again.
@@ -235,6 +266,7 @@ const void* HepPlugin::extension(const char* id) {
     if (name == CLAP_EXT_LATENCY) return &latency;
     if (name == CLAP_EXT_RENDER) return &render;
     if (name == CLAP_EXT_GUI) return guiExtension();
+    if (name == CLAP_EXT_PARAMS) return paramsExtension();
     return nullptr;
 }
 
