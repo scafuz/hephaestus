@@ -47,6 +47,7 @@ elseif(WIN32)
     add_subdirectory(backends/wasapi)
 endif()
 add_subdirectory(backends/asio)
+add_subdirectory(backends/alsa)
 add_subdirectory(backends/audio_systems)
 add_subdirectory(backends/midi)
 
