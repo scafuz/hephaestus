@@ -148,6 +148,10 @@ The Free Pi does **not** act as a USB audio interface: it reaches a computer ove
 
 **P3 can start before the Pi arrives.** The local plugin needs no hardware at all, and the remote mode talks to any engine host, so it can be tested on the Mac against `dsp-cli serve`. The ALSA backend can also be written and unit-tested in the Linux CI with a fake PCM; only its real test needs the HAT.
 
+## Progress
+
+- **P3a, first step (2026-12-27)**: CLAP, VST3 and AUv2 on macOS with the engine in process, stereo insert, the state in the DAW project, latency reported, the RIG editor in the plugin window, the rig library shared with the RIG app. clap-validator, pluginval (strictness 5) and auval pass. The window talks to its engine over a loopback WebSocket with its own token, as the desktop apps do, instead of a WebView bridge: the editor runs unchanged, and the remote mode will point the same window at a unit. Still to do in P3a: host parameters (macro slots), the DAW's tempo, Windows. See [docs/plugin.md](../plugin.md).
+
 ## Risks
 
 - **HAT driver on the Pi 5**: the 8×8 board depends on the Pi 5 multichannel audio lines and the vendor's overlay (spec §2.1). P0 checks this before any code.

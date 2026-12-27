@@ -93,6 +93,20 @@ if(HEP_BUILD_APPS)
     target_include_directories(hep_choc SYSTEM INTERFACE "${choc_SOURCE_DIR}")
 endif()
 
+if(HEP_BUILD_PLUGIN)
+    # clap-wrapper — MIT — the plugin as CLAP, VST3 and AUv2 from one CLAP code base
+    # (ADR-0001). It downloads, at the tags it pins: CLAP (MIT), the VST3 SDK
+    # (MIT since 3.8) and the AudioUnitSDK (Apache-2.0). No standalone, no AAX.
+    FetchContent_Declare(clap_wrapper
+        URL https://github.com/free-audio/clap-wrapper/archive/refs/tags/v0.18.0.tar.gz
+        URL_HASH SHA256=24bae598b519129869c530f8e3222e0cc8363382379da0716d3c3b81a3f74216
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SYSTEM)
+    set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES TRUE CACHE BOOL "" FORCE)
+    set(CLAP_WRAPPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(clap_wrapper)
+endif()
+
 if(WIN32 AND HEP_ASIO)
     # Steinberg ASIO SDK 2.3.5 — proprietary Steinberg ASIO license (not GPL) —
     # ASIO backend. Fetched, never committed or redistributed as source; a

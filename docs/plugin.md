@@ -1,0 +1,60 @@
+# The plugin (CLAP, VST3, AU)
+
+Hephaestus inside a DAW: the same engine and the same editor as the RIG app, on the DAW's track. This is the **local** mode of [ADR-0006](adr/0006-hardware-editions-network-plugin.md) §5: the engine runs inside the plugin, on the computer. The **remote** mode, where the audio goes to a Hephaestus unit over Ethernet, comes later.
+
+## Formats and installation
+
+One code base, three bundles (macOS for now):
+
+| Format | Bundle | Install in |
+|---|---|---|
+| CLAP | `Hephaestus.clap` | `~/Library/Audio/Plug-Ins/CLAP` |
+| VST3 | `Hephaestus.vst3` | `~/Library/Audio/Plug-Ins/VST3` |
+| AUv2 | `Hephaestus.component` | `~/Library/Audio/Plug-Ins/Components` |
+
+Built by `cmake --build --preset macos-arm64-release` into `build/macos-arm64-release/plugin/`. The bundles are not signed yet: a DAW on another Mac needs them signed and notarised (an Apple Developer ID).
+
+## What it does
+
+- **Stereo in, stereo out**, as an insert effect. The graph's input 1 is the track's left channel, input 2 the right one. The start graph is the guitar rig (`configs/graphs/guitar-rig.json`): mono guitar on the left input, stereo out.
+- **The editor is the RIG app's**, in the plugin window, resizable. It shows `PLUGIN` and the DAW's name in the status bar. The Audio and MIDI buttons are hidden: the DAW owns the audio device and the MIDI ports.
+- **The state saved in the DAW project is the graph** (`{"format": "hephaestus.plugin", "version": 1, "graph": {…}}`), live parameter values included. IRs and NAM models are saved by hash: they must be in the library of the computer that opens the project.
+- **The same library as the apps**: IRs and NAM models, block presets, and the rig library of the RIG app. A rig saved in the app opens in the DAW, and one saved from the plugin appears in the app. The 101 factory rigs come with the plugin.
+- Every instance shares these folders: the last instance to save a rig or a block preset wins, as between two app windows. Files are written atomically, so a save never leaves a half-written file.
+- **Latency** is the graph's (oversampling, NAM resampling), reported to the DAW, which compensates it. When an edit changes it, the plugin asks the DAW to restart it so the new value is used.
+- **Offline render** (bounce): the engine knows when the DAW renders faster than real time.
+- Any sample rate and block size the DAW chooses.
+
+Not there yet:
+- **Host parameters and automation**: the DAW sees no parameters. The plan is macro slots, mapped like MIDI (ADR-0001).
+- The tempo follows the editor's tempo, not the DAW's transport.
+- Windows and Linux builds.
+
+## How it works
+
+```
+DAW ── process() ──▶ HepPlugin (CLAP; VST3/AU via clap-wrapper)
+                        │
+                        ▼
+                     LocalEngine ── Engine (the same as the apps)
+                        ▲
+   plugin window ── WebView (choc) ── ws://127.0.0.1:<port>/?token=… ── EditorServer
+```
+
+- `plugin/core` (`hep_plugin_core`): `LocalEngine`, the engine without a device. It runs the DAW's blocks (copying the inputs first, since hosts process in place), saves and restores the state, and reports latency. It is independent of any plugin format and covered by `tests/unit/test_plugin_engine.cpp`.
+- `plugin/editor` (`hep_plugin_editor`): `EditorServer`, the loopback WebSocket of the window, with a new token each time the window opens, the same rules as `dsp-cli serve` ([protocol](protocol/ui-engine-v1.md)). It runs only while the window is open. Tests: `tests/unit/test_plugin_editor_server.cpp`.
+- `plugin/clap`: the CLAP plugin and its window. `make_clapfirst_plugins` (clap-wrapper) builds the CLAP, VST3 and AUv2 bundles around it, and the build copies the editor's files into each bundle's `Contents/Resources`.
+
+## Development
+
+`plugin-editor-dev <graph.json>` runs the plugin's engine and editor server without a DAW, and prints the editor's address. Open it in a browser from a static server on `ui/`, for example `cd ui && python3 -m http.server 8811`, then `http://127.0.0.1:8811/editor/index.html?ws=…&token=…`.
+
+Validating the bundles (the tools are downloaded by hand and are not part of the build):
+
+```sh
+clap-validator validate build/macos-arm64-release/plugin/Hephaestus.clap
+pluginval --strictness-level 5 --validate build/macos-arm64-release/plugin/Hephaestus.vst3
+auval -v aufx HpFx Hphs   # after copying the .component into ~/Library/Audio/Plug-Ins/Components
+```
+
+When the plugin was first built, all three passed: clap-validator with no failures (the parameter tests are skipped, since there are no parameters yet), pluginval at strictness 5, and auval.

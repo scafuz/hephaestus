@@ -73,6 +73,7 @@ release; until then it builds from source (below).
 - 101 factory rigs
 - MIDI foot controllers: learn, bypass, any parameter, program change → rig, tap tempo ([docs/midi.md](docs/midi.md))
 - **Hephaestus LIVE**: a mixing console for shows on the same engine: a console you build for your interface (up to 48 channels with gate, compressor, EQ and chosen inserts, subgroups, FX and aux buses), sends on fader, snapshots with GO, a mix matrix with alignment delays ([docs/live.md](docs/live.md))
+- **Plugin** (macOS, built from source for now): CLAP, VST3 and AU with the RIG editor in the plugin window, the state saved in the DAW project and the same rig library as the app ([docs/plugin.md](docs/plugin.md))
 - Offline deterministic rendering
 - Web editor connected to local DSP engine
 

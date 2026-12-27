@@ -1,6 +1,6 @@
 # UI ↔ engine protocol, version 1
 
-A single protocol for every surface: Mac app, plugin (WebView), device (display and phone via `dspd`), development console. Text JSON messages. Today the transport is a local WebSocket (`dsp-cli serve`); in the plugin it will be the WebView bridge, with the same messages.
+A single protocol for every surface: Mac app, plugin (WebView), device (display and phone via `dspd`), development console. Text JSON messages. The transport is a local WebSocket: `dsp-cli serve`, the desktop apps, and the plugin window, where each plugin instance has its own loopback server with its own token.
 
 Code: `core/control/include/hep/control/protocol.hpp` (handler, no networking), `ui/lib/hep-client.js` (JS client), `ui/dev/index.html` (reference console, generated panels), `ui/editor/` (editor from the design: edits the graph with `graph.load`).
 
@@ -72,7 +72,7 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 
 ### Server → client
 
-**`hello`**: `protocol`, `server`, `mode` (`live`, `play` with inputs from a file, or `sim`), `device`, `sampleRate`, `bufferFrames`. It is resent, together with `setup` and `graph`, every time the stream changes: because of `device.select`, or because the device was unplugged (falls back to the simulation) or changed rate (which is followed).
+**`hello`**: `protocol`, `server`, `mode` (`live`, `play` with inputs from a file, `sim`, or `plugin` inside a DAW, where `device` is the DAW's name and `device.select` answers `unsupported`, see [docs/plugin.md](../plugin.md)), `device`, `sampleRate`, `bufferFrames`. It is resent, together with `setup` and `graph`, every time the stream changes: because of `device.select`, or because the device was unplugged (falls back to the simulation) or changed rate (which is followed).
 
 **`assets`**: `assets[]`, the files in the store: `id` (`sha256:…`), `kind` (`ir` or `nam`), `name`, `bytes`, `sampleRate`, for IRs `channels` and `seconds`, for NAMs `metadata` (`architecture`, `version`, `name`, `modeled_by`, `gear_make`, `gear_model`, `gear_type`, `tone_type`, `loudness`, `gain`, `input_level_dbu`, `output_level_dbu`, when present). Arrives in the welcome sequence and after every import.
 

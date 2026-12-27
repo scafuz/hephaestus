@@ -1,0 +1,241 @@
+#include "hep_plugin.hpp"
+
+#include "editor_server.hpp"
+#include "plugin_view.hpp"
+
+#include "hep/control/asset_store.hpp"
+#include "hep/control/block_presets.hpp"
+#include "hep/control/midi_service.hpp"
+
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+namespace hep::plugin {
+namespace {
+
+constexpr const char* kStartGraph = "guitar-rig.json";
+constexpr std::size_t kMaxStateBytes = 16 * 1024 * 1024; // a graph with a 2 MiB "ui" fits many times
+// Used when the bundle lost its graphs folder: stereo through a gain block.
+constexpr const char* kFallbackGraph = R"({
+  "version": 1, "io": { "inputs": 2, "outputs": 2 },
+  "nodes": [ { "id": "gain", "type": "hep.gain" } ],
+  "connections": [ { "from": "in:0", "to": "gain:0" }, { "from": "in:1", "to": "gain:1" },
+                   { "from": "gain:0", "to": "out:0" }, { "from": "gain:1", "to": "out:1" } ]
+})";
+
+const char* const kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_MULTI_EFFECTS,
+                                 CLAP_PLUGIN_FEATURE_DISTORTION, CLAP_PLUGIN_FEATURE_STEREO, nullptr};
+
+const clap_plugin_descriptor_t kDescriptor = {
+    CLAP_VERSION_INIT,
+    "io.github.scafuz.hephaestus",
+    "Hephaestus",
+    "Hephaestus",
+    "https://github.com/scafuz/hephaestus",
+    "",
+    "",
+    "0.1.0",
+    "Multi-effect for guitar and bass: amps, NAM, IRs and effects on a graph",
+    kFeatures,
+};
+
+std::string readFile(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return {};
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+HepPlugin* self(const clap_plugin_t* p) { return static_cast<HepPlugin*>(p->plugin_data); }
+
+// Nothing may throw into the host: an exception there ends the DAW.
+template <typename F>
+bool guarded(const char* what, F&& f) noexcept {
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        std::cerr << "hephaestus: " << what << " failed: " << e.what() << "\n";
+    } catch (...) {
+        std::cerr << "hephaestus: " << what << " failed\n";
+    }
+    return false;
+}
+
+// --- audio ports: stereo in, stereo out, processed in place when the host likes ---
+std::uint32_t portsCount(const clap_plugin_t*, bool) { return 1; }
+bool portsGet(const clap_plugin_t*, std::uint32_t index, bool isInput, clap_audio_port_info_t* info) {
+    if (index != 0) return false;
+    info->id = isInput ? 0 : 1;
+    std::snprintf(info->name, sizeof(info->name), "%s", isInput ? "Input" : "Output");
+    info->flags = CLAP_AUDIO_PORT_IS_MAIN;
+    info->channel_count = 2;
+    info->port_type = CLAP_PORT_STEREO;
+    info->in_place_pair = isInput ? 1 : 0;
+    return true;
+}
+const clap_plugin_audio_ports_t kAudioPorts = {portsCount, portsGet};
+
+} // namespace
+
+const clap_plugin_descriptor_t* HepPlugin::descriptor() { return &kDescriptor; }
+
+HepPlugin::HepPlugin(const clap_host_t* host, std::filesystem::path resources)
+    : host_(host), resources_(std::move(resources)) {
+    plugin_.desc = &kDescriptor;
+    plugin_.plugin_data = this;
+    plugin_.init = [](const clap_plugin_t* p) { return self(p)->init(); };
+    plugin_.destroy = [](const clap_plugin_t* p) { delete self(p); };
+    plugin_.activate = [](const clap_plugin_t* p, double rate, std::uint32_t minFrames, std::uint32_t maxFrames) {
+        return guarded("activate", [&] { return self(p)->activate(rate, minFrames, maxFrames); });
+    };
+    plugin_.deactivate = [](const clap_plugin_t* p) { self(p)->deactivate(); };
+    plugin_.start_processing = [](const clap_plugin_t*) { return true; };
+    plugin_.stop_processing = [](const clap_plugin_t*) {};
+    plugin_.reset = [](const clap_plugin_t*) {};
+    plugin_.process = [](const clap_plugin_t* p, const clap_process_t* proc) { return self(p)->process(proc); };
+    plugin_.get_extension = [](const clap_plugin_t* p, const char* id) { return self(p)->extension(id); };
+    plugin_.on_main_thread = [](const clap_plugin_t* p) { self(p)->onMainThread(); };
+}
+
+HepPlugin::~HepPlugin() {
+    guiDestroy();
+    if (engine_) engine_->deactivate();
+}
+
+bool HepPlugin::init() {
+    LocalEngineOptions options;
+    options.initialGraphJson = readFile(resources_ / "graphs" / kStartGraph);
+    if (options.initialGraphJson.empty()) options.initialGraphJson = kFallbackGraph;
+    // The user's library, shared with the desktop apps: the same IRs, NAM models and presets.
+    options.assetsDir = control::AssetStore::defaultDirectory();
+    options.presetsDir = control::BlockPresetStore::defaultDirectory();
+    // The RIG app's rig library: a rig saved there opens in the DAW, and the other way round.
+    options.rigsDir = control::BlockPresetStore::defaultDirectory().parent_path() / "rigs";
+    options.midiFile = control::MidiService::defaultFile().parent_path() / "plugin-midi.json";
+    options.hostName = host_ && host_->name ? host_->name : "DAW";
+    try {
+        engine_ = std::make_unique<LocalEngine>(std::move(options));
+        return true;
+    } catch (const std::exception& e) {
+        std::cerr << "hephaestus: cannot start the engine: " << e.what() << "\n";
+        return false;
+    }
+}
+
+bool HepPlugin::activate(double sampleRate, std::uint32_t, std::uint32_t maxFrames) {
+    const auto outcome = engine_->activate(sampleRate, maxFrames);
+    if (!outcome.ok) {
+        std::cerr << "hephaestus: cannot run at " << sampleRate << " Hz: " << outcome.message << "\n";
+        return false;
+    }
+    active_ = true;
+    const std::uint32_t latency = engine_->latencySamples();
+    restartRequestedFor_ = latency;
+    if (latency != reportedLatency_.exchange(latency)) {
+        // The host asks for it again; allowed while being activated.
+        const auto* ext = static_cast<const clap_host_latency_t*>(host_->get_extension(host_, CLAP_EXT_LATENCY));
+        if (ext && ext->changed) ext->changed(host_);
+    }
+    return true;
+}
+
+void HepPlugin::deactivate() {
+    active_ = false;
+    engine_->deactivate();
+}
+
+clap_process_status HepPlugin::process(const clap_process_t* p) {
+    const bool hasIn = p->audio_inputs_count > 0 && p->audio_inputs[0].data32 != nullptr;
+    const bool hasOut = p->audio_outputs_count > 0 && p->audio_outputs[0].data32 != nullptr;
+    if (!hasOut) return CLAP_PROCESS_CONTINUE;
+    const auto& out = p->audio_outputs[0];
+    const float* const* in = hasIn ? p->audio_inputs[0].data32 : nullptr;
+    const std::uint32_t nIn = hasIn ? p->audio_inputs[0].channel_count : 0;
+    engine_->process(in, nIn, out.data32, out.channel_count, p->frames_count, offline_.load(std::memory_order_relaxed));
+
+    // A graph edited from the window may change the latency: the host must restart us to learn it.
+    // Asked once per change (the main thread compares with what it already requested).
+    const std::uint32_t latency = engine_->latencySamples();
+    if (latency != reportedLatency_.load(std::memory_order_relaxed) &&
+        latency != restartAskedAudio_.load(std::memory_order_relaxed) && !latencyCallbackPending_.exchange(true)) {
+        restartAskedAudio_.store(latency, std::memory_order_relaxed);
+        host_->request_callback(host_);
+    }
+    return CLAP_PROCESS_CONTINUE;
+}
+
+void HepPlugin::onMainThread() {
+    latencyCallbackPending_ = false;
+    requestRestartIfLatencyChanged();
+}
+
+// Once per new latency: a host that defers or ignores the restart is not asked again and again.
+void HepPlugin::requestRestartIfLatencyChanged() {
+    const std::uint32_t latency = engine_->latencySamples();
+    if (!active_ || latency == reportedLatency_.load() || latency == restartRequestedFor_) return;
+    restartRequestedFor_ = latency;
+    host_->request_restart(host_);
+}
+
+bool HepPlugin::saveState(const clap_ostream_t* stream) {
+    const std::string state = engine_->saveState();
+    std::size_t written = 0;
+    while (written < state.size()) {
+        const auto n = stream->write(stream, state.data() + written, state.size() - written);
+        if (n <= 0) return false;
+        written += static_cast<std::size_t>(n);
+    }
+    return true;
+}
+
+bool HepPlugin::loadState(const clap_istream_t* stream) {
+    std::string state;
+    std::vector<char> chunk(64 * 1024);
+    while (true) {
+        const auto n = stream->read(stream, chunk.data(), chunk.size());
+        if (n < 0) return false;
+        if (n == 0) break;
+        state.append(chunk.data(), static_cast<std::size_t>(n));
+        if (state.size() > kMaxStateBytes) return false;
+    }
+    const auto outcome = engine_->loadState(state);
+    if (!outcome.ok) {
+        std::cerr << "hephaestus: cannot restore the saved state: " << outcome.message << "\n";
+        return false;
+    }
+    requestRestartIfLatencyChanged(); // main thread: no need to wait for the first block
+    return true;
+}
+
+std::uint32_t HepPlugin::latency() {
+    const std::uint32_t latency = engine_->latencySamples();
+    reportedLatency_ = latency;
+    return latency;
+}
+
+bool HepPlugin::setRenderMode(clap_plugin_render_mode mode) {
+    offline_ = mode == CLAP_RENDER_OFFLINE;
+    return true;
+}
+
+const void* HepPlugin::extension(const char* id) {
+    static const clap_plugin_state_t state = {
+        [](const clap_plugin_t* p, const clap_ostream_t* s) { return guarded("state.save", [&] { return self(p)->saveState(s); }); },
+        [](const clap_plugin_t* p, const clap_istream_t* s) { return guarded("state.load", [&] { return self(p)->loadState(s); }); },
+    };
+    static const clap_plugin_latency_t latency = {[](const clap_plugin_t* p) { return self(p)->latency(); }};
+    static const clap_plugin_render_t render = {
+        [](const clap_plugin_t*) { return false; },
+        [](const clap_plugin_t* p, clap_plugin_render_mode mode) { return self(p)->setRenderMode(mode); },
+    };
+    const std::string_view name(id);
+    if (name == CLAP_EXT_AUDIO_PORTS) return &kAudioPorts;
+    if (name == CLAP_EXT_STATE) return &state;
+    if (name == CLAP_EXT_LATENCY) return &latency;
+    if (name == CLAP_EXT_RENDER) return &render;
+    if (name == CLAP_EXT_GUI) return guiExtension();
+    return nullptr;
+}
+
+} // namespace hep::plugin

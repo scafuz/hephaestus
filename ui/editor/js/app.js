@@ -399,8 +399,11 @@
     .on('open', () => { $('conn-dot').classList.add('on'); $('st-conn').lastChild.textContent = t('status.connected'); })
     .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn').lastChild.textContent = t('status.disconnected'); })
     .on('hello', (h) => {
-      $('st-mode').textContent = t(h.mode === 'sim' ? 'status.sim' : 'status.live');
+      $('st-mode').textContent = t(h.mode === 'sim' ? 'status.sim' : h.mode === 'plugin' ? 'status.plugin' : 'status.live');
       $('st-device').textContent = h.mode === 'sim' ? t('audio.simulation') : (h.device || '—');
+      // Inside a DAW the host owns the audio device and the MIDI ports.
+      $('btn-audio').hidden = h.mode === 'plugin';
+      $('btn-midi').hidden = h.mode === 'plugin';
       audio.onStream();
     })
     .on('catalog', () => { renderLibrary(); renderGraph(); })

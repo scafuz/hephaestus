@@ -22,6 +22,7 @@
         disconnected: 'disconnesso',
         sim: 'SIMULAZIONE',
         live: 'LIVE',
+        plugin: 'PLUGIN',
         block: '{frames} fr · {ms} ms',
         latency: 'Latenza {samples} smp',
       },

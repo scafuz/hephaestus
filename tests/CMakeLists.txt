@@ -66,9 +66,10 @@ add_executable(hep_tests
     unit/test_sample_format.cpp
     unit/test_capture_fifo.cpp
     unit/test_asio_logic.cpp
+    unit/test_plugin_engine.cpp
 )
 target_link_libraries(hep_tests PRIVATE
-    hep::engine hep::audio hep::audio_systems hep::asio_logic hep::desktop_support hep::midi hep::midi_io hep::control hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
+    hep::engine hep::audio hep::audio_systems hep::asio_logic hep::desktop_support hep::midi hep::midi_io hep::control hep::plugin_core hep::offline hep::dsp_nam hep_nam_core nlohmann_json::nlohmann_json
     GTest::gtest_main hep::compile_options)
 # GCC 13 at -O3 reports null dereferences inside inlined GoogleTest and
 # libstdc++ stream code (false positives); the product code keeps the warning.
@@ -80,5 +81,10 @@ target_compile_definitions(hep_tests PRIVATE
     HEP_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}/tmp"
     HEP_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tmp")
+
+if(TARGET hep_plugin_editor)
+    target_sources(hep_tests PRIVATE unit/test_plugin_editor_server.cpp)
+    target_link_libraries(hep_tests PRIVATE hep::plugin_editor)
+endif()
 
 gtest_discover_tests(hep_tests DISCOVERY_MODE PRE_TEST)
