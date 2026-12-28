@@ -14,7 +14,7 @@ One code base, three bundles per plugin (macOS for now; the Windows CLAP and VST
 
 The VST3 SDK is MIT-licensed since 3.8 (clap-wrapper pins 3.8.0): no agreement with Steinberg is needed to build or distribute the VST3 plugins. ASIO is another matter: it concerns only the desktop apps on Windows, never the plugins (the DAW owns the audio device).
 
-The LIVE plugin opens the LIVE page and the `live-start.json` graph, and uses the LIVE app's show library (`shows`) and its own MIDI file (`plugin-live-midi.json`).
+The releases ship only the RIG plugin. The LIVE plugin builds and works (in GarageBand too), but a console inside a DAW's mixer has little use: it stays experimental, built from source. The LIVE plugin opens the LIVE page and the `live-start.json` graph, and uses the LIVE app's show library (`shows`) and its own MIDI file (`plugin-live-midi.json`).
 
 Built by `cmake --build --preset macos-arm64-release` into `build/macos-arm64-release/plugin/`. The bundles are not signed yet: a DAW on another Mac needs them signed and notarised (an Apple Developer ID).
 

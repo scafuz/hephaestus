@@ -112,9 +112,10 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          # Both plugins (Hephaestus, Hephaestus LIVE) as CLAP, VST3 and AUv2, unsigned for now.
+          # The RIG plugin as CLAP, VST3 and AUv2, unsigned for now. The LIVE plugin is built
+          # but not released: a console inside a DAW's mixer has little use (docs/plugin.md).
           cd build/macos-arm64-release/plugin
-          zip -qry "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugins-macos-$VERSION.zip" *.clap *.vst3 *.component
+          zip -qry "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugin-macos-$VERSION.zip" Hephaestus.clap Hephaestus.vst3 Hephaestus.component
 
       - uses: actions/upload-artifact@v4
         with:
@@ -173,9 +174,10 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          # Both plugins as CLAP and VST3; the .clap files read the Resources folder next to them.
+          # The RIG plugin as CLAP and VST3 (the LIVE plugin is not released); the .clap reads
+          # the Resources folder next to it, the .vst3 carries its own.
           cd build/windows-x64-release/plugin
-          7z a "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugins-windows-$VERSION.zip" *.clap *.vst3 Resources
+          7z a "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugin-windows-$VERSION.zip" Hephaestus.clap Hephaestus.vst3 Resources
 
       - uses: actions/upload-artifact@v4
         with:

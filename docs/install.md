@@ -45,6 +45,30 @@ Works on Windows 10 (version 1809 or later) and Windows 11, 64-bit.
 
 An alpha build may ship without ASIO while its license is being finalised; the release notes say so.
 
+## Plugin
+
+The RIG as a plugin in your DAW (GarageBand, Logic, Reaper, Ableton Live, Cubase, Bitwig…), from the `Hephaestus-plugin-….zip` in [Releases](https://github.com/scafuz/hephaestus/releases). The DAW owns the audio interface: the plugin needs no audio setup of its own.
+
+**macOS** (Apple Silicon): unzip, then copy each bundle into its folder (Finder: **Go → Go to Folder…**):
+
+| File | Folder |
+|---|---|
+| `Hephaestus.component` (AU: GarageBand, Logic) | `~/Library/Audio/Plug-Ins/Components` |
+| `Hephaestus.vst3` | `~/Library/Audio/Plug-Ins/VST3` |
+| `Hephaestus.clap` | `~/Library/Audio/Plug-Ins/CLAP` |
+
+The plugin is not signed yet, so macOS blocks a downloaded copy. Once, in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Hephaestus.component ~/Library/Audio/Plug-Ins/VST3/Hephaestus.vst3 ~/Library/Audio/Plug-Ins/CLAP/Hephaestus.clap
+```
+
+Then restart the DAW. In GarageBand: a track's **Plug-ins → Audio Units → Hephaestus**.
+
+**Windows**: unzip, then copy `Hephaestus.vst3` into `C:\Program Files\Common Files\VST3`, and `Hephaestus.clap` **with the `Resources` folder next to it** into `C:\Program Files\Common Files\CLAP` (both need administrator rights). Rescan the plugins in the DAW.
+
+The plugin has four stereo inputs and outputs: the main one is the track; the others let a rig take more cables or send its outputs to other tracks ([plugin guide](plugin.md)).
+
 ## Uninstall
 
 - **macOS:** drag **Hephaestus** from Applications to the Trash. Your presets, rigs and imported cabinets stay in `~/Library/Application Support/Hephaestus`; delete that folder too to remove everything.

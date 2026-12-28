@@ -8,7 +8,7 @@ A single C++20 DSP core powering two editions:
 - **Hephaestus LIVE** — live / production oriented version for boards, snapshots and show control
 
 They are two separate apps, built from the same engine and the same low-latency design.  
-Available today as a ready-to-install desktop app for **macOS and Windows** (and from source on Linux ARM64). Plugin versions (CLAP / VST3 / AU) and custom hardware targets are on the roadmap.
+Available today as a ready-to-install desktop app for **macOS and Windows** (and from source on Linux ARM64). The RIG is also a plugin (CLAP / VST3 / AU); custom hardware targets are on the roadmap.
 
 > **Status: Public Beta (E0)**  
 > The core engine, editor, effects and offline rendering are working.  
@@ -73,7 +73,7 @@ release; until then it builds from source (below).
 - 101 factory rigs
 - MIDI foot controllers: learn, bypass, any parameter, program change → rig, tap tempo ([docs/midi.md](docs/midi.md))
 - **Hephaestus LIVE**: a mixing console for shows on the same engine: a console you build for your interface (up to 48 channels with gate, compressor, EQ and chosen inserts, subgroups, FX and aux buses), sends on fader, snapshots with GO, a mix matrix with alignment delays ([docs/live.md](docs/live.md))
-- **Plugin** (macOS, built from source for now): CLAP, VST3 and AU with the RIG editor in the plugin window, the state saved in the DAW project and the same rig library as the app ([docs/plugin.md](docs/plugin.md))
+- **Plugin**: the RIG as CLAP, VST3 and AU (macOS) or CLAP and VST3 (Windows), with the editor in the plugin window, the DAW's tempo, four stereo inputs and outputs, the state saved in the DAW project and the same rig library as the app ([docs/plugin.md](docs/plugin.md))
 - Offline deterministic rendering
 - Web editor connected to local DSP engine
 
@@ -81,7 +81,7 @@ release; until then it builds from source (below).
 
 ## Current limitations (Beta)
 
-- Plugin formats (CLAP/VST3/AU) not yet released
+- Plugins: not signed yet (macOS needs one Terminal command, see the install guide); the Windows plugin is not yet tested in a DAW; macOS plugin for Apple Silicon only
 - Full real-time audio streaming still being hardened
 - Windows: WASAPI only for now (ASIO in a later alpha); not yet tested on many audio interfaces
 - Advanced LIVE features (deep mixer integration, custom hardware) planned
