@@ -1,6 +1,7 @@
 #include "hep_plugin.hpp"
 
 #include "editor_server.hpp"
+#include "plugin_edition.hpp"
 #include "plugin_view.hpp"
 
 #include "hep/control/asset_store.hpp"
@@ -17,7 +18,6 @@
 namespace hep::plugin {
 namespace {
 
-constexpr const char* kStartGraph = "guitar-rig.json";
 constexpr std::size_t kMaxStateBytes = 16 * 1024 * 1024; // a graph with a 2 MiB "ui" fits many times
 // Used when the bundle lost its graphs folder: stereo through a gain block.
 constexpr const char* kFallbackGraph = R"({
@@ -32,14 +32,14 @@ const char* const kFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_F
 
 const clap_plugin_descriptor_t kDescriptor = {
     CLAP_VERSION_INIT,
-    "io.github.scafuz.hephaestus",
-    "Hephaestus",
+    kPluginId,
+    kPluginName,
     "Hephaestus",
     "https://github.com/scafuz/hephaestus",
     "",
     "",
     "0.1.0",
-    "Multi-effect for guitar and bass: amps, NAM, IRs and effects on a graph",
+    kPluginDescription,
     kFeatures,
 };
 
@@ -64,16 +64,16 @@ bool guarded(const char* what, F&& f) noexcept {
     return false;
 }
 
-// --- audio ports: stereo in, stereo out, processed in place when the host likes ---
-std::uint32_t portsCount(const clap_plugin_t*, bool) { return 1; }
+// --- audio ports: four stereo buses each way (buses.hpp); the main pair is processed in place ---
+std::uint32_t portsCount(const clap_plugin_t*, bool) { return kBusCount; }
 bool portsGet(const clap_plugin_t*, std::uint32_t index, bool isInput, clap_audio_port_info_t* info) {
-    if (index != 0) return false;
-    info->id = isInput ? 0 : 1;
-    std::snprintf(info->name, sizeof(info->name), "%s", isInput ? "Input" : "Output");
-    info->flags = CLAP_AUDIO_PORT_IS_MAIN;
-    info->channel_count = 2;
+    if (index >= kBusCount) return false;
+    info->id = (isInput ? 0 : kBusCount) + index;
+    std::snprintf(info->name, sizeof(info->name), "%s", busName(isInput, index).c_str());
+    info->flags = index == 0 ? CLAP_AUDIO_PORT_IS_MAIN : 0;
+    info->channel_count = kBusChannels;
     info->port_type = CLAP_PORT_STEREO;
-    info->in_place_pair = isInput ? 1 : 0;
+    info->in_place_pair = index == 0 ? (isInput ? kBusCount : 0) : CLAP_INVALID_ID;
     return true;
 }
 const clap_plugin_audio_ports_t kAudioPorts = {portsCount, portsGet};
@@ -107,15 +107,17 @@ HepPlugin::~HepPlugin() {
 
 bool HepPlugin::init() {
     LocalEngineOptions options;
-    options.initialGraphJson = readFile(resources_ / "graphs" / kStartGraph);
+    options.initialGraphJson = readFile(resources_ / "graphs" / desktop::editionInfo(kEdition).startGraph);
     if (options.initialGraphJson.empty()) options.initialGraphJson = kFallbackGraph;
     // The user's library, shared with the desktop apps: the same IRs, NAM models and presets.
     options.assetsDir = control::AssetStore::defaultDirectory();
     options.presetsDir = control::BlockPresetStore::defaultDirectory();
-    // The RIG app's rig library: a rig saved there opens in the DAW, and the other way round.
-    options.rigsDir = control::BlockPresetStore::defaultDirectory().parent_path() / "rigs";
-    options.midiFile = control::MidiService::defaultFile().parent_path() / "plugin-midi.json";
+    // The app's library of this edition (rigs or shows): one saved there opens in the DAW, and the other way round.
+    options.rigsDir = control::BlockPresetStore::defaultDirectory().parent_path() / desktop::editionInfo(kEdition).libraryDir;
+    options.midiFile = control::MidiService::defaultFile().parent_path() / kPluginMidiFile;
     options.hostName = host_ && host_->name ? host_->name : "DAW";
+    options.inputs = kMaxPluginChannels; // every bus (buses.hpp)
+    options.outputs = kMaxPluginChannels;
     try {
         engine_ = std::make_unique<LocalEngine>(std::move(options));
         engine_->setMacrosChanged([this] { onMacrosChanged(); });
@@ -150,18 +152,18 @@ void HepPlugin::deactivate() {
 
 // Frames [from, to) of the block.
 void HepPlugin::runAudio(const clap_process_t* p, std::uint32_t from, std::uint32_t to) {
-    if (to <= from || p->audio_outputs_count == 0 || p->audio_outputs[0].data32 == nullptr) return;
-    const auto& out = p->audio_outputs[0];
-    const bool hasIn = p->audio_inputs_count > 0 && p->audio_inputs[0].data32 != nullptr;
-    const std::uint32_t nIn = hasIn ? std::min(p->audio_inputs[0].channel_count, kMaxPluginChannels) : 0;
-    const std::uint32_t nOut = std::min(out.channel_count, kMaxPluginChannels);
+    if (to <= from || p->audio_outputs_count == 0) return;
+    // Every bus the host gives, as the graph's ports: In 3-4 is port 3-4 (index 2-3), and so on.
+    std::array<BusRef<const float>, kBusCount> inBuses{};
+    std::array<BusRef<float>, kBusCount> outBuses{};
+    const std::uint32_t nInBuses = std::min(p->audio_inputs_count, kBusCount);
+    const std::uint32_t nOutBuses = std::min(p->audio_outputs_count, kBusCount);
+    for (std::uint32_t b = 0; b < nInBuses; ++b) inBuses[b] = {p->audio_inputs[b].data32, p->audio_inputs[b].channel_count};
+    for (std::uint32_t b = 0; b < nOutBuses; ++b) outBuses[b] = {p->audio_outputs[b].data32, p->audio_outputs[b].channel_count};
     std::array<const float*, kMaxPluginChannels> in{};
     std::array<float*, kMaxPluginChannels> outs{};
-    for (std::uint32_t c = 0; c < nIn; ++c) {
-        const float* ch = p->audio_inputs[0].data32[c];
-        in[c] = ch != nullptr ? ch + from : nullptr;
-    }
-    for (std::uint32_t c = 0; c < nOut; ++c) outs[c] = out.data32[c] != nullptr ? out.data32[c] + from : nullptr;
+    const std::uint32_t nIn = flattenBuses(inBuses.data(), nInBuses, from, in);
+    const std::uint32_t nOut = flattenBuses(outBuses.data(), nOutBuses, from, outs);
     engine_->process(in.data(), nIn, outs.data(), nOut, to - from, offline_.load(std::memory_order_relaxed));
 }
 

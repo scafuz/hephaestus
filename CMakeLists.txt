@@ -17,9 +17,9 @@ option(HEP_SANITIZE "Build with AddressSanitizer + UBSan" OFF)
 # ASIO (Windows) needs the Steinberg ASIO SDK, downloaded at configure time.
 # Distributing a build with it needs Steinberg's countersigned license agreement.
 option(HEP_ASIO "Build the ASIO backend (Windows)" ON)
-# The plugin (CLAP, VST3, AUv2; ADR-0006 §5): macOS for now. Downloads clap-wrapper,
-# which fetches the CLAP, VST3 (MIT) and AudioUnit (Apache-2.0) SDKs at configure time.
-if(APPLE AND HEP_BUILD_APPS)
+# The plugins (CLAP, VST3, AUv2 on macOS; CLAP, VST3 on Windows; ADR-0006 §5). Downloads
+# clap-wrapper, which fetches the CLAP, VST3 (MIT) and AudioUnit (Apache-2.0) SDKs at configure time.
+if((APPLE OR WIN32) AND HEP_BUILD_APPS)
     set(HEP_PLUGIN_DEFAULT ON)
 else()
     set(HEP_PLUGIN_DEFAULT OFF)

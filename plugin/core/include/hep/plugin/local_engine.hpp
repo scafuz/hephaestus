@@ -12,6 +12,8 @@
 
 #include "hep/control/protocol.hpp"
 
+#include "hep/plugin/buses.hpp"
+
 #include <nlohmann/json_fwd.hpp>
 
 #include <array>
@@ -35,7 +37,6 @@ namespace hep::plugin {
 // Identifies the state document; `version` changes only with an incompatible layout.
 inline constexpr const char* kStateFormat = "hephaestus.plugin";
 inline constexpr int kStateVersion = 1;
-inline constexpr std::uint32_t kMaxPluginChannels = 8;
 
 // Host parameters: macro slots the DAW automates. Each drives block parameters
 // (over a range of the knob's travel, 0..127 as in MIDI mappings) or bypasses
@@ -66,7 +67,7 @@ struct LocalEngineOptions {
     std::filesystem::path rigsDir;    // the rig library (shared with the RIG app); empty = rig.* unavailable
     std::filesystem::path midiFile;   // MIDI mappings of the plugin; needed with rigsDir
     std::string hostName = "DAW";     // shown in hello.device
-    std::uint32_t inputs = 2;         // channels the host passes to process()
+    std::uint32_t inputs = 2;         // channels the host passes to process() (the buses' ports, buses.hpp)
     std::uint32_t outputs = 2;
 };
 

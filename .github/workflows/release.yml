@@ -108,10 +108,20 @@ jobs:
             xcrun stapler staple "$dmg"
           done
 
+      - name: Plugins (Apple Silicon)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # Both plugins (Hephaestus, Hephaestus LIVE) as CLAP, VST3 and AUv2, unsigned for now.
+          cd build/macos-arm64-release/plugin
+          zip -qry "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugins-macos-$VERSION.zip" *.clap *.vst3 *.component
+
       - uses: actions/upload-artifact@v4
         with:
           name: hephaestus-macos
-          path: build/dist/*.dmg
+          path: |
+            build/dist/*.dmg
+            build/dist/*.zip
           if-no-files-found: error
 
   windows:
@@ -158,10 +168,21 @@ jobs:
           done
           ls -la build/dist
 
+      - name: Plugins
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # Both plugins as CLAP and VST3; the .clap files read the Resources folder next to them.
+          cd build/windows-x64-release/plugin
+          7z a "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugins-windows-$VERSION.zip" *.clap *.vst3 Resources
+
       - uses: actions/upload-artifact@v4
         with:
           name: hephaestus-windows
-          path: build/dist/*.exe
+          path: |
+            build/dist/*.exe
+            build/dist/*.zip
           if-no-files-found: error
 
   # Publishes as soon as the Windows installer exists: GitHub's macOS runners are

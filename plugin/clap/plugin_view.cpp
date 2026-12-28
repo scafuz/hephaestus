@@ -1,6 +1,7 @@
 #include "plugin_view.hpp"
 
 #include "desktop_resources.hpp"
+#include "plugin_edition.hpp"
 #include "hep/control/protocol.hpp"
 
 #include "choc/gui/choc_WebView.h"
@@ -10,8 +11,6 @@
 
 namespace hep::plugin {
 namespace {
-
-constexpr const char* kEditorPage = "editor/index.html";
 
 std::string readFile(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
@@ -29,7 +28,7 @@ choc::ui::WebView::Options options(const std::filesystem::path& ui, int port, co
     o.acceptsFirstMouseClick = true;
     o.fetchResource = [ui, port, token](const std::string& path) -> std::optional<choc::ui::WebView::Options::Resource> {
         if (path == "/" || path.empty()) {
-            return choc::ui::WebView::Options::Resource(desktop::startPage(port, token, kEditorPage), "text/html");
+            return choc::ui::WebView::Options::Resource(desktop::startPage(port, token, desktop::editionInfo(kEdition).page), "text/html");
         }
         const auto file = desktop::resourceFile(ui, path);
         if (!file || !std::filesystem::is_regular_file(*file)) return std::nullopt;
