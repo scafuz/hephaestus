@@ -351,3 +351,11 @@ input, textarea, select, [contenteditable] { -webkit-user-select: text; user-sel
 .menu-lang { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 0; }
 .menu-lang > .etch { font-size: 10px; color: var(--dim); }
 .menu-lang .lang { flex-direction: row; }
+
+/* --- paths: one row group per input → output path, input and output blocks pick their port */
+.graph-row.lane-start { margin-top: 18px; padding-top: 18px; border-top: 1px dashed #2a2f34; }
+.io-box { position: relative; }
+.io-box .io-label { font-size: 9px; color: var(--bright); text-align: center; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.io-port { width: 76px; height: 24px; padding: 0 4px; font: 10px 'JetBrains Mono', ui-monospace, monospace; border: 0; color: var(--amber); background: #090b0a; }
+.io-remove { all: unset; cursor: pointer; position: absolute; top: 3px; right: 5px; font-size: 10px; color: var(--dim); }
+.io-remove:hover, .io-remove:focus-visible { color: var(--red); }

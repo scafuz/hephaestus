@@ -9,6 +9,10 @@
  *   ['amp', { gain: 6 }]                   with params (enums by English label, bools true/false)
  *   { t: 'amp', preset: 'british-crunch', p: { … } }   from a block factory preset, overridden
  *   { par: [[step, …], [step, …]], levels: [dB, …] }    parallel branches (an empty branch is dry)
+ * Or, for separate paths (the four-cable method: guitar → drives → amp input;
+ * amp send → delays → amp return): { id, cat, paths: [{ in, out, trim?, chain }, …] }
+ * where in is an input port and out an output port, or a stereo pair [l, r];
+ * every port serves one path.
  * Plain script: window.HepRigModel; Node: module.exports.
  */
 (function (global) {
@@ -114,9 +118,60 @@
     return Object.assign({}, g, { connections: g.connections.concat(left) });
   }
 
+  /** One path on its own: from input `in` to output `out` (or a stereo pair), mono until a stereo block. */
+  function buildPath(path, ctx) {
+    const outs = Array.isArray(path.out) ? path.out : [path.out];
+    if (!Array.isArray(path.chain) || path.chain.length === 0) throw new Error(`${ctx.where}: empty path`);
+    // Its own port counts: a stereo block feeds the next output only when the path owns it.
+    const start = { version: 1, io: { inputs: path.in + 1, outputs: Math.max(...outs) + 1 }, nodes: [],
+      connections: [{ from: G.endOf(G.IN, path.in), to: G.endOf(G.OUT, outs[0]) }] };
+    const chain = path.trim ? path.chain.concat([['gain', { gain_db: path.trim }]]) : path.chain;
+    return addSteps(start, chain, { from: G.IN, branch: undefined }, ctx)[0];
+  }
+
+  /** `g` added to `into`, its block ids renamed where they clash. */
+  function merge(into, g) {
+    let acc = into;
+    const rename = new Map();
+    for (const n of g.nodes) {
+      const id = G.uniqueId(acc, n.id);
+      rename.set(n.id, id);
+      acc = Object.assign({}, acc, { nodes: acc.nodes.concat([{ id }]) }); // reserve the id
+    }
+    const end = (e) => {
+      const p = G.parseEnd(e);
+      return rename.has(p.node) ? G.endOf(rename.get(p.node), p.port) : e;
+    };
+    const nodes = g.nodes.map((n) => Object.assign({}, n, { id: rename.get(n.id) }));
+    return Object.assign({}, into, {
+      io: { inputs: Math.max(into.io.inputs, g.io.inputs), outputs: Math.max(into.io.outputs, g.io.outputs) },
+      nodes: into.nodes.concat(nodes),
+      connections: into.connections.concat(g.connections.map((c) => ({ from: end(c.from), to: end(c.to) }))),
+    });
+  }
+
+  function buildPaths(rig, ctx) {
+    const used = { in: new Set(), out: new Set() };
+    const claim = (kind, port) => {
+      if (used[kind].has(port)) throw new Error(`${ctx.where}: ${kind === 'in' ? 'input' : 'output'} ${port + 1} serves two paths`);
+      used[kind].add(port);
+    };
+    let graph = { version: 1, io: { inputs: 1, outputs: 1 }, nodes: [], connections: [] };
+    for (const path of rig.paths) {
+      claim('in', path.in);
+      (Array.isArray(path.out) ? path.out : [path.out]).forEach((p) => claim('out', p));
+      graph = merge(graph, buildPath(path, ctx));
+    }
+    return graph;
+  }
+
   /** The graph document of a rig, named `name`. */
   function build(rig, catalog, presets, name) {
     const where = 'rig ' + rig.id;
+    if (Array.isArray(rig.paths) && rig.paths.length) {
+      const named = Object.assign({ name }, buildPaths(rig, { catalog, presets: presets || {}, where }));
+      return rig.tempo ? Object.assign(named, { tempo: rig.tempo }) : named;
+    }
     if (!Array.isArray(rig.chain) || rig.chain.length === 0) throw new Error(`${where}: empty chain`);
     const start = { version: 1, io: { inputs: 1, outputs: OUTPUTS }, nodes: [], connections: [{ from: 'in:0', to: 'out:0' }] };
     const chain = rig.trim ? rig.chain.concat([['gain', { gain_db: rig.trim }]]) : rig.chain;
@@ -128,7 +183,7 @@
   /** Block types in order; a parallel is an array of its branches' types. */
   function summary(rig) {
     const walk = (steps) => steps.map((s) => (s && s.par ? s.par.flatMap(walk) : stepOf(s).type));
-    return walk(rig.chain);
+    return Array.isArray(rig.paths) ? rig.paths.flatMap((p) => walk(p.chain)) : walk(rig.chain);
   }
 
   const api = { build, summary };

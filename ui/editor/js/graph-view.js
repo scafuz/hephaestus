@@ -11,6 +11,7 @@
   const { el, levelBar, grBar, fmtDb, channelBadge, fixedWidth, dbSamples } = global.HepWidgets;
   const G = global.HepGraph;
   const L = global.HepGraphLayout;
+  const IO = global.HepGraphIo;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
   const DRAG_TYPE = 'text/x-hep-type';   // a library block being dragged
@@ -48,18 +49,45 @@
    */
   function create(host, actions) {
     let blocks = new Map(); // node id → { root, inM, outM, gr, cpu, read }
-    let ioMeters = { in: [], out: [] };
+    let ioBoxes = []; // { kind, meters: [{port, bar}], db }
+    let laneViews = []; // { key, sub, lay } of the drawn lanes
     let cableEls = [];
     let grid = null;
     let svg = null;
 
-    const ioBox = (label, ports, kind) => {
-      const meters = ports.slice(0, MAX_IO_METERS).map((p) => ({ port: p, bar: levelBar(10, 64, false) }));
-      ioMeters[kind] = meters;
+    const ioId = (kind, laneKey) => kind + '@' + laneKey;
+
+    /**
+     * The input or output block of a lane: the port names, a picker of the free ports
+     * (a stereo end takes two side by side) and its meters.
+     */
+    const ioBox = (graph, lane, kind, ports, multi) => {
+      const mine = kind === 'in' ? lane.ins : lane.outs;
+      const meters = mine.slice(0, MAX_IO_METERS).map((p) => ({ port: p, bar: levelBar(10, 64, false) }));
       const db = fixedWidth(el('span', { class: 'mono', style: 'font-size:10px;color:var(--amber);text-align:center', text: '−∞' }), dbSamples());
-      meters.db = db;
-      return el('div', { class: 'io-box brushed', 'data-node': kind },
-        el('span', { class: 'etch pp', style: 'font-size:10px;color:var(--bright);text-align:center', text: label }),
+      ioBoxes.push({ kind, meters, db });
+      const names = (ports.names && ports.names[kind]) || [];
+      const tag = kind === 'in' ? 'IN ' : 'OUT ';
+      const nameOf = (p) => names[p] || tag + (p + 1);
+      const label = mine.map(nameOf).join(' · ') || tag.trim();
+      const width = Math.max(1, mine.length);
+      const free = new Set(IO.freePorts(graph, kind, ports[kind] || 0, lane.key));
+      const fits = (p) => Array.from({ length: width }, (_, i) => p + i).every((q) => free.has(q));
+      const text = (p) => tag + (width > 1 ? (p + 1) + '-' + (p + width) : String(p + 1));
+      const picker = mine.length && ports[kind] ? el('select', { class: 'lcd io-port', 'aria-label': I18n.t(kind === 'in' ? 'io.inputPort' : 'io.outputPort'),
+        title: I18n.t('io.portTitle'), onchange: (e) => {
+          // Shows the port in use until the engine takes the new graph (a refused move changes nothing).
+          const port = Number(e.target.value);
+          e.target.value = String(mine[0]);
+          actions.onPort(lane.key, kind, port);
+        } },
+        ...Array.from({ length: ports[kind] }, (_, p) => el('option', { value: String(p), text: text(p), disabled: !fits(p) && p !== mine[0] })))
+        : null;
+      if (picker) picker.value = String(mine[0]);
+      const remove = multi && kind === 'in' ? el('button', { class: 'io-remove', type: 'button', text: '✕', title: I18n.t('io.removeLane'),
+        'aria-label': I18n.t('io.removeLane'), onclick: () => actions.onRemoveLane(lane.key) }) : null;
+      return el('div', { class: 'io-box brushed', 'data-node': ioId(kind, lane.key) }, remove || '',
+        el('span', { class: 'etch pp io-label', text: label, title: label }), picker || '',
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
@@ -175,13 +203,15 @@
       svg.setAttribute('width', String(grid.scrollWidth));
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
-      const lay = L.placeholders(graph);
-      for (const c of G.cables(graph)) {
-        const a = anchor(c.from, 'out', c.fromBranch);
-        const b = anchor(c.to, 'in', c.toBranch);
-        if (!a || !b) continue;
-        const [lane, lanes] = laneOf(graph, c);
-        for (const [p, q] of segmentsOf(L.route(c, lay), a, b, anchor)) drawSegment(c, cablePath(p, q, lane, lanes));
+      for (const view of laneViews) {
+        const end = (id, kind) => (id === (kind === 'in' ? G.IN : G.OUT) ? ioId(kind, view.key) : id);
+        for (const c of G.cables(view.sub)) {
+          const a = anchor(end(c.from, 'in'), 'out', c.fromBranch);
+          const b = anchor(end(c.to, 'out'), 'in', c.toBranch);
+          if (!a || !b) continue;
+          const [lane, lanes] = laneOf(graph, c);
+          for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) drawSegment(c, cablePath(p, q, lane, lanes));
+        }
       }
     }
 
@@ -242,42 +272,52 @@
       cableEls.push(...lines);
     }
 
-    /** Full rebuild: call when the graph, the catalog or the selection change. */
-    function render(graph, catalog, setup, selectedId, readoutOf) {
-      blocks = new Map();
-      const usedIn = [...new Set(graph.connections.filter((c) => c.from.startsWith('in:')).map((c) => G.parseEnd(c.from).port))].sort((a, b) => a - b);
-      const usedOut = [...new Set(graph.connections.filter((c) => c.to.startsWith('out:')).map((c) => G.parseEnd(c.to).port))].sort((a, b) => a - b);
-      const portName = (list, i, fallback) => (list && list[i] ? list[i].name : fallback + (i + 1));
-      const inLabel = usedIn.map((i) => portName(setup && setup.inputPorts, i, 'IN ')).join(' · ') || 'IN';
-      const outLabel = usedOut.map((i) => portName(setup && setup.outputPorts, i, 'OUT ')).join(' · ') || 'OUT';
-
-      const lay = L.placeholders(graph);
-      const slotById = new Map([...lay.slots.values()].map((s) => [s.id, s]));
+    /** The columns of one lane: its blocks, parallel placeholders and passes. */
+    function laneColumns(sub, lay, catalog, graph, selectedId, readoutOf) {
+      const slotById = new Map([...lay.slots.values()].map((x) => [x.id, x]));
       const passById = new Map([...lay.passes.values()].flatMap((p) => p.ids.map((id) => [id, p])));
-      const cols = lay.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
+      return lay.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
         if (slotById.has(id)) return slotEl(slotById.get(id));
         if (passById.has(id)) return el('div', { class: 'branch-pass' + (passById.get(id).small ? ' small' : ''), 'data-node': id, 'aria-hidden': 'true' });
-        const node = graph.nodes.find((n) => n.id === id);
+        const node = sub.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
         const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id));
         blocks.set(id, b);
         return b.root;
       })));
-      svg = document.createElementNS(SVG, 'svg');
-      svg.setAttribute('class', 'cables');
-      const items = [
-        { el: el('div', { class: 'graph-col' }, ioBox(inLabel, usedIn, 'in')), w: IO_W },
-        ...cols.map((c) => ({ el: c, w: COL_W })),
-        { el: el('div', { class: 'graph-col' }, ioBox(outLabel, usedOut, 'out')), w: IO_W },
-      ];
+    }
+
+    /**
+     * Full rebuild: call when the graph, the catalog or the selection change. One lane per
+     * independent path (input block → blocks → output block), its rows wrapping as before.
+     * ports: { in: count, out: count, names: { in: [], out: [] } } of the interface.
+     */
+    function render(graph, catalog, setup, selectedId, readoutOf, ports) {
+      blocks = new Map();
+      ioBoxes = [];
+      const found = IO.lanes(graph);
+      const lanes = found.length ? found : [{ key: 'in0', ins: [], outs: [], nodes: [] }];
+      const io = ports || { in: 0, out: 0, names: {} };
       const width = Math.max(2 * COL_W, host.clientWidth - 32);
       lastPerRowWidth = width;
-      grid = el('div', { class: 'graph-grid' },
-        ...chunkRows(items, width).map((r) => el('div', { class: 'graph-row' }, ...r)),
-        svg);
+      laneViews = lanes.map((lane) => {
+        const sub = found.length ? IO.subgraph(graph, lane) : graph;
+        return { key: lane.key, lane, sub, lay: L.placeholders(sub) };
+      });
+      const rows = laneViews.flatMap((view, i) => {
+        const items = [
+          { el: el('div', { class: 'graph-col' }, ioBox(graph, view.lane, 'in', io, lanes.length > 1)), w: IO_W },
+          ...laneColumns(view.sub, view.lay, catalog, graph, selectedId, readoutOf).map((c) => ({ el: c, w: COL_W })),
+          { el: el('div', { class: 'graph-col' }, ioBox(graph, view.lane, 'out', io, lanes.length > 1)), w: IO_W },
+        ];
+        return chunkRows(items, width).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : '') }, ...r));
+      });
+      svg = document.createElementNS(SVG, 'svg');
+      svg.setAttribute('class', 'cables');
+      grid = el('div', { class: 'graph-grid' }, ...rows, svg);
       host.replaceChildren(grid);
       requestAnimationFrame(() => drawCables(graph));
-      return { nodeCount: graph.nodes.length };
+      return { nodeCount: graph.nodes.length, lanes: found };
     }
 
     /** Telemetry update, in place. */
@@ -290,16 +330,16 @@
         if (b.gr) b.gr.set(n.meters[b.grId] ?? 0);
         b.cpu.textContent = 'CPU ' + I18n.num(n.cpu.maxUs, 1) + 'µs';
       }
-      for (const kind of ['in', 'out']) {
-        const list = kind === 'in' ? tele.inputs : tele.outputs;
+      for (const box of ioBoxes) {
+        const list = box.kind === 'in' ? tele.inputs : tele.outputs;
         let peak = -120;
-        for (const m of ioMeters[kind]) {
+        for (const m of box.meters) {
           const lv = list[m.port];
           if (!lv) continue;
           m.bar.set(lv);
           peak = Math.max(peak, lv.peak);
         }
-        if (ioMeters[kind].db) ioMeters[kind].db.textContent = fmtDb(peak);
+        box.db.textContent = fmtDb(peak);
       }
     }
 

@@ -94,3 +94,24 @@ test('a trim adds an output gain block at the end of the chain', () => {
   assert.equal(R.build({ id: 'x', trim: 0, chain: ['drive'] }, catalog, presets, 'No').nodes.length, 1);
   assert.deepEqual(R.summary({ trim: 3, chain: ['drive'] }), ['hep.drive']);
 });
+
+test('paths: each runs from its own input to its own output (four-cable method)', () => {
+  const rig = { id: '4cm', paths: [{ in: 0, out: 0, chain: ['drive'] }, { in: 1, out: 1, chain: ['drive', 'delay'] }] };
+  const g = R.build(rig, catalog, presets, '4CM');
+  assert.deepEqual(g.io, { inputs: 2, outputs: 2 });
+  assert.deepEqual(g.nodes.map((n) => n.id), ['drive', 'drive2', 'delay']);
+  const e = ends(g);
+  assert.ok(e.includes('in:0>drive:0') && e.includes('drive:0>out:0'));
+  assert.ok(e.includes('in:1>drive2:0') && e.includes('drive2:0>delay:0') && e.includes('delay:0>out:1'));
+  assert.ok(!e.some((x) => x.startsWith('drive:') && x.endsWith('out:1')), 'a mono path keeps to its own output');
+  assert.ok(!e.includes('delay:1>out:0'), 'a stereo block on an odd output does not take the other path');
+});
+
+test('paths: a stereo output pair takes both sides; summary joins the paths', () => {
+  const rig = { id: 'st', paths: [{ in: 0, out: 0, chain: ['drive'] }, { in: 1, out: [2, 3], chain: ['reverb'] }] };
+  const g = R.build(rig, catalog, presets, 'Stereo return');
+  assert.deepEqual(g.io, { inputs: 2, outputs: 4 });
+  assert.ok(ends(g).includes('reverb:0>out:2') && ends(g).includes('reverb:1>out:3'));
+  assert.deepEqual(R.summary(rig), ['hep.drive', 'hep.reverb']);
+  assert.throws(() => R.build({ id: 'bad', paths: [{ in: 0, out: 0, chain: ['drive'] }, { in: 0, out: 1, chain: ['amp'] }] }, catalog, presets, 'B'), /bad.*input 1/);
+});

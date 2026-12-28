@@ -21,6 +21,8 @@
   const MAX_NODES = 320; // kMaxGraphNodes
   const DSP_AMBER = 0.7; // callback share of the budget: amber, then red (the old load bar marks)
   const DSP_RED = 0.9;
+  const SIM_PORTS = 8;   // a simulated interface offers the reference ports (core/audio io_profile)
+  const MAX_PORTS = 16;
 
   const Endpoint = window.HepEndpoint;
   const endpoint = Endpoint.resolve(location, window.localStorage);
@@ -154,6 +156,35 @@
     return doc;
   });
 
+  // --- paths: input block → blocks → output block (graph-io.js); every port once ---------
+  const IO = window.HepGraphIo;
+  /** Ports the interface offers and their names: what the input and output blocks pick from. */
+  function interfacePorts(g) {
+    const setup = client.state.setup || {};
+    const sim = client.state.hello && client.state.hello.mode === 'sim';
+    const count = (device, own) => Math.min(MAX_PORTS, Math.max(own, sim ? SIM_PORTS : device || 0));
+    const names = (list) => (list || []).map((p) => (p && p.name) || '');
+    return { in: count(setup.deviceInputs, g.io.inputs), out: count(setup.deviceOutputs, g.io.outputs),
+      names: { in: names(setup.inputPorts), out: names(setup.outputPorts) } };
+  }
+  const movePort = (lane, kind, port) => enqueue((g) => ({ doc: IO.movePort(g, lane, kind, port), select: selected }));
+  const removeLane = (lane) => enqueue((g) => {
+    if (IO.lanes(g).length < 2) return null; // the last path stays
+    const doc = IO.removeLane(g, lane);
+    if (!doc.nodes.some((n) => n.id === selected)) selected = null;
+    return { doc, select: selected };
+  });
+  const addLane = () => enqueue((g) => {
+    const ports = interfacePorts(g);
+    const free = IO.firstFree(g, ports.in, ports.out);
+    if (!free) {
+      toast(t('io.noFreePorts'));
+      return null;
+    }
+    toast(t('io.laneAdded', { input: free.input + 1, output: free.output + 1 }));
+    return { doc: IO.addLane(g, free.input, free.output), select: selected };
+  });
+
   function load(doc) {
     enqueue(() => ({ doc, select: null }));
   }
@@ -166,6 +197,8 @@
     onRemove: remove,
     onOpen: (id) => openEditor(id),
     onBypass: (id) => toggleBypass(id),
+    onPort: (lane, kind, port) => movePort(lane, kind, port),
+    onRemoveLane: (lane) => removeLane(lane),
   });
 
   function toggleBypass(id) {
@@ -302,7 +335,7 @@
     if (selected && !g.nodes.some((n) => n.id === selected)) selected = null;
     const cat = catalog();
     const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.node : null;
-    graphView.render(g, cat, client.state.setup, selected, readoutOf);
+    graphView.render(g, cat, client.state.setup, selected, readoutOf, interfacePorts(g));
     if (focused) graphView.focus(focused);
     $('graph-nodes').textContent = t('graph.nodes', { count: g.nodes.length, max: MAX_NODES });
     $('graph-title').textContent = t('graph.title', { inputs: g.io.inputs, outputs: g.io.outputs });
@@ -446,6 +479,7 @@
   $('lib-search').oninput = renderLibrary;
   $('lib-toggle').onclick = () => setLibraryCollapsed(!$('library').classList.contains('collapsed'));
   setLibraryCollapsed(savedLibraryCollapsed());
+  $('btn-lane').onclick = addLane;
   $('btn-reset').onclick = () => client.resetPeaks().catch((e) => toast(describeError(e)));
   // Header menu (gear): audio, MIDI, files, open, export, language; closes on any choice or outside click.
   const menu = $('header-menu');

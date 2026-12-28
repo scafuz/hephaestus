@@ -28,6 +28,16 @@
         dsp: 'DSP {pct} %',
         dspTitle: 'Callback audio più lenta: {max} su {budget} µs',
       },
+      io: {
+        inputPort: 'Ingresso di questo percorso',
+        outputPort: 'Uscita di questo percorso',
+        portTitle: 'Porta dell’interfaccia: ogni ingresso e uscita serve un solo percorso',
+        removeLane: 'Togli questo percorso e i suoi blocchi',
+        addLane: '+ Percorso',
+        addLaneTitle: 'Un nuovo percorso da un ingresso libero a un’uscita libera, per esempio il loop dell’ampli nel metodo a 4 cavi',
+        noFreePorts: 'Nessun ingresso o uscita libera sull’interfaccia',
+        laneAdded: 'Nuovo percorso: IN {input} → OUT {output}. Trascina i blocchi sul suo cavo',
+      },
       rigbar: {
         libraryTitle: 'Libreria rig: tutti i rig di fabbrica e i tuoi',
         prev: 'Rig precedente',

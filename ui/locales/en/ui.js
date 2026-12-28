@@ -29,6 +29,16 @@
         dsp: 'DSP {pct} %',
         dspTitle: 'Slowest audio callback: {max} of {budget} µs',
       },
+      io: {
+        inputPort: 'Input of this path',
+        outputPort: 'Output of this path',
+        portTitle: 'Interface port: each input and output serves one path only',
+        removeLane: 'Remove this path and its blocks',
+        addLane: '+ Path',
+        addLaneTitle: 'A new path from a free input to a free output, e.g. the amp loop of the four-cable method',
+        noFreePorts: 'No free input or output left on the interface',
+        laneAdded: 'New path: IN {input} → OUT {output}. Drag blocks onto its cable',
+      },
       rigbar: {
         libraryTitle: 'Rig library: every factory rig and yours',
         prev: 'Previous rig',
