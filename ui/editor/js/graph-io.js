@@ -13,6 +13,9 @@
   const KIND_END = { in: 'from', out: 'to' };
 
   const portKey = (kind, port) => kind + ':' + port;
+  /** An error the editor shows translated (e.i18n, e.vars); the message stays English for tests and logs. */
+  const fail = (text, i18n, vars) => { throw Object.assign(new Error(text), { i18n: 'io.errors.' + i18n, vars: vars || {} }); };
+  const inUse = (kind, port) => fail(`${kind === 'in' ? 'input' : 'output'} ${port + 1} in use`, kind === 'in' ? 'inputInUse' : 'outputInUse', { n: port + 1 });
   const isPort = (node) => node === G.IN || node === G.OUT;
 
   /** Union-find over block ids and port keys ("in:0", "out:1"). */
@@ -67,7 +70,7 @@
 
   const laneByKey = (graph, key) => {
     const lane = lanes(graph).find((l) => l.key === key);
-    if (!lane) throw new Error('no such path ' + key);
+    if (!lane) fail('no such path ' + key, 'noPath');
     return lane;
   };
 
@@ -111,11 +114,11 @@
   function movePort(graph, laneKey, kind, port) {
     const lane = laneByKey(graph, laneKey);
     const mine = kind === 'in' ? lane.ins : lane.outs;
-    if (!mine.length) throw new Error('the path has no ' + kind + 'put');
+    if (!mine.length) fail('the path has no ' + kind + 'put', 'noEnd');
     const target = mine.map((p) => port + (p - mine[0]));
     const used = taken(graph, kind, laneKey);
     const clash = target.find((p) => used.has(p));
-    if (clash !== undefined) throw new Error(`${kind === 'in' ? 'input' : 'output'} ${clash + 1} in use`);
+    if (clash !== undefined) inUse(kind, clash);
     const node = kind === 'in' ? G.IN : G.OUT;
     const field = KIND_END[kind];
     const map = new Map(mine.map((p, i) => [G.endOf(node, p), G.endOf(node, target[i])]));
@@ -125,8 +128,8 @@
 
   /** A new lane: a cable straight from an input to an output, both free. */
   function addLane(graph, input, output) {
-    if (taken(graph, 'in').has(input)) throw new Error(`input ${input + 1} in use`);
-    if (taken(graph, 'out').has(output)) throw new Error(`output ${output + 1} in use`);
+    if (taken(graph, 'in').has(input)) inUse('in', input);
+    if (taken(graph, 'out').has(output)) inUse('out', output);
     const io = grown(Object.assign({}, graph, { io: grown(graph, 'in', input) }), 'out', output);
     return Object.assign({}, graph, { io, connections: graph.connections.concat([{ from: G.endOf(G.IN, input), to: G.endOf(G.OUT, output) }]) });
   }
@@ -157,7 +160,78 @@
     return input === undefined || output === undefined ? null : { input, output };
   }
 
-  const api = { lanes, subgraph, freePorts, movePort, addLane, removeLane, firstFree };
+  /** The second port a lane end would take to turn stereo: free and on the interface. */
+  function secondPort(graph, lane, kind, count) {
+    const first = (kind === 'in' ? lane.ins : lane.outs)[0];
+    const name = kind === 'in' ? 'input' : 'output';
+    if (first + 1 >= count) fail(`no ${name} ${first + 2} on the interface`, kind === 'in' ? 'noInput' : 'noOutput', { n: first + 2 });
+    if (taken(graph, kind, lane.key).has(first + 1)) inUse(kind, first + 1);
+    return first + 1;
+  }
+
+  /** Output to stereo: the right port gets each source's right side (a stereo block) or the same signal. */
+  function stereoOutput(graph, catalog, lane, count) {
+    const q = lane.outs[0];
+    const right = G.endOf(G.OUT, secondPort(graph, lane, 'out', count));
+    const added = graph.connections.filter((c) => c.to === G.endOf(G.OUT, q)).map((c) => {
+      const f = G.parseEnd(c.from);
+      const hasRight = f.node !== G.IN && f.port === 0 && G.portCount(graph, catalog, f.node).outputs >= 2;
+      return { from: hasRight ? G.endOf(f.node, 1) : c.from, to: right };
+    });
+    return Object.assign({}, graph, { connections: G.dedupe(graph.connections.concat(added)), io: grown(graph, 'out', q + 1) });
+  }
+
+  /** Input to stereo: the blocks it feeds take the right side on their second input, and stereo carries on. */
+  function stereoInput(graph, catalog, lane, count) {
+    const p = lane.ins[0];
+    const left = G.endOf(G.IN, p);
+    const right = G.endOf(G.IN, secondPort(graph, lane, 'in', count));
+    let g = Object.assign({}, graph, { io: grown(graph, 'in', p + 1) });
+    for (const c of graph.connections.filter((x) => x.from === left)) {
+      const t = G.parseEnd(c.to);
+      if (t.node === G.OUT) {
+        if (t.port !== lane.outs[0]) continue; // the right output: handled with the left one
+        if (!lane.outs.includes(t.port + 1)) fail('make the output stereo first', 'outputFirst');
+        g = Object.assign({}, g, { connections: g.connections.map((x) => (x.from === left && x.to === G.endOf(G.OUT, t.port + 1) ? { from: right, to: x.to } : x)) });
+        continue;
+      }
+      const node = g.nodes.find((n) => n.id === t.node);
+      const d = node && catalog.get(node.type);
+      if (!d || d.inputs !== 1 || (d.maxChannels || 1) < 2) fail(`${t.node} is mono only: it cannot take a stereo input`, 'monoOnly', { block: t.node });
+      g = Object.assign({}, g, { connections: g.connections.concat([{ from: right, to: G.endOf(t.node, 1) }]) });
+      g = G.propagateStereo(g, catalog, t.node);
+    }
+    return g;
+  }
+
+  /** Input to mono: the right side takes the left signal again, so the blocks narrow back to one channel. */
+  function monoInput(graph, catalog, lane) {
+    const [p, r] = lane.ins;
+    const left = G.endOf(G.IN, p);
+    const right = G.endOf(G.IN, r);
+    const fed = graph.connections.filter((c) => c.from === right).map((c) => G.parseEnd(c.to).node).filter((n) => n !== G.OUT);
+    const g = Object.assign({}, graph, { connections: G.dedupe(graph.connections.map((c) => (c.from === right ? { from: left, to: c.to } : c))) });
+    return G.narrowStereo(g, catalog, fed);
+  }
+
+  /**
+   * Sets a lane's input or output to mono (one port) or stereo (two ports side by side, the
+   * second one free and within `count`). Throws with the reason when it cannot.
+   */
+  function setWidth(graph, catalog, laneKey, kind, stereo, count) {
+    const lane = laneByKey(graph, laneKey);
+    const ports = kind === 'in' ? lane.ins : lane.outs;
+    if (!ports.length) fail('the path has no ' + kind + 'put', 'noEnd');
+    if (stereo === ports.length > 1) return graph;
+    if (kind === 'out') {
+      if (stereo) return stereoOutput(graph, catalog, lane, count);
+      const second = G.endOf(G.OUT, ports[1]);
+      return Object.assign({}, graph, { connections: graph.connections.filter((c) => c.to !== second) });
+    }
+    return stereo ? stereoInput(graph, catalog, lane, count) : monoInput(graph, catalog, lane);
+  }
+
+  const api = { lanes, subgraph, freePorts, movePort, addLane, removeLane, firstFree, setWidth };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraphIo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

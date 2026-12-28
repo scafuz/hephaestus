@@ -167,6 +167,8 @@
     return { in: count(setup.deviceInputs, g.io.inputs), out: count(setup.deviceOutputs, g.io.outputs),
       names: { in: names(setup.inputPorts), out: names(setup.outputPorts) } };
   }
+  const setWidth = (lane, kind, stereo) =>
+    enqueue((g) => ({ doc: IO.setWidth(g, catalog(), lane, kind, stereo, interfacePorts(g)[kind]), select: selected }));
   const movePort = (lane, kind, port) => enqueue((g) => ({ doc: IO.movePort(g, lane, kind, port), select: selected }));
   const removeLane = (lane) => enqueue((g) => {
     if (IO.lanes(g).length < 2) return null; // the last path stays
@@ -198,6 +200,7 @@
     onOpen: (id) => openEditor(id),
     onBypass: (id) => toggleBypass(id),
     onPort: (lane, kind, port) => movePort(lane, kind, port),
+    onWidth: (lane, kind, stereo) => setWidth(lane, kind, stereo),
     onRemoveLane: (lane) => removeLane(lane),
   });
 

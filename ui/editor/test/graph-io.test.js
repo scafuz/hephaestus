@@ -77,3 +77,43 @@ test('firstFreePair: the next input and output nobody uses', () => {
   assert.deepEqual(IO.firstFree(fourCable, 4, 4), { input: 2, output: 2 });
   assert.equal(IO.firstFree(fourCable, 2, 2), null);
 });
+
+const cat = new Map([
+  ['hep.drive', { type: 'hep.drive', inputs: 1, outputs: 1, maxChannels: 2, params: [] }],
+  ['hep.delay', { type: 'hep.delay', inputs: 1, outputs: 2, maxChannels: 2, params: [] }],
+  ['hep.reverb', { type: 'hep.reverb', inputs: 1, outputs: 2, maxChannels: 2, params: [] }],
+  ['hep.synth', { type: 'hep.synth', inputs: 1, outputs: 1, maxChannels: 1, params: [] }],
+]);
+const ends = (g) => g.connections.map((c) => c.from + '>' + c.to).sort();
+
+test('setWidth: a mono output turns stereo, the right side from a stereo block, else the same signal', () => {
+  const g = IO.setWidth(fourCable, cat, 'in1', 'out', true, 4);
+  assert.ok(ends(g).includes('verb:1>out:2'));
+  assert.deepEqual(IO.lanes(g)[1].outs, [1, 2]);
+  assert.throws(() => IO.setWidth(fourCable, cat, 'in0', 'out', true, 4), /output 2 in use/);
+});
+
+test('setWidth: a stereo output turns mono (left only)', () => {
+  const g = IO.setWidth(stereoRig, cat, 'in0', 'out', false, 2);
+  assert.deepEqual(IO.lanes(g)[0].outs, [0]);
+  assert.ok(!ends(g).includes('verb:1>out:1'));
+});
+
+test('setWidth: a stereo input feeds the first block on two channels and the stereo carries on', () => {
+  const g = { version: 1, io: { inputs: 4, outputs: 4 }, nodes: [{ id: 'drive', type: 'hep.drive' }],
+    connections: [{ from: 'in:2', to: 'drive:0' }, { from: 'drive:0', to: 'out:2' }, { from: 'drive:0', to: 'out:3' }] };
+  const st = IO.setWidth(g, cat, 'in2', 'in', true, 4);
+  assert.deepEqual(ends(st), ['drive:0>out:2', 'drive:1>out:3', 'in:2>drive:0', 'in:3>drive:1']);
+  assert.deepEqual(IO.lanes(st)[0].ins, [2, 3]);
+  const back = IO.setWidth(st, cat, 'in2', 'in', false, 4);
+  assert.deepEqual(ends(back), ends(g));
+});
+
+test('setWidth: a straight path pairs input and output; a mono-only first block refuses stereo', () => {
+  const pass = { version: 1, io: { inputs: 4, outputs: 4 }, nodes: [], connections: [{ from: 'in:2', to: 'out:2' }, { from: 'in:2', to: 'out:3' }] };
+  assert.deepEqual(ends(IO.setWidth(pass, cat, 'in2', 'in', true, 4)), ['in:2>out:2', 'in:3>out:3']);
+  const synth = { version: 1, io: { inputs: 2, outputs: 1 }, nodes: [{ id: 'synth', type: 'hep.synth' }],
+    connections: [{ from: 'in:0', to: 'synth:0' }, { from: 'synth:0', to: 'out:0' }] };
+  assert.throws(() => IO.setWidth(synth, cat, 'in0', 'in', true, 2), /mono/);
+  assert.throws(() => IO.setWidth(fourCable, cat, 'in1', 'out', true, 2), /no output 3/);
+});

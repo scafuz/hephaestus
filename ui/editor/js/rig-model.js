@@ -122,9 +122,9 @@
   function buildPath(path, ctx) {
     const outs = Array.isArray(path.out) ? path.out : [path.out];
     if (!Array.isArray(path.chain) || path.chain.length === 0) throw new Error(`${ctx.where}: empty path`);
-    // Its own port counts: a stereo block feeds the next output only when the path owns it.
+    // A stereo pair starts fed with the left signal on both ports: the first stereo block takes the right one over.
     const start = { version: 1, io: { inputs: path.in + 1, outputs: Math.max(...outs) + 1 }, nodes: [],
-      connections: [{ from: G.endOf(G.IN, path.in), to: G.endOf(G.OUT, outs[0]) }] };
+      connections: outs.map((o) => ({ from: G.endOf(G.IN, path.in), to: G.endOf(G.OUT, o) })) };
     const chain = path.trim ? path.chain.concat([['gain', { gain_db: path.trim }]]) : path.chain;
     return addSteps(start, chain, { from: G.IN, branch: undefined }, ctx)[0];
   }
@@ -173,7 +173,8 @@
       return rig.tempo ? Object.assign(named, { tempo: rig.tempo }) : named;
     }
     if (!Array.isArray(rig.chain) || rig.chain.length === 0) throw new Error(`${where}: empty chain`);
-    const start = { version: 1, io: { inputs: 1, outputs: OUTPUTS }, nodes: [], connections: [{ from: 'in:0', to: 'out:0' }] };
+    // Main L/R from the start (left signal on both): the first stereo block takes the right side over.
+    const start = { version: 1, io: { inputs: 1, outputs: OUTPUTS }, nodes: [], connections: [{ from: 'in:0', to: 'out:0' }, { from: 'in:0', to: 'out:1' }] };
     const chain = rig.trim ? rig.chain.concat([['gain', { gain_db: rig.trim }]]) : rig.chain;
     const [graph] = addSteps(start, chain, { from: G.IN, branch: undefined }, { catalog, presets: presets || {}, where });
     const named = Object.assign({ name }, feedBothOutputs(graph));

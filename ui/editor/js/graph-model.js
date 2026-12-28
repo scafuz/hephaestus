@@ -300,7 +300,7 @@
    * `startId` now has a right output (port 1): send it wherever its left
    * output goes. Mono blocks on the way that can take two channels get it on
    * their right input (the engine then runs them on two channels) and pass it
-   * on; outputs fed in pairs (0/1, 2/3…) get the right side on the odd port.
+   * on; an output pair the path feeds (left signal on both) gets the right side on its second port.
    */
   function propagateStereo(graph, catalog, startId) {
     let nodes = graph.nodes;
@@ -316,7 +316,10 @@
         const t = parseEnd(to);
         const target = nodes.find((n) => n.id === t.node);
         if (t.node === 'out') {
-          if (t.port % 2 === 0 && t.port + 1 < graph.io.outputs) connections = feedRight(connections, left, right, endOf('out', t.port + 1));
+          // A stereo output is a pair the path already feeds (the right port takes the left signal
+          // until now): the right side takes it over. A mono output stays mono.
+          const pair = endOf('out', t.port + 1);
+          if (connections.some((c) => c.from === left && c.to === pair)) connections = feedRight(connections, left, right, pair);
           continue;
         }
         if (target && target.type === MIX) { // a branch reaching its mix: its right side; a mono mix turns stereo

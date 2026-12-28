@@ -84,10 +84,17 @@
         ...Array.from({ length: ports[kind] }, (_, p) => el('option', { value: String(p), text: text(p), disabled: !fits(p) && p !== mine[0] })))
         : null;
       if (picker) picker.value = String(mine[0]);
+      // Mono or stereo: stereo takes the next port too, when it is free and on the interface.
+      const canStereo = mine.length > 1 || (mine.length === 1 && mine[0] + 1 < (ports[kind] || 0) && free.has(mine[0] + 1));
+      const widthBtn = (stereo) => el('button', { class: 'mbtn io-w' + (stereo === mine.length > 1 ? ' on' : ''), type: 'button',
+        text: I18n.t(stereo ? 'io.stereo' : 'io.mono'), 'aria-pressed': String(stereo === mine.length > 1),
+        disabled: stereo && !canStereo, title: I18n.t(stereo ? (canStereo ? 'io.stereoTitle' : 'io.stereoBlocked') : 'io.monoTitle'),
+        onclick: () => { if (stereo !== mine.length > 1) actions.onWidth(lane.key, kind, stereo); } });
+      const widthSwitch = mine.length ? el('div', { class: 'io-width', role: 'group', 'aria-label': I18n.t('io.width') }, widthBtn(false), widthBtn(true)) : null;
       const remove = multi && kind === 'in' ? el('button', { class: 'io-remove', type: 'button', text: '✕', title: I18n.t('io.removeLane'),
         'aria-label': I18n.t('io.removeLane'), onclick: () => actions.onRemoveLane(lane.key) }) : null;
       return el('div', { class: 'io-box brushed', 'data-node': ioId(kind, lane.key) }, remove || '',
-        el('span', { class: 'etch pp io-label', text: label, title: label }), picker || '',
+        el('span', { class: 'etch pp io-label', text: label, title: label }), picker || '', widthSwitch || '',
         el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
     };
 
