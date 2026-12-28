@@ -18,7 +18,7 @@
   const METER_FLOOR_DB = -60;
   const XP_ON_DB = 0;
   const XP_MIN_DB = -40;
-  const XP_DRAG_PX_PER_DB = 4;
+  const XP_STEPS = [-3, -0.5, 0.5, 3];
   const OUTPUT_CONTROLS = ['level', 'delay', 'mute'];
   // What each FX engine card summarises: the engine's main setting.
   const FX_SUMMARY = { 'hep.reverb': ['model', 'decay'], 'hep.delay': ['time_ms', 'feedback'] };
@@ -29,6 +29,7 @@
     const { t } = ctx;
     let tab = null; // null = folded
     let outSel = 0;
+    let xpSel = { r: 0, c: 0 };
     let view = null;
     const value = (id, p) => ctx.client.valueOf(id, p);
     const show = () => ctx.show();
@@ -40,32 +41,55 @@
     }
     const outLabel = (c) => (show().outputs[c] && show().outputs[c].name) || t('live.out', { n: c + 1 });
 
+    const xpParam = (r, c) => `x_${r + 1}_${c + 1}`;
+    const clampXp = (db) => (db < XP_MIN_DB ? L.OFF_DB : Math.min(10, Math.round(db * 2) / 2));
+
+    /** A tap selects the crosspoint; the panel beside the table switches it and sets its level. Arrows still nudge it. */
     function crosspoint(r, c) {
-      const param = `x_${r + 1}_${c + 1}`;
-      const b = el('button', { class: 'xp', type: 'button', 'data-param': param, 'data-row': String(r) });
-      let drag = null;
-      b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); drag = { y: e.clientY, start: value('mtx', param), moved: false }; };
-      b.onpointermove = (e) => {
-        if (!drag) return;
-        const delta = (drag.y - e.clientY) / XP_DRAG_PX_PER_DB;
-        if (Math.abs(delta) < 1 && !drag.moved) return;
-        drag.moved = true;
-        const from = drag.start <= L.OFF_DB ? XP_MIN_DB : drag.start;
-        ctx.setParam('mtx', param, Math.round(Math.max(XP_MIN_DB, Math.min(10, from + delta)) * 2) / 2);
-      };
-      b.onpointerup = () => {
-        if (drag && !drag.moved) ctx.setParam('mtx', param, value('mtx', param) <= L.OFF_DB ? XP_ON_DB : L.OFF_DB);
-        drag = null;
-      };
-      b.onpointercancel = () => { drag = null; };
+      const param = xpParam(r, c);
+      const b = el('button', { class: 'xp', type: 'button', 'data-param': param, 'data-row': String(r),
+        onclick: () => { xpSel = { r, c }; refreshMatrix(); } });
       b.onkeydown = (e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         const now = value('mtx', param);
         const next = now <= L.OFF_DB ? (e.key === 'ArrowUp' ? XP_MIN_DB : L.OFF_DB) : now + (e.key === 'ArrowUp' ? 0.5 : -0.5);
-        ctx.setParam('mtx', param, next < XP_MIN_DB ? L.OFF_DB : Math.min(10, next));
+        ctx.setParam('mtx', param, clampXp(next));
       };
       return b;
+    }
+
+    function crosspointPanel() {
+      const name = el('strong', { class: 'xp-name' });
+      const lcd = el('span', { class: 'lcd xp-value' });
+      const bar = el('i');
+      const nudge = (d) => {
+        const param = xpParam(xpSel.r, xpSel.c);
+        const now = value('mtx', param);
+        ctx.setParam('mtx', param, clampXp((now <= L.OFF_DB ? XP_ON_DB : now) + d));
+      };
+      const steps = XP_STEPS.map((d) => el('button', { class: 'mbtn', type: 'button', text: (d > 0 ? '+' : '−') + ctx.num(Math.abs(d), d % 1 ? 1 : 0),
+        'aria-label': t('live.xpStep', { d: (d > 0 ? '+' : '−') + ctx.num(Math.abs(d), d % 1 ? 1 : 0) }), onclick: () => nudge(d) }));
+      const toggle = el('button', { class: 'mbtn xp-toggle', type: 'button', onclick: () => {
+        const param = xpParam(xpSel.r, xpSel.c);
+        ctx.setParam('mtx', param, value('mtx', param) <= L.OFF_DB ? XP_ON_DB : L.OFF_DB);
+      } });
+      const root = el('div', { class: 'xp-panel', role: 'group', 'aria-label': t('live.xpSelected') },
+        el('span', { class: 'etch section-title', text: t('live.xpSelected') }), name,
+        el('div', { class: 'xp-meter' }, lcd, el('div', { class: 'bar' }, bar)),
+        el('div', { class: 'xp-steps' }, ...steps, toggle));
+      return { root, name, lcd, bar, toggle };
+    }
+
+    function refreshCrosspointPanel(p) {
+      const db = value('mtx', xpParam(xpSel.r, xpSel.c));
+      const on = db > L.OFF_DB;
+      p.name.textContent = t('live.xpRoute', { row: rowLabel(view.rows[xpSel.r]), out: outLabel(xpSel.c) });
+      p.lcd.textContent = on ? L.formatDb(db) + ' dB' : t('live.xpOffValue');
+      p.lcd.classList.toggle('off', !on);
+      p.bar.style.width = `${on ? Math.max(0, Math.min(100, ((db - XP_MIN_DB) / (10 - XP_MIN_DB)) * 100)) : 0}%`;
+      p.toggle.textContent = on ? t('live.xpOff') : t('live.xpOn');
+      p.toggle.classList.toggle('go', !on);
     }
 
     function outputControls() {
@@ -84,6 +108,8 @@
       const body = rows.map((row, r) => el('tr', {}, el('th', { scope: 'row', text: rowLabel(row) }),
         ...Array.from({ length: outs }, (_, c) => el('td', {}, crosspoint(r, c)))));
       outSel = Math.min(outSel, outs - 1);
+      xpSel = { r: Math.min(xpSel.r, rows.length - 1), c: Math.min(xpSel.c, outs - 1) };
+      const xpPanel = crosspointPanel();
       const outRows = Array.from({ length: outs }, (_, c) => el('div', { class: 'mx-out' },
         el('button', { class: 'mbtn n' + (c === outSel ? ' on' : ''), type: 'button', text: outLabel(c), title: t('live.renameTitle'), 'aria-pressed': String(c === outSel),
           onclick: () => { outSel = c; render(); }, ondblclick: () => ctx.rename('out' + (c + 1)) }),
@@ -91,9 +117,9 @@
       const controls = outputControls();
       parts.body.replaceChildren(el('div', { class: 'mx-wrap' },
         el('div', { class: 'mx-scroll' }, el('table', { class: 'mx' }, el('thead', {}, head), el('tbody', {}, ...body))),
-        el('div', { class: 'mx-outs' }, el('span', { class: 'etch section-title', text: t('live.outputs') }), el('div', { class: 'mx-out-list' }, ...outRows),
+        el('div', { class: 'mx-outs' }, xpPanel.root, el('span', { class: 'etch section-title', text: t('live.outputs') }), el('div', { class: 'mx-out-list' }, ...outRows),
           el('div', { class: 'sel-controls' }, ...[...controls.values()].map((w) => w.root)))));
-      return { controls, rows };
+      return { controls, rows, xpPanel };
     }
 
     function refreshMatrix() {
@@ -101,6 +127,10 @@
         const db = value('mtx', b.dataset.param);
         const on = db > L.OFF_DB;
         b.classList.toggle('on', on);
+        const r = Number(b.dataset.row);
+        const sel = r === xpSel.r && Number(b.dataset.param.split('_')[2]) - 1 === xpSel.c;
+        b.classList.toggle('sel', sel);
+        b.setAttribute('aria-pressed', String(sel));
         b.textContent = on ? L.formatDb(db) : '—';
         const c = Number(b.dataset.param.split('_')[2]);
         b.setAttribute('aria-label', t('live.crosspoint', { row: rowLabel(view.rows[Number(b.dataset.row)]), out: outLabel(c - 1), value: on ? L.formatDb(db) + ' dB' : '—' }));
@@ -109,6 +139,7 @@
         s.textContent = t('live.delay', { ms: ctx.num(value('mtx', `out_${Number(s.dataset.delay) + 1}_delay`), 1) });
       }
       for (const [id, w] of view.controls) if (!w.isActive()) w.refresh(value('mtx', id));
+      refreshCrosspointPanel(view.xpPanel);
     }
 
     /** Changing a key rewires the console; the compressor listens to its key from then on. */

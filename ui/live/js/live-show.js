@@ -72,7 +72,26 @@
     return withItem(show, 'channels', channel, { input });
   }
 
-  const api = { MAX_NAME, rename, setKey, setInserts, setFxType, setInput };
+  /**
+   * What recalling `snap` would do, for the scene list: channels open or closed by
+   * their fader, channels and buses muted, and how many values differ from now
+   * (valueOf(node, param) reads the console as it is).
+   */
+  function sceneSummary(show, snap, valueOf) {
+    const values = (snap && snap.values) || {};
+    const fader = (id) => (values[id] && typeof values[id].fader === 'number' ? values[id].fader : null);
+    const channels = show.channels.map((c, i) => L.channelId(i)).filter((id) => fader(id) !== null);
+    const open = channels.filter((id) => fader(id) > L.OFF_DB).length;
+    const items = [...show.channels.map((c, i) => L.channelId(i)), ...show.subs.map((x, k) => 'sub' + (k + 1)), ...show.fx.map((x, k) => 'fxr' + (k + 1))];
+    const muted = items.filter((id) => values[id] && values[id].mute >= 0.5);
+    let changes = 0;
+    for (const [node, params] of Object.entries(values)) {
+      for (const [param, value] of Object.entries(params || {})) if (valueOf(node, param) !== value) changes += 1;
+    }
+    return { open, closed: channels.length - open, muted, changes };
+  }
+
+  const api = { MAX_NAME, rename, setKey, setInserts, setFxType, setInput, sceneSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveShow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

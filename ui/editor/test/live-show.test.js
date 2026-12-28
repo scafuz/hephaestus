@@ -90,3 +90,26 @@ test('names and colours change without touching the rest', () => {
   assert.throws(() => S.rename(show, 'ch2', { color: 'red; x' }));
   assert.equal(S.rename(show, 'ch2', { name: 'x'.repeat(80) }).channels[1].name.length, S.MAX_NAME);
 });
+
+test('a scene summary tells what GO would change', () => {
+  const show = console8();
+  const snap = {
+    name: 'Verse',
+    values: {
+      ch1: { fader: -6, mute: 0 },
+      ch2: { fader: L.OFF_DB, mute: 1 },
+      ch3: { fader: 0, mute: 1 },
+      sub1: { fader: 0, mute: 0 },
+      fx1: { decay: 3 },
+    },
+  };
+  const now = { ch1: { fader: -6, mute: 0 }, ch2: { fader: 0, mute: 0 }, ch3: { fader: 0, mute: 1 }, sub1: { fader: 0, mute: 0 }, fx1: { decay: 2 } };
+  const valueOf = (node, param) => now[node][param];
+  const s = S.sceneSummary(show, snap, valueOf);
+  assert.equal(s.open, 2, 'channels with the fader up');
+  assert.equal(s.closed, 1);
+  assert.deepEqual(s.muted, ['ch2', 'ch3']);
+  assert.equal(s.changes, 3, 'ch2 fader, ch2 mute, fx1 decay');
+  assert.equal(S.sceneSummary(show, { name: 'x', values: {} }, valueOf).changes, 0);
+  assert.equal(snap.values.ch1.fader, -6, 'never mutates');
+});

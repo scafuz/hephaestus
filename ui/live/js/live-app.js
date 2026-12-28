@@ -14,7 +14,7 @@
   I18n.applyDom();
   const { t } = I18n;
   window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
-  window.HepMarquee.watch(document.body, ['.strip-name b', '.cname']);
+  window.HepMarquee.watch(document.body, ['.strip-name b', '.cname', '.show-box strong', '.show-box small', '.card .p', '.card .s', '.scene-row .name', '.tile-label']);
   const L = window.HepLiveModel;
   const Y = window.HepLiveLayout;
   const Edit = window.HepLiveEdit;
@@ -142,6 +142,9 @@
   ctx.pickFile = (request) => files.open(request);
   const channel = window.HepLiveChannel.create(ctx);
   const strips = window.HepLiveStrips.create($('strips'), ctx);
+  const scenes = window.HepLiveScenes.create($('scenes'), $('btn-scenes'), {
+    t, show, valueOf: (node, param) => client.valueOf(node, param), recall: (i) => recall(i), changed: () => renderShowLine(),
+  });
   const tabs = window.HepLiveTabs.create({ plate: $('tabs-plate'), tabs: $('tabs'), help: $('tab-help'), body: $('tab-body') }, ctx);
 
   /** Sends only the cuts that change; the engine glides every one of them. */
@@ -173,16 +176,24 @@
     const s = show();
     const snaps = (s && s.snapshots) || [];
     const current = s ? s.current : -1;
-    $('show-line').textContent = t('live.showLine', { name: (s && s.name) || t('live.untitled'), n: current + 1, total: snaps.length });
-    $('snap-name').textContent = snaps[current] ? snaps[current].name : t('live.noSnapshot');
-    $('snap-prev').disabled = !s || current <= 0;
-    $('snap-go').disabled = !s || current + 1 >= snaps.length;
+    const picked = scenes ? scenes.picked() : null;
+    const ready = picked !== null && Boolean(snaps[picked]);
+    $('show-box').classList.toggle('ready', ready);
+    $('show-line').textContent = ready ? t('live.sceneReadyLine', { n: picked + 1, total: snaps.length })
+      : t('live.showLine', { name: (s && s.name) || t('live.untitled'), n: current + 1, total: snaps.length });
+    const shown = ready ? snaps[picked] : snaps[current];
+    $('snap-name').textContent = shown ? shown.name : t('live.noSnapshot');
+    $('snap-go').disabled = !s || (!ready && current + 1 >= snaps.length);
+    $('snap-go').classList.toggle('armed', ready);
+    $('snap-go').title = ready ? t('live.goPicked') : t('live.goTitle');
     $('btn-store').disabled = !s;
     $('btn-save').disabled = !s;
   }
 
+  let lastHost = {};
   function renderStatus(tele) {
     const h = (tele && tele.host) || {};
+    if (h.sampleRate) lastHost = h;
     if (h.sampleRate) $('st-rate').textContent = t('live.rateLine', { rate: I18n.num(h.sampleRate / 1000, 1), frames: h.bufferFrames });
     budget = h.budgetUs || budget;
     const g = graphDoc();
@@ -263,6 +274,7 @@
     const io = ctx.deviceIo();
     $('btn-new-show').title = t('live.newShowTitle', { inputs: io ? io.inputs : 0, outputs: io ? io.outputs : 0 });
     renderLayers();
+    scenes.refresh();
     renderShowLine();
     strips.build();
     tabs.render();
@@ -293,7 +305,7 @@
       rebuildView();
       channel.onGraph(graphDoc());
     })
-    .on('ui', () => { renderShowLine(); renderLayers(); strips.build(); tabs.render(); })
+    .on('ui', () => { scenes.refresh(); renderShowLine(); renderLayers(); strips.build(); tabs.render(); })
     .on('param', (msg) => { channel.onParam(msg); queueRefresh(); })
     .on('params', queueRefresh)
     .on('bypass', queueRefresh)
@@ -309,29 +321,27 @@
       channel.onTelemetry(tele);
     });
 
-  // --- language -----------------------------------------------------------------
-  $('lang').replaceChildren(...I18n.languages().map((l) => el('button', {
-    class: 'mbtn' + (l.code === I18n.lang() ? ' on' : ''), type: 'button', text: l.code.toUpperCase(), title: l.name,
-    'aria-pressed': String(l.code === I18n.lang()), lang: l.code,
-    onclick: () => {
-      if (l.code === I18n.lang()) return;
-      I18n.save(l.code);
-      const url = new URL(location.href);
-      url.searchParams.delete('lang');
-      location.replace(url.href);
-    },
-  })));
-
   // --- controls -------------------------------------------------------------------
-  $('snap-go').onclick = () => recall(show().current + 1);
-  $('snap-prev').onclick = () => recall(show().current - 1);
+  $('snap-go').onclick = () => scenes.go();
   $('btn-store').onclick = store;
   $('btn-save').onclick = askName;
   $('btn-new-show').onclick = newShow;
-  $('btn-midi').onclick = () => midiPanel.open();
-  $('btn-audio').onclick = () => audio.open();
   const shows = window.HepLiveShows.create({ client, t, toast, report, newShow });
-  $('btn-shows').onclick = () => shows.open();
+  const settings = window.HepLiveSettings.create({
+    t, I18n,
+    audioLine: () => {
+      const hello = client.state.hello;
+      if (!hello || !lastHost.sampleRate) return t('live.settingsAudioNone');
+      const name = hello.mode === 'sim' ? t('audio.simulation') : hello.device || '—';
+      return t('live.settingsAudio', { device: name, rate: I18n.num(lastHost.sampleRate / 1000, 1), frames: lastHost.bufferFrames });
+    },
+    showLine: () => {
+      const s = show();
+      return s ? t('live.settingsShow', { name: s.name || t('live.untitled'), n: s.snapshots.length }) : t('live.settingsShowNone');
+    },
+    openAudio: () => audio.open(), openShows: () => shows.open(), openMidi: () => midiPanel.open(),
+  });
+  $('btn-settings').onclick = () => settings.open();
   $('btn-open-show').onclick = () => shows.open();
   $('save-form').onsubmit = (e) => {
     e.preventDefault();

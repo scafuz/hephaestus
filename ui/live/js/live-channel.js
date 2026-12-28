@@ -36,6 +36,7 @@
     const { t } = ctx;
     let current = null;
     let pending = null; // reopen on this node once the rebuilt console arrives
+    let paletteFor = null; // the channel whose insert palette is open
 
     const show = () => ctx.show();
     const nodeOf = (id) => (ctx.graph() ? ctx.graph().nodes.find((n) => n.id === id) : null);
@@ -117,8 +118,10 @@
     function insertChip(s, index, type, j) {
       const id = L.insertId(index, j);
       const bypassed = ctx.client.isBypassed(id);
+      const name = chip(ctx.typeName(type), id);
+      name.prepend(global.HepIcons.svg(type, 16));
       return el('span', { class: 'chain-insert' + (bypassed ? ' bypassed' : '') },
-        chip(ctx.typeName(type), id),
+        name,
         el('button', { class: 'mbtn small' + (bypassed ? '' : ' on'), type: 'button', text: t('live.insertOn'), 'aria-pressed': String(!bypassed),
           title: t('live.insertOnTitle'), onclick: () => ctx.client.setBypass(id, !bypassed).then(() => open(current)).catch(ctx.report) }),
         el('button', { class: 'mbtn small', type: 'button', text: '×', title: t('live.insertRemove'), 'aria-label': t('live.insertRemove'),
@@ -146,12 +149,25 @@
     function channelChain(s, index) {
       const id = L.channelId(index);
       const inserts = L.insertsOf(s.channels[index]);
-      const add = inserts.length < L.MAX_INSERTS ? E.typeSelect(L.INSERT_TYPES, '', t('live.insertAdd'), ctx.typeName, (type) => {
-        if (type) rewire((g, sh) => Y.change(g, S.setInserts(sh, index, [...inserts, type])), L.insertId(index, inserts.length));
-      }, t('live.insertAdd')) : null;
+      const add = inserts.length < L.MAX_INSERTS ? el('button', { class: 'mbtn chip add' + (paletteFor === index ? ' on' : ''), type: 'button',
+        text: t('live.insertAdd'), 'aria-haspopup': 'menu', 'aria-expanded': String(paletteFor === index),
+        onclick: () => { paletteFor = paletteFor === index ? null : index; open(current); } }) : null;
       return [inputSelect(s, index), el('span', { class: 'arrow', text: '→' }),
         ...inserts.map((type, j) => insertChip(s, index, type, j)), add || '',
         el('span', { class: 'arrow', text: '→' }), chip(t('live.stripChip'), id), keySelect(s, id)];
+    }
+
+    /** Tiles of every effect a channel can insert; a tap adds it and opens it. */
+    function insertPalette(s, index) {
+      const inserts = L.insertsOf(s.channels[index]);
+      return global.HepLivePalette.create({
+        t, types: L.INSERT_TYPES, catalog: ctx.client.nodeTypes(), nameOf: (d) => ctx.typeName(d.type),
+        onPick: (type) => {
+          paletteFor = null;
+          rewire((g, sh) => Y.change(g, S.setInserts(sh, index, [...inserts, type])), L.insertId(index, inserts.length));
+        },
+        onClose: () => { paletteFor = null; open(current); },
+      });
     }
 
     function busChain(s, index) {
@@ -175,7 +191,9 @@
       else parts = [chip(t('live.main'), 'main'), el('span', { class: 'arrow', text: '→' }), chip(ctx.typeName('hep.limiter'), 'lim')];
       const files = filesOf(node);
       const bar = el('div', { class: 'chain-bar', role: 'group', 'aria-label': t('live.chain') }, ...parts);
-      return files.length ? el('div', { class: 'chain-stack' }, bar, el('div', { class: 'chain-bar files', role: 'group', 'aria-label': t('live.files') }, ...files)) : bar;
+      const palette = owner.kind === 'channel' && paletteFor === owner.index ? insertPalette(s, owner.index) : '';
+      const filesBar = files.length ? el('div', { class: 'chain-bar files', role: 'group', 'aria-label': t('live.files') }, ...files) : '';
+      return el('div', { class: 'chain-stack' }, bar, palette, filesBar);
     }
 
     const editor = global.HepBlockEditor.create({
@@ -187,7 +205,8 @@
     function open(id) {
       const node = nodeOf(id);
       const d = node && present(node);
-      if (!d) { current = null; editor.close(); return; }
+      if (!d) { current = null; paletteFor = null; editor.close(); return; }
+      if (ownerOf(id).kind !== 'channel' || ownerOf(id).index !== paletteFor) paletteFor = null;
       current = id;
       editor.open(node, d);
     }
