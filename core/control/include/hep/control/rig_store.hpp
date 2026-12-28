@@ -19,7 +19,7 @@ namespace hep::control {
 class RigStore {
 public:
     static constexpr std::size_t kMaxNameBytes = 64;
-    static constexpr std::size_t kMaxRigs = 512;
+    static constexpr std::size_t kMaxRigs = 10000; // as many as a player keeps; a bound so a full disk folder cannot exhaust memory
 
     struct Result {
         bool ok = false;

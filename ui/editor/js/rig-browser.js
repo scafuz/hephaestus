@@ -21,7 +21,8 @@
 
   /**
    * @param {{catalog(): Map, graph(): object|null, load(doc: object): void, toast(text: string): void,
-   *          client: object, describeError(e: object): string}} api
+   *          client: object, describeError(e: object): string, loaded?(rig: object): void}} api
+   * loaded: told which rig is about to play ({kind: 'factory', id} or {kind: 'saved', name}).
    */
   function create(api) {
     const rigs = () => global.HepFactoryRigs || [];
@@ -90,6 +91,7 @@
         const g = api.graph();
         if (g && g.nodes.length > 0 && !armed(loadKey)) return arm(loadKey);
         state.armed = null;
+        if (api.loaded) api.loaded({ kind: 'saved', name });
         api.client.loadRig(name).then(() => { api.toast(t('rigs.loaded', { name })); dlg.close(); }, fail);
       };
       const remove = () => {
@@ -141,6 +143,7 @@
         api.toast(t('rigs.broken', { reason: e.message }));
         return;
       }
+      if (api.loaded) api.loaded({ kind: 'factory', id: rig.id });
       api.load(doc);
       api.toast(t('rigs.loaded', { name: rigName(rig) }));
       dlg.close();

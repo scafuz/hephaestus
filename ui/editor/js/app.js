@@ -14,11 +14,13 @@
   window.HepMarquee.watch(document.body, ['.etch', '.cname', '.branch-slot .sub', '.insp-meters .info > *']);
   const { t } = I18n;
   window.Hep.param.localize({ num: I18n.num, on: t('common.on'), off: t('common.off') });
-  const { el, portMeter } = window.HepWidgets;
+  const { el } = window.HepWidgets;
   const G = window.HepGraph;
   const $ = (id) => document.getElementById(id);
   const TOAST_MS = 6000;
   const MAX_NODES = 320; // kMaxGraphNodes
+  const DSP_AMBER = 0.7; // callback share of the budget: amber, then red (the old load bar marks)
+  const DSP_RED = 0.9;
 
   const Endpoint = window.HepEndpoint;
   const endpoint = Endpoint.resolve(location, window.localStorage);
@@ -30,7 +32,6 @@
   Endpoint.watch(client, endpoint, location, window.localStorage);
 
   let selected = null;
-  let portViews = { in: [], out: [] };
 
   // --- feedback -------------------------------------------------------------
   let toastTimer = null;
@@ -201,7 +202,11 @@
   }
 
   const files = window.HepAssetManager.create({ client, toast, describeError });
-  const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast, client, describeError });
+  const rigs = window.HepRigBrowser.create({ catalog, graph: graphDoc, load: (doc) => load(doc), toast, client, describeError,
+    loaded: (rig) => rigBar.fromLibrary(rig) });
+  const rigBar = window.HepRigBar.create({ client, catalog, graph: graphDoc, load: (doc) => load(doc), openLibrary: () => rigs.open(), toast, describeError });
+  $('rig-nav-host').replaceWith(rigBar.nav);
+  $('header-buttons').append(...rigBar.buttons);
   const audio = window.HepAudioPanel.create({ client, toast, describeError });
   const midiPanel = window.HepMidiPanel.create({ client, graph: graphDoc, catalog, toast, describeError });
   function browseAssets(nodeId, slot) {
@@ -301,8 +306,6 @@
     if (focused) graphView.focus(focused);
     $('graph-nodes').textContent = t('graph.nodes', { count: g.nodes.length, max: MAX_NODES });
     $('graph-title').textContent = t('graph.title', { inputs: g.io.inputs, outputs: g.io.outputs });
-    $('preset-name').textContent = (g.name || t('header.untitled')).toUpperCase();
-    $('preset-sub').textContent = t('header.generation', { n: client.state.graph.generation });
     const node = selected && g.nodes.find((n) => n.id === selected);
     if (!node) return inspector.showEmpty();
     const d = cat.get(node.type);
@@ -363,36 +366,26 @@
     $('lib-list').replaceChildren(...(items.length ? items : [el('div', { class: 'sub', text: t('library.empty') })]));
   }
 
-  function buildPorts(tele) {
-    const setup = client.state.setup;
-    for (const kind of ['in', 'out']) {
-      const list = kind === 'in' ? tele.inputs : tele.outputs;
-      if (portViews[kind].length === list.length) continue;
-      const names = setup && (kind === 'in' ? setup.inputPorts : setup.outputPorts);
-      portViews[kind] = list.map((_, i) => {
-        const p = names && names[i];
-        const name = p ? p.name + (p.channel === null ? ' ✕' : '') : t(kind === 'in' ? 'ports.in' : 'ports.out', { n: i + 1 });
-        return portMeter(name, () => client.resetPeaks().catch((e) => toast(describeError(e))));
-      });
-      $(kind === 'in' ? 'ports-in' : 'ports-out').replaceChildren(...portViews[kind].map((m) => m.root));
-    }
-  }
-
   function updateHeader(tele) {
     const h = tele.host;
     const sr = h.sampleRate || (client.state.hello && client.state.hello.sampleRate) || 48000;
     const lat = tele.engine.latencySamples;
     $('st-rate').textContent = I18n.num(sr / 1000, 1) + ' kHz';
-    $('st-block').textContent = t('status.block', { frames: h.bufferFrames, ms: I18n.num((h.bufferFrames / sr) * 1000, 3) });
+    $('st-block').textContent = t('status.frames', { frames: h.bufferFrames });
+    $('st-block').title = t('status.block', { frames: h.bufferFrames, ms: I18n.num((h.bufferFrames / sr) * 1000, 3) });
     $('st-lat').textContent = t('status.latency', { samples: lat });
     $('graph-lat').textContent = t('graph.latency', { samples: lat, ms: I18n.num((lat / sr) * 1000, 2) });
     const x = $('st-xrun');
     x.textContent = String(h.overloads);
     x.className = h.overloads > 0 ? 'bad' : 'ok';
-    $('st-nan').textContent = 'NaN/Inf ' + tele.engine.nonFiniteSamples;
+    const nan = tele.engine.nonFiniteSamples;
+    $('st-nan').hidden = !nan;
+    $('st-nan').textContent = 'NaN/Inf ' + nan;
     const ratio = h.budgetUs > 0 ? h.maxCallbackUs / h.budgetUs : 0;
-    $('load-txt').textContent = `${h.maxCallbackUs.toFixed(0)} / ${h.budgetUs.toFixed(0)} µs`;
-    $('load-rest').style.width = Math.max(0, 100 - ratio * 100) + '%';
+    const load = $('load-txt');
+    load.textContent = t('status.dsp', { pct: Math.round(ratio * 100) });
+    load.title = t('status.dspTitle', { max: h.maxCallbackUs.toFixed(0), budget: h.budgetUs.toFixed(0) });
+    load.className = ratio >= DSP_RED ? 'bad' : ratio >= DSP_AMBER ? 'warn' : '';
   }
 
   // --- protocol events --------------------------------------------------------
@@ -400,20 +393,20 @@
     .on('open', () => { $('conn-dot').classList.add('on'); $('st-conn').lastChild.textContent = t('status.connected'); })
     .on('close', () => { $('conn-dot').classList.remove('on'); $('st-conn').lastChild.textContent = t('status.disconnected'); })
     .on('hello', (h) => {
-      $('st-mode').textContent = t(h.mode === 'sim' ? 'status.sim' : h.mode === 'plugin' ? 'status.plugin' : 'status.live');
-      $('st-device').textContent = h.mode === 'sim' ? t('audio.simulation') : (h.device || '—');
+      $('st-device').textContent = h.mode === 'sim' ? t('audio.simulation') : h.mode === 'plugin' ? t('status.plugin') : (h.device || '—');
+      $('st-device').title = $('st-device').textContent;
       // Inside a DAW the host owns the audio device and the MIDI ports.
       $('btn-audio').hidden = h.mode === 'plugin';
       $('btn-midi').hidden = h.mode === 'plugin';
       audio.onStream();
     })
     .on('catalog', () => { renderLibrary(); renderGraph(); })
-    .on('setup', () => { portViews = { in: [], out: [] }; renderGraph(); audio.onStream(); })
-    .on('graph', () => { portViews = { in: [], out: [] }; renderGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
+    .on('setup', () => { renderGraph(); audio.onStream(); })
+    .on('graph', () => { renderGraph(); rigBar.onGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
-    .on('bypass', () => renderGraph())
+    .on('bypass', () => { renderGraph(); rigBar.render(); })
     .on('midi', (m) => { onMidiState(m); midiPanel.refresh(); inspector.refreshParams(); })
-    .on('rigs', () => { midiPanel.refresh(); rigs.refresh(); })
+    .on('rigs', () => { midiPanel.refresh(); rigs.refresh(); rigBar.onRigs(); })
     .on('midi.activity', (a) => { midiPanel.onActivity(a); flashMidi(); })
     .on('assets', () => { inspector.refreshParams(); files.refresh(); })
     .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
@@ -423,13 +416,11 @@
       blockEditor.onParam(m);
       const node = graphDoc() && graphDoc().nodes.find((n) => n.id === m.node);
       if (node) graphView.setReadout(m.node, readoutOf(node, catalog().get(node.type)));
+      rigBar.render();
     })
     .on('requestError', (e) => toast(describeError(e)))
     .on('error', (e) => { if (e.id === undefined) toast(describeError(e)); })
     .on('telemetry', (tele) => {
-      buildPorts(tele);
-      tele.inputs.forEach((m, i) => portViews.in[i] && portViews.in[i].set(m));
-      tele.outputs.forEach((m, i) => portViews.out[i] && portViews.out[i].set(m));
       graphView.update(tele);
       inspector.update(tele);
       blockEditor.onTelemetry(tele);
@@ -456,7 +447,14 @@
   $('lib-toggle').onclick = () => setLibraryCollapsed(!$('library').classList.contains('collapsed'));
   setLibraryCollapsed(savedLibraryCollapsed());
   $('btn-reset').onclick = () => client.resetPeaks().catch((e) => toast(describeError(e)));
-  $('btn-save').onclick = () => {
+  // Header menu (gear): audio, MIDI, files, open, export, language; closes on any choice or outside click.
+  const menu = $('header-menu');
+  const setMenu = (open) => { menu.hidden = !open; $('btn-menu').setAttribute('aria-expanded', String(open)); };
+  $('btn-menu').onclick = (e) => { e.stopPropagation(); setMenu(menu.hidden); };
+  menu.addEventListener('click', (e) => { if (e.target.closest('.mbtn') && !e.target.closest('.lang')) setMenu(false); });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) setMenu(false); });
+  $('btn-export').onclick = () => {
     const g = graphDoc();
     if (!g) return;
     const blob = new Blob([JSON.stringify(g, null, 2) + '\n'], { type: 'application/json' });

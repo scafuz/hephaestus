@@ -76,3 +76,14 @@ TEST(RigStore, ListMessage) {
     EXPECT_EQ(doc["type"], "rigs");
     EXPECT_EQ(doc["rigs"], (nlohmann::json{"A", "B"}));
 }
+
+TEST(RigStore, KeepsFarMoreRigsThanTheOldLimit) {
+    const auto dir = freshDir("rigs-many");
+    constexpr int kMany = 600; // the library used to stop at 512
+    {
+        RigStore store(dir);
+        for (int i = 0; i < kMany; ++i) ASSERT_TRUE(store.save("Rig " + std::to_string(i), oneGain(0.0)).ok) << i;
+    }
+    EXPECT_EQ(RigStore(dir).names().size(), static_cast<std::size_t>(kMany));
+    EXPECT_GE(RigStore::kMaxRigs, 10000u);
+}

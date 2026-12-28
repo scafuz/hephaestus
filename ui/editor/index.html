@@ -19,41 +19,32 @@
 </head>
 <body>
 <div class="app">
-  <header class="brushed">
+  <header class="brushed rig-header">
     <div class="brand">
-      <img class="brand-mark" src="../brand/hephaestus-rig.svg" width="50" height="50" alt="">
+      <img class="brand-mark" src="../brand/hephaestus-rig.svg" width="36" height="36" alt="">
       <div class="brand-text">
         <span class="wordmark">Hephaestus</span>
-        <span class="edition"><span class="ed-pill etch">Rig</span><span class="etch tagline" data-i18n="header.tagline">Multieffetto chitarra / basso</span></span>
+        <span class="etch rig-tagline" data-i18n="header.tagline">Rig · multieffetto chitarra / basso</span>
       </div>
     </div>
-    <div class="brand-rule" aria-hidden="true"></div>
-    <div class="lcd preset">
-      <small id="preset-sub">—</small>
-      <strong id="preset-name">—</strong>
-    </div>
-    <div class="lcd ports-box" role="group" data-i18n-aria="ports.title">
-      <div class="port-group"><span class="etch" data-i18n="ports.inputs">Ingressi · dBFS peak</span><div class="ports" id="ports-in"></div></div>
-      <div class="port-group"><span class="etch" data-i18n="ports.outputs">Uscite · dBFS peak</span><div class="ports" id="ports-out"></div></div>
-    </div>
+    <button class="mbtn icon" id="btn-rigs" type="button" data-i18n-aria="rigs.open" data-i18n-title="rigs.openTitle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div id="rig-nav-host" class="rig-nav-host"></div>
     <div class="spacer"></div>
-    <div class="lcd status" aria-live="off">
-      <span id="st-rate">— kHz</span><span id="st-block">— fr</span><span id="st-lat">—</span><span id="st-conn"><span class="conn-dot" id="conn-dot"></span><span data-i18n="status.disconnected">disconnesso</span></span>
-      <span>XRUN <b class="ok" id="st-xrun">0</b></span><span id="st-mode">—</span><span id="st-nan">NaN/Inf 0</span><span id="st-device" style="color:#8e959e">—</span>
+    <div class="lcd rig-status" aria-live="off">
+      <span><span id="st-rate">— kHz</span> · <span id="st-block">— fr</span></span><span id="st-lat">—</span><span>XRUN <b class="ok" id="st-xrun">0</b> <span id="st-nan" hidden></span></span>
+      <span id="st-conn"><span class="conn-dot" id="conn-dot"></span><span data-i18n="status.disconnected">disconnesso</span></span><span id="st-device">—</span><span id="load-txt">—</span>
     </div>
-    <div class="load">
-      <div class="row mono"><span class="etch" style="font-size:10px;color:var(--dim)" data-i18n="header.callbackMax">Callback max</span><span id="load-txt" style="color:var(--amber)">— µs</span></div>
-      <div class="hbar"><div class="fill"></div><div class="rest" id="load-rest" style="width:100%"></div>
-        <div class="mark" style="left:70%;background:#e8ebee"></div><div class="mark" style="left:90%;background:var(--red)"></div></div>
+    <div class="header-buttons" id="header-buttons">
+      <span class="midi-led" id="midi-led" data-i18n-title="header.midiActivity"></span>
+      <button class="mbtn icon" id="btn-menu" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-aria="header.menu" data-i18n-title="header.menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
-    <div style="display:flex;gap:8px">
-      <div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div>
-      <button class="mbtn" id="btn-audio" type="button" style="height:44px" data-i18n="audio.open" data-i18n-title="audio.openTitle">Audio</button>
-      <button class="mbtn" id="btn-midi" type="button" style="height:44px" data-i18n-title="midi.openTitle"><span data-i18n="midi.open">MIDI</span> <span class="midi-led" id="midi-led"></span></button>
-      <button class="mbtn" id="btn-rigs" type="button" style="height:44px" data-i18n="rigs.open" data-i18n-title="rigs.openTitle">Rig</button>
-      <button class="mbtn" id="btn-files" type="button" style="height:44px" data-i18n="files.open" data-i18n-title="files.openTitle">File</button>
-      <button class="mbtn" id="btn-open" type="button" style="height:44px" data-i18n="header.open">Apri…</button>
-      <button class="mbtn primary" id="btn-save" type="button" style="height:44px;font-weight:700" data-i18n="header.export">Esporta</button>
+    <div class="plate header-menu" id="header-menu" role="menu" hidden>
+      <button class="mbtn" id="btn-audio" type="button" role="menuitem" data-i18n="audio.open" data-i18n-title="audio.openTitle">Audio</button>
+      <button class="mbtn" id="btn-midi" type="button" role="menuitem" data-i18n="midi.open" data-i18n-title="midi.openTitle">MIDI</button>
+      <button class="mbtn" id="btn-files" type="button" role="menuitem" data-i18n="files.open" data-i18n-title="files.openTitle">File</button>
+      <button class="mbtn" id="btn-open" type="button" role="menuitem" data-i18n="header.open">Apri…</button>
+      <button class="mbtn" id="btn-export" type="button" role="menuitem" data-i18n="header.export" data-i18n-title="header.exportTitle">Esporta</button>
+      <div class="menu-lang"><span class="etch" data-i18n="header.language">Lingua</span><div id="lang" class="lang" role="group" data-i18n-aria="header.language"></div></div>
       <input type="file" id="file-open" accept="application/json,.json" hidden>
     </div>
   </header>
@@ -130,6 +121,8 @@
 <script src="js/asset-manager.js"></script>
 <script src="js/rig-model.js"></script>
 <script src="js/rig-browser.js"></script>
+<script src="js/rig-session.js"></script>
+<script src="js/rig-bar.js"></script>
 <script src="js/audio-model.js"></script>
 <script src="js/audio-panel.js"></script>
 <script src="js/midi-model.js"></script>

@@ -58,9 +58,10 @@ past the last snapshot, nothing happens.
 ## Program changes and the rig library
 
 Program changes recall rigs saved in the engine's library, not the factory
-rigs of the editor: open **Rigs**, type a name and **Save** to store the
-current rig (with its bypasses and values), or press **To library** on a
-factory rig. Then add *Program change → rig* in the MIDI panel.
+rigs of the editor: press **Save as** in the header and type a name to store
+the current rig (with its bypasses and values; **Save** then updates it), or
+press **To library** on a factory rig in the rig library. The library keeps up
+to 10,000 rigs. Then add *Program change → rig* in the MIDI panel.
 
 **Numbering.** The editor shows program numbers 1–128, as foot controllers and
 most manuals do. On the wire and in the settings file they are bytes 0–127:

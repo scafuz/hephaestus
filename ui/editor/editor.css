@@ -311,3 +311,43 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 /* Dragging a knob, fader or block never selects text; fields stay selectable. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; }
+
+/* --- rig header: one row, everything 44 px high (as the LIVE console's) ---------- */
+.rig-header { padding: 6px 12px; gap: 10px; flex-wrap: nowrap; }
+.rig-header::before { width: 380px; }
+.rig-header .wordmark { font-size: 16px; line-height: 17px; }
+.rig-header .brand { gap: 10px; flex: none; }
+.rig-header .brand-text { gap: 1px; }
+.rig-tagline { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: var(--amber); white-space: nowrap; }
+.rig-header .lcd, .rig-header .lcd * { white-space: nowrap; }
+.rig-header .mbtn.icon { width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; flex: none; }
+.rig-nav { position: relative; display: flex; align-items: center; gap: 6px; flex: none; }
+.rig-lcd { box-sizing: border-box; cursor: pointer; width: 300px; height: 44px; padding: 4px 12px; display: flex; flex-direction: column;
+           justify-content: center; align-items: flex-start; gap: 1px; overflow: hidden; border: 0; text-align: left; }
+.rig-lcd:focus-visible { outline: 2px solid var(--amber); }
+.rig-lcd small { font: 10px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber-dim); overflow: hidden; text-overflow: ellipsis; }
+.rig-lcd strong { font: 700 15px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; }
+.rig-lcd.changed small { color: var(--amber); }
+.rig-lcd.armed small { color: var(--red); font-weight: 700; }
+.rig-step span { font-size: 14px; }
+.rig-save-pop { position: absolute; left: 0; top: 52px; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 10px; width: 460px;
+                box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.1); }
+.rig-save-pop[hidden] { display: none; }
+.rig-save-pop > .etch { font-size: 10px; color: var(--dim); flex: none; }
+.rig-name-field { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber);
+                  border: 0; background: #090b0a; }
+.rig-status { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 4px 12px; display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px;
+              font-size: 10.5px; color: var(--lcd-text); }
+.rig-status > span { overflow: hidden; text-overflow: ellipsis; }
+.rig-status b.ok { color: var(--ok); } .rig-status b.bad { color: var(--red); }
+.rig-status .warn { color: var(--amber); } .rig-status .bad { color: var(--red); }
+.rig-header .header-buttons { display: flex; gap: 6px; align-items: center; flex: none; }
+.rig-header .header-buttons > .mbtn:not(.icon) { height: 44px; font-weight: 700; }
+.rig-header .mbtn.go { color: #1a1205; background: linear-gradient(180deg, #ffd27a, #e09210); }
+.header-menu { position: absolute; right: 12px; top: 62px; z-index: 40; display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 200px;
+               box-shadow: 0 20px 60px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.1); }
+.header-menu[hidden] { display: none; }
+.header-menu > .mbtn { height: 40px; justify-content: flex-start; }
+.menu-lang { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px 0; }
+.menu-lang > .etch { font-size: 10px; color: var(--dim); }
+.menu-lang .lang { flex-direction: row; }
