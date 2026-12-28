@@ -272,6 +272,11 @@
         },
       },
       viz: {
+        feedback: {
+          title: 'Spettro in uscita (live, picco tenuto) · curva del filtro: taglio bassi, notch manuale, notch trovati',
+          waiting: 'In attesa dello spettro dal motore',
+          foot: 'Picco {peak} {level} dB · {notches} notch · il più profondo {cut} dB',
+        },
         dyn: {
           title: 'Curva statica IN→OUT · storia riduzione di guadagno (azzurro, ultimi 8 s)',
           titleGate: 'Curva statica IN→OUT · storia attenuazione (azzurro)',

@@ -31,6 +31,8 @@ public:
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
     std::uint32_t latencySamples() const noexcept override { return instances_[0]->latencySamples(); }
     std::uint32_t tailSamples() const noexcept override { return instances_[0]->tailSamples(); }
+    // The first channel's (a display of the left side is enough).
+    const Analysis* analysis() const noexcept override { return instances_[0]->analysis(); }
 
 private:
     std::array<std::unique_ptr<Node>, kMaxChannels> instances_;

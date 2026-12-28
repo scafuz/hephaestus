@@ -116,14 +116,20 @@ button.badge { border: 0; cursor: pointer; min-width: 13px; }
 .pan-bar { width: 100%; height: 6px; border-radius: 3px; background: #0b0c0e; position: relative; }
 .pan-bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3a3e44; }
 .pan-bar i { position: absolute; top: -2px; width: 4px; height: 10px; margin-left: -2px; border-radius: 1px; background: var(--cyan); z-index: 1; }
-.fader-zone { display: flex; gap: 6px; flex: 1 1 auto; min-height: 90px; align-items: stretch; }
+.fader-zone { display: flex; gap: 4px; flex: 1 1 auto; min-height: 90px; align-items: stretch; }
 .mtr { position: relative; width: 6px; border-radius: 1px; overflow: hidden; background: linear-gradient(0deg, #1fb59e 0 80%, #ffb020 80% 95%, #ff4d3d 95%); }
 .mtr .cover { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: #0b0c0e; }
 .mtr::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(9,10,11,.9) 3px 4px); }
 .strip .fader-track { position: relative; width: 34px; height: auto; display: block; touch-action: none; cursor: ns-resize; }
 .fader-track:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 4px; }
 .fader-track::before { content: ""; position: absolute; left: 15px; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: #050607; box-shadow: inset 0 1px 2px #000; }
-.fader-track::after { content: ""; position: absolute; left: 0; right: 0; top: 4px; bottom: 4px; background: repeating-linear-gradient(0deg, transparent 0 15px, #2a2d31 15px 16px); }
+/* dB scale: a tick and a value at each mark of the fader law; 0 dB stands out. */
+.fscale { position: relative; width: 20px; flex: none; }
+.fscale span { position: absolute; left: 0; transform: translateY(50%); display: flex; align-items: center; gap: 2px; white-space: nowrap;
+               font: 7.5px/1 'JetBrains Mono', monospace; color: #7d848c; }
+.fscale span::before { content: ""; width: 4px; height: 1px; background: #4a4f56; }
+.fscale span.zero { color: var(--text); }
+.fscale span.zero::before { background: var(--text); width: 6px; }
 .fcap { position: absolute; left: 3px; width: 28px; height: 18px; margin-bottom: -9px; z-index: 1; border-radius: 3px; box-shadow: 0 3px 6px rgba(0,0,0,.8);
         background: linear-gradient(180deg, #e8ebee 0%, #9aa1a9 45%, #3a3e44 50%, #9aa1a9 55%, #d7dbe0 100%); }
 .fcap::after { content: ""; display: block; margin: 8px 3px 0; height: 2px; background: #1a1d20; }
@@ -138,7 +144,7 @@ button.badge { border: 0; cursor: pointer; min-width: 13px; }
 .strip .note { font: 8.5px 'JetBrains Mono', monospace; color: var(--dim); text-align: center; min-height: 20px; display: flex; align-items: center; }
 
 .strip-tools { display: flex; gap: 3px; width: 100%; align-items: center; }
-.badges.proc { all: unset; cursor: pointer; flex: 1; display: flex; gap: 2px; justify-content: center; padding: 3px 0; border-radius: 4px; }
+.badges.proc { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; padding: 3px 0; border-radius: 4px; }
 .badges.proc:focus-visible { outline: 2px solid var(--cyan); }
 .badge.ins { color: #1a1205; background: #ffd27a; }
 .strip .mbtn.edit { min-height: 0; height: 24px; width: 24px; padding: 0; font-size: 12px; flex: none; }

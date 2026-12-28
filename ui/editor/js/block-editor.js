@@ -13,6 +13,7 @@
 
   const { el, levelBar, grBar, fmtDb, control, channelText } = global.HepWidgets;
   const HISTORY_POINTS = 120;   // GR history: 2 px each on the right of the viz
+  const SPECTRUM_FALL_DB = 0.5; // per telemetry message
   const MODEL_PARAM = 'model';
 
   const I18n = global.HepI18n;
@@ -259,7 +260,7 @@
           el('button', { class: 'mbtn primary', type: 'button', text: t('editor.close'), onclick: close })));
       view = {
         nodeId: node.id, node, d, base, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
-        live: new Map(), history: { gr: [] }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
+        live: new Map(), history: { gr: [], hold: null }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
         scBtn, scHost, panel: null, assign: false,
       };
       dlg.classList.remove('sc-assign');
@@ -315,6 +316,8 @@
         const c = view.ctl.controls.get(id);
         if (c && !c.isActive() && !view.live.has(id)) c.refresh(n.mods[id]);
       }
+      // A spectrum's peak hold (~7 dB/s fall at the telemetry rate).
+      if (n.analysis && n.analysis.bands) view.history.hold = global.HepVizModel.holdBands(view.history.hold, n.analysis.bands, SPECTRUM_FALL_DB);
       view.m.inM.set(n.in);
       view.m.outM.set(n.out);
       const gr = n.meters.gr;

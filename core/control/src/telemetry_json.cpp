@@ -20,6 +20,15 @@ template <typename T> void dropOlder(std::deque<T>& q, double limitMs, double (*
     while (!q.empty() && at(q.front()) < limitMs) q.pop_front();
 }
 
+// Whole dB for the bands (a display), one decimal for the marks.
+json analysisJson(const NodeReading& n) {
+    json bands = json::array();
+    for (const float b : n.bands) bands.push_back(std::isfinite(b) ? std::max(std::round(static_cast<double>(b)), -120.0) : -120.0);
+    json marks = json::array();
+    for (const auto& [hz, db] : n.marks) marks.push_back({std::round(static_cast<double>(hz)), round1(static_cast<double>(db))});
+    return {{"lo", n.bandLoHz}, {"hi", n.bandHiHz}, {"bands", std::move(bands)}, {"notches", std::move(marks)}};
+}
+
 } // namespace
 
 TelemetryAggregator::Levels TelemetryAggregator::advance(LevelState& s, const LevelReading& now, double nowMs) {
@@ -105,6 +114,7 @@ std::string TelemetryAggregator::update(const TelemetrySnapshot& snap, const Hos
             }
             nodes[n.id]["mods"] = std::move(mods);
         }
+        if (n.hasAnalysis) nodes[n.id]["analysis"] = analysisJson(n);
     }
     msg["nodes"] = std::move(nodes);
     const double budgetUs = host.sampleRate > 0.0 ? host.bufferFrames / host.sampleRate * 1e6 : 0.0;

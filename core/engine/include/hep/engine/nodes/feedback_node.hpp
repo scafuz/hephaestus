@@ -42,6 +42,7 @@ public:
     enum class Mode : std::uint8_t { Live, Fixed, Off };
 
     static constexpr std::uint32_t kNotches = 8;
+    static_assert(kNotches <= Analysis::kMarks, "every notch has a mark");
     static constexpr std::uint32_t kTracks = 16;     // peaks followed from frame to frame
     static constexpr std::uint32_t kCandidates = 24; // peaks examined per frame
 
@@ -53,6 +54,7 @@ public:
     void reset() noexcept override;
     void setParam(std::uint32_t paramIndex, double value) noexcept override;
     void process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept override;
+    const Analysis* analysis() const noexcept override { return &analysis_; }
 
 private:
     struct Notch {
@@ -92,6 +94,7 @@ private:
     void startNotch(Notch& n, double hz) noexcept;
     void updateNotches() noexcept;
     void publishMeters() noexcept;
+    void publishAnalysis() noexcept;
     void forgetAll() noexcept;
     double now() const noexcept { return static_cast<double>(samples_) / sampleRate_; }
     float levelAt(std::uint32_t k) const noexcept { return spectrum_[k]; }
@@ -128,6 +131,10 @@ private:
     std::uint32_t sinceHop_ = 0;
     float levelOffsetDb_ = 0.0f;
     std::uint32_t loBin_ = 0, hiBin_ = 0;
+
+    // Display: each band's bins (first, end), refreshed every analysis hop.
+    Analysis analysis_;
+    std::array<std::uint32_t, Analysis::kBands + 1> bandEdges_{};
 };
 
 } // namespace hep::nodes

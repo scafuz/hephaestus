@@ -299,3 +299,36 @@ TEST_F(FeedbackTest, ManualNotchLowCutAndPhase) {
     for (std::size_t i = r.out.size() / 2; i < r.out.size(); ++i)
         ASSERT_NEAR(r.out[i], -sine(1000.0, 0.1)(4800 + i), 1e-4) << "polarity inverted at " << i;
 }
+
+TEST(FeedbackNode, PublishesItsSpectrumAndNotchesForDisplay) {
+    FeedbackNode node;
+    initNode(node);
+    const Analysis* a = node.analysis();
+    ASSERT_NE(a, nullptr);
+    feed(node, 0.25, sine(250.0, 0.2));
+    std::uint32_t loudest = 0;
+    for (std::uint32_t k = 1; k < Analysis::kBands; ++k)
+        if (a->bandsDb[k].load() > a->bandsDb[loudest].load()) loudest = k;
+    EXPECT_NEAR(std::log2(a->bandHz(loudest) / 250.0), 0.0, 0.2);
+    EXPECT_LT(a->bandsDb[0].load(), a->bandsDb[loudest].load() - 40.0f) << "the other bands are far below";
+
+    FeedbackNode howl;
+    initNode(howl);
+    feed(howl, 1.0, sine(1800.0, 0.3));
+    bool found = false;
+    for (std::uint32_t m = 0; m < Analysis::kMarks; ++m) {
+        if (std::abs(howl.analysis()->markHz[m].load() - 1800.0f) < 30.0f) {
+            found = true;
+            EXPECT_LT(howl.analysis()->markDb[m].load(), 0.0f) << "a notch shows its cut";
+        }
+    }
+    EXPECT_TRUE(found) << "a held sine is taken for feedback and notched";
+}
+
+TEST(FeedbackNode, StereoOnABusShowsTheSameAnalysis) {
+    const NodeRegistry registry = NodeRegistry::withBuiltins();
+    auto node = registry.create("hep.feedback", {{"channels", 2.0}});
+    ASSERT_NE(node, nullptr);
+    initNode(*node);
+    EXPECT_NE(node->analysis(), nullptr);
+}

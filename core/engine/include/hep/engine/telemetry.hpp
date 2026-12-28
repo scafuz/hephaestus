@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace hep {
@@ -75,6 +76,11 @@ struct NodeReading {
     std::vector<float> meters;
     std::vector<std::string> modIds; // parameters following a sidechain
     std::vector<float> mods;         // their values now, plain units
+    // The node's display analysis (Node::analysis), when it has one.
+    bool hasAnalysis = false;
+    double bandLoHz = 0.0, bandHiHz = 0.0;
+    std::vector<float> bands;                    // dB
+    std::vector<std::pair<float, float>> marks;  // in use: { Hz, cut dB }
 };
 
 struct TelemetrySnapshot {

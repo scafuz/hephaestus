@@ -37,7 +37,7 @@
     'hep.comp': 'dyn', 'hep.gate': 'dyn', 'hep.limiter': 'dyn', 'hep.eq': 'eq', 'hep.geq': 'geq', 'hep.geq_bass': 'geq', 'hep.wah': 'wah', 'hep.phaser': 'phaser',
     'hep.flanger': 'comb', 'hep.chorus': 'lfo', 'hep.tremolo': 'lfo', 'hep.drive': 'drive', 'hep.amp': 'amp', 'hep.ir': 'ir', 'hep.nam': 'nam', 'hep.reverb': 'reverb',
     'hep.delay': 'delay', 'hep.rotary': 'rotary', 'hep.tuner': 'tuner', 'hep.pitch': 'pitch', 'hep.synth': 'synth',
-    'hep.strip': 'console', 'hep.bus': 'console',
+    'hep.strip': 'console', 'hep.bus': 'console', 'hep.feedback': 'feedback',
   })[type] || 'none';
 
   function responseGrid() {
@@ -278,7 +278,40 @@
     };
   }
 
-  const SCENES = { console: consoleScene, synth: synthScene, dyn: dynScene, eq: eqScene, geq: geqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
+  // Anti-feedback: the output spectrum (live fill, peak-hold line, 0 dB at the top, −100 dB at
+  // the bottom) under the filter's curve (low cut, manual notch, notches found; 0 dB near the top).
+  const SPECTRUM_FLOOR_DB = -100;
+  const CUT_TOP = 14;
+  const CUT_RANGE_DB = 36;
+  const ySpec = (dbv) => Math.min(H, Math.max(0, -dbv / -SPECTRUM_FLOOR_DB * H));
+  const yCut = (dbv) => Math.min(H, CUT_TOP - dbv / CUT_RANGE_DB * (H - CUT_TOP));
+  function spectrumGrid() {
+    let g = '';
+    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) g += `M${xOfF(f).toFixed(0)} 0 L${xOfF(f).toFixed(0)} ${H} `;
+    for (const dbv of [-20, -40, -60, -80]) g += `M0 ${ySpec(dbv)} L${W} ${ySpec(dbv)} `;
+    return g;
+  }
+  function feedbackScene(c) {
+    const a = c.tele && c.tele.analysis;
+    const notches = (a && a.notches) || [];
+    const curve = path(M.feedbackResponse(c.p, notches, RESPONSE_POINTS).map((r, i) => [i / RESPONSE_POINTS * W, yCut(r.db)]));
+    const scene = { grid: spectrumGrid(), ref: `M0 ${CUT_TOP} L${W} ${CUT_TOP}`, line: curve, title: T('feedback.title') };
+    if (!a || !a.bands || !a.bands.length) return Object.assign(scene, { foot: T('feedback.waiting') });
+    const xOfBand = (k) => xOfF(a.lo * Math.pow(a.hi / a.lo, k / (a.bands.length - 1)));
+    const live = a.bands.map((b, k) => [xOfBand(k), ySpec(b)]);
+    const hold = c.history.hold && c.history.hold.length === a.bands.length ? c.history.hold : a.bands;
+    const top = hold.reduce((best, b, k) => (b > hold[best] ? k : best), 0);
+    const topHz = a.lo * Math.pow(a.hi / a.lo, top / (a.bands.length - 1));
+    const cut = notches.reduce((m, n) => Math.min(m, n[1]), 0);
+    return Object.assign(scene, {
+      fill: `${path(live)} L${live[live.length - 1][0].toFixed(1)} ${H} L${live[0][0].toFixed(1)} ${H} Z`,
+      line2: path(hold.map((b, k) => [xOfBand(k), ySpec(b)])),
+      dot: [xOfBand(top), ySpec(hold[top])],
+      foot: T('feedback.foot', { peak: fmtHz(topHz), level: fmt(hold[top], 0), notches: notches.length, cut: fmt(cut) }),
+    });
+  }
+
+  const SCENES = { feedback: feedbackScene, console: consoleScene, synth: synthScene, dyn: dynScene, eq: eqScene, geq: geqScene, wah: wahScene, phaser: phaserScene, comb: combScene, lfo: lfoScene, drive: driveScene, amp: ampScene, ir: irScene, nam: namScene, reverb: reverbScene, delay: delayScene, rotary: rotaryScene, tuner: tunerScene, pitch: pitchScene };
 
   // --- rendering --------------------------------------------------------------------
 

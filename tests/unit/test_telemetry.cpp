@@ -129,3 +129,39 @@ TEST(TelemetryAggregator, ReportsSidechainDrivenValues) {
     const json plain = json::parse(agg.update(engine->readTelemetry(), {}, 100.0));
     EXPECT_FALSE(plain["nodes"]["g1"].contains("mods"));
 }
+
+TEST(TelemetryAggregator, ReportsTheAntiFeedbackSpectrumAndNotches) {
+    const NodeRegistry registry = NodeRegistry::withBuiltins();
+    auto engine = std::make_unique<Engine>();
+    GraphDesc g;
+    g.numInputs = 1;
+    g.numOutputs = 1;
+    g.nodes = {{"fb", "hep.feedback", {}, {}}};
+    g.connections = {{Endpoint::graphInput(0), Endpoint::node("fb", 0)}, {Endpoint::node("fb", 0), Endpoint::graphOutput(0)}};
+    engine->publish(compileGraph(g, registry, {48000.0, 64}).graph);
+    std::vector<float> in(64), out(64);
+    const float* ip = in.data();
+    float* op = out.data();
+    for (int b = 0; b < 750; ++b) { // 1 s of a 1 kHz sine
+        for (int i = 0; i < 64; ++i) in[i] = 0.25f * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(b * 64 + i) / 48000.0f);
+        engine->process(&ip, 1, &op, 1, 64);
+    }
+    control::TelemetryAggregator agg;
+    const json t = json::parse(agg.update(engine->readTelemetry(), {}, 0.0));
+    ASSERT_TRUE(t["nodes"]["fb"].contains("analysis"));
+    const json& a = t["nodes"]["fb"]["analysis"];
+    const auto bands = a["bands"].get<std::vector<double>>();
+    ASSERT_EQ(bands.size(), static_cast<std::size_t>(Analysis::kBands));
+    const double lo = a["lo"].get<double>(), hi = a["hi"].get<double>();
+    const auto loudest = static_cast<std::size_t>(std::max_element(bands.begin(), bands.end()) - bands.begin());
+    const double hz = lo * std::pow(hi / lo, static_cast<double>(loudest) / (bands.size() - 1));
+    EXPECT_NEAR(std::log2(hz / 1000.0), 0.0, 0.2) << "the loudest band is the sine's";
+    EXPECT_GT(bands[loudest], -50.0);
+    EXPECT_TRUE(a["notches"].is_array());
+
+    EXPECT_FALSE(json::parse(control::TelemetryAggregator{}.update([&] {
+        auto e2 = std::make_unique<Engine>();
+        e2->publish(compileGraph(gainGraph(0.0), registry, {48000.0, 32}).graph);
+        return e2->readTelemetry();
+    }(), {}, 0.0))["nodes"]["g1"].contains("analysis")) << "a node without analysis sends none";
+}

@@ -84,6 +84,28 @@
     return freqs(n).map((f) => ({ f, db: bands.reduce((s, k) => s + db(biquadMag(k, f)), out) }));
   }
 
+  // hep.feedback: notch widths (octaves) for Narrow / Normal / Wide, and the manual notch's Q.
+  const FEEDBACK_WIDTH_OCT = [0.05, 0.1, 0.2];
+  const FEEDBACK_MANUAL_Q = 5;
+  const qForOctaves = (oct) => Math.sqrt(Math.pow(2, oct)) / (Math.pow(2, oct) - 1);
+
+  /** Response of hep.feedback: low cut, manual notch and the notches in use ([[hz, cut dB], ...]). */
+  function feedbackResponse(p, notches, n) {
+    const q = qForOctaves(FEEDBACK_WIDTH_OCT[clamp(Math.round(p('width', 1)), 0, 2)]);
+    const filters = [
+      ...(p('low_cut', 20) > 20 ? [rbj('highpass', p('low_cut', 20))] : []),
+      ...(p('notch_depth', 0) > 0 ? [rbj('peak', p('notch_freq', 100), FEEDBACK_MANUAL_Q, -p('notch_depth', 0))] : []),
+      ...(notches || []).filter(([hz, cut]) => hz > 0 && cut < 0).map(([hz, cut]) => rbj('peak', hz, q, cut)),
+    ];
+    return freqs(n).map((f) => ({ f, db: filters.reduce((sum, k) => sum + db(biquadMag(k, f)), 0) }));
+  }
+
+  /** A spectrum's peak hold: each band keeps its highest level, falling `fallDb` per call. */
+  function holdBands(prev, bands, fallDb) {
+    if (!prev || prev.length !== bands.length) return bands.slice();
+    return bands.map((b, k) => Math.max(b, prev[k] - fallDb));
+  }
+
   /** Band-pass (state-variable) response around `centre` with quality `q`, normalised to 0 dB peak. */
   function bandpassResponse(centre, q, n) {
     return freqs(n).map((f) => {
@@ -360,6 +382,7 @@
   }
 
   const api = {
+    feedbackResponse, holdBands,
     adsrPoints,
     SR, DB_FLOOR, compOut, gateOut, limiterOut, staticCurve, rbj, biquadMag, freqs, eqResponse, bandpassResponse,
     phaserResponse, combResponse, lfo, divisionSeconds, lfoHz, driveCurve, harmonics, delayTaps, reverbEnvelope,

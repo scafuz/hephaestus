@@ -212,7 +212,7 @@ NodeReading CompiledGraph::readNode(std::uint32_t nodeIndex) const {
     const NodeDescriptor& d = nodeDescriptor(nodeIndex);
     const Node& node = *nodes_[nodeIndex].node;
     NodeTelemetry& t = telemetry_[nodeIndex];
-    NodeReading r{nodes_[nodeIndex].id, d.typeId, t.input.read(), t.output.read(), t.timing.read(), {}, {}, {}, {}};
+    NodeReading r{nodes_[nodeIndex].id, d.typeId, t.input.read(), t.output.read(), t.timing.read(), {}, {}, {}, {}, false, 0.0, 0.0, {}, {}};
     const std::size_t count = std::min<std::size_t>(d.meters.size(), kMaxNodeMeters);
     for (std::size_t m = 0; m < count; ++m) {
         r.meterIds.push_back(d.meters[m].id);
@@ -222,6 +222,17 @@ NodeReading CompiledGraph::readNode(std::uint32_t nodeIndex) const {
     for (std::uint32_t k = slot.firstRoute; k < slot.firstRoute + slot.numRoutes; ++k) {
         r.modIds.push_back(d.params[routes_[k].param].id);
         r.mods.push_back(routeValues_[k].load(std::memory_order_relaxed));
+    }
+    if (const Analysis* a = node.analysis()) {
+        r.hasAnalysis = true;
+        r.bandLoHz = a->loHz;
+        r.bandHiHz = a->hiHz;
+        r.bands.reserve(Analysis::kBands);
+        for (const auto& b : a->bandsDb) r.bands.push_back(b.load(std::memory_order_relaxed));
+        for (std::uint32_t m = 0; m < Analysis::kMarks; ++m) {
+            const float hz = a->markHz[m].load(std::memory_order_relaxed);
+            if (hz > 0.0f) r.marks.emplace_back(hz, a->markDb[m].load(std::memory_order_relaxed));
+        }
     }
     return r;
 }

@@ -167,6 +167,7 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 - Levels in dBFS, with silence at −120. `peak` is the maximum since the previous send; `rms` is computed over 300 ms; `hold` holds the peak for 2 s; `clips` counts the clipped blocks since the last reset.
 - `cpu` is per node: mean per block and maximum over the last second, in µs.
 - `mods` is present only on nodes with parameters hooked to a sidechain: `{ "<parameter>": value }`, the value the parameter has now, in the parameter's units.
+- `analysis` is present only on nodes that publish a spectrum for a display (today `hep.feedback`): `{ "lo": 40, "hi": 16000, "bands": [64 levels, whole dB, 0 = a full-scale sine], "notches": [[Hz, cut dB], …] }`. Band k is centred at `lo · (hi/lo)^(k/63)`; `notches` lists the notches in use.
 - `host.maxCallbackUs` should be compared with `budgetUs`. The spec's targets are P99.9 ≤ 70 % and maximum ≤ 90 %.
 
 ## Trying it out
@@ -180,4 +181,4 @@ $CLI serve configs/graphs/b0-gain-8x8.json                # with the device (see
 
 ## Planned for upcoming versions
 
-Additional messages that do not break v1: whole-graph presets, scenes, MIDI OUT, per-rig MIDI mappings, `profile.save` and port mapping from the Audio page, port aliases, analysis telemetry (LUFS, spectrum).
+Additional messages that do not break v1: whole-graph presets, scenes, MIDI OUT, per-rig MIDI mappings, `profile.save` and port mapping from the Audio page, port aliases, more analysis telemetry (LUFS).

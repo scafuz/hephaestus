@@ -105,6 +105,12 @@ void FeedbackNode::prepare(const PrepareSpec& spec) {
     loBin_ = std::max<std::uint32_t>(kNearBins, static_cast<std::uint32_t>(std::ceil(kLowestHz / binHz)));
     hiBin_ = std::min(static_cast<std::uint32_t>(std::min(kHighestHz, 0.45 * sampleRate_) / binHz),
                       fftSize_ / 2 - kFarBins - 1);
+    // Display bands: edges halfway (in log) between centres, at least one bin each.
+    for (std::uint32_t k = 0; k <= Analysis::kBands; ++k) {
+        const double edgeHz = analysis_.bandHz(0) * std::pow(analysis_.hiHz / analysis_.loHz, (k - 0.5) / (Analysis::kBands - 1));
+        bandEdges_[k] = std::clamp<std::uint32_t>(static_cast<std::uint32_t>(std::lround(edgeHz / binHz)), 1, fftSize_ / 2 - 1);
+    }
+    for (auto& b : analysis_.bandsDb) b.store(kSilenceDb, std::memory_order_relaxed);
     polarity_.prepare(sampleRate_, kPolarityRampMs);
     lowCut_.prepare(sampleRate_, kSmoothingMs);
     manualFreq_.prepare(sampleRate_, kSmoothingMs);
@@ -202,6 +208,23 @@ void FeedbackNode::analyse() noexcept {
     std::array<Peak, kCandidates> peaks{};
     const std::uint32_t count = findPeaks(peaks, t);
     follow(peaks, count, t);
+    publishAnalysis();
+}
+
+void FeedbackNode::publishAnalysis() noexcept {
+    for (std::uint32_t k = 0; k < Analysis::kBands; ++k) {
+        const std::uint32_t first = bandEdges_[k];
+        const std::uint32_t end = std::max(bandEdges_[k + 1], first + 1);
+        float peak = kSilenceDb;
+        for (std::uint32_t b = first; b < end; ++b) peak = std::max(peak, levelAt(b));
+        analysis_.bandsDb[k].store(peak, std::memory_order_relaxed);
+    }
+    for (std::uint32_t m = 0; m < kNotches; ++m) {
+        const Notch& n = notches_[m];
+        const bool shown = n.depthDb > 0.0 || n.applied.current() > 0.0;
+        analysis_.markHz[m].store(shown ? static_cast<float>(n.freq) : 0.0f, std::memory_order_relaxed);
+        analysis_.markDb[m].store(shown ? static_cast<float>(-n.applied.current()) : 0.0f, std::memory_order_relaxed);
+    }
 }
 
 std::uint32_t FeedbackNode::findPeaks(std::array<Peak, kCandidates>& peaks, const Thresholds& t) const noexcept {

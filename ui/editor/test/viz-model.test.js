@@ -151,3 +151,24 @@ test('synth ADSR: rises to 1 in the attack, settles on the sustain, ends silent'
   assert.ok(last.level < 0.5 * 0.002, 'release reaches -60 dB');
   for (let i = 1; i < pts.length; i++) assert.ok(pts[i].t >= pts[i - 1].t, 'time only moves forward');
 });
+
+test('the anti-feedback curve cuts at each notch, the manual notch and below the low cut', () => {
+  const p = (id, fallback) => ({ width: 1, low_cut: 120, notch_freq: 200, notch_depth: 9 })[id] ?? fallback;
+  const r = V.feedbackResponse(p, [[1250, -12], [3000, -6]], 400);
+  const at = (hz) => r.reduce((best, x) => (Math.abs(Math.log(x.f / hz)) < Math.abs(Math.log(best.f / hz)) ? x : best)).db;
+  assert.ok(at(1250) < -10, 'the first notch');
+  assert.ok(at(3000) < -5 && at(3000) > -7);
+  assert.ok(at(200) < -8, 'the manual notch');
+  assert.ok(at(30) < -12, 'the low cut');
+  assert.ok(Math.abs(at(1250 * 1.5)) < 0.5, 'a notch, not a filter');
+  const flat = V.feedbackResponse((id, f) => (id === 'low_cut' ? 20 : id === 'notch_depth' ? 0 : f), [], 100);
+  assert.ok(flat.every((x) => Math.abs(x.db) < 0.6 || x.f < 40), 'nothing set: flat');
+});
+
+test('the spectrum hold keeps peaks and lets them fall slowly', () => {
+  const first = V.holdBands(null, [-60, -20, -80], 1);
+  assert.deepEqual(first, [-60, -20, -80]);
+  const next = V.holdBands(first, [-70, -50, -30], 1);
+  assert.deepEqual(next, [-61, -21, -30]);
+  assert.deepEqual(V.holdBands([-10, -10], [-60, -60, -60], 1), [-60, -60, -60], 'another band count starts over');
+});

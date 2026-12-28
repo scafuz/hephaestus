@@ -273,6 +273,11 @@
         },
       },
       viz: {
+        feedback: {
+          title: 'Output spectrum (live, peak hold) · filter curve: low cut, manual notch, notches found',
+          waiting: 'Waiting for the spectrum from the engine',
+          foot: 'Peak {peak} {level} dB · {notches} notches · deepest {cut} dB',
+        },
         dyn: {
           title: 'Static curve IN→OUT · gain reduction history (blue, last 8 s)',
           titleGate: 'Static curve IN→OUT · attenuation history (blue)',

@@ -69,6 +69,9 @@
     return node;
   }
 
+  // dB marks beside every fader (the fader law spaces them).
+  const SCALE_MARKS = [10, 5, 0, -5, -10, -20, -30, -40, -60, L.OFF_DB];
+
   function create(root, ctx) {
     const { t } = ctx;
     let views = [];
@@ -103,6 +106,13 @@
         set(now <= L.OFF_DB && step > 0 ? -60 : now + step);
       };
       return { track, cap };
+    }
+
+    /** The dB scale beside a fader, at the positions of the fader law. */
+    function faderScale() {
+      return el('div', { class: 'fscale', 'aria-hidden': 'true' }, ...SCALE_MARKS.map((db) => el('span', {
+        class: db === 0 ? 'zero' : '', style: `bottom:calc(4px + ${L.faderPos(db)} * (100% - 8px))`, text: db <= L.OFF_DB ? '−∞' : L.formatDb(db).replace('.0', ''),
+      })));
     }
 
     /** H G C E (and the inserts of a channel): what runs on the strip; a tap opens its editor. */
@@ -163,7 +173,7 @@
         v.note || '',
         sendRings(v, show),
         el('div', { class: 'pan-bar' }, v.panMark),
-        el('div', { class: 'fader-zone' }, el('div', { class: 'mtr' }, v.cover), track),
+        el('div', { class: 'fader-zone' }, el('div', { class: 'mtr' }, v.cover), track, faderScale()),
         v.db,
         v.assigns.length ? el('div', { class: 'badges assigns' }, ...v.assigns) : '',
         el('div', { class: 'ms' }, v.mute, v.solo || ''));

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "hep/engine/analysis.hpp"
+
 #include "hep/engine/node_descriptor.hpp"
 #include "hep/engine/types.hpp"
 
@@ -40,6 +42,9 @@ public:
 
     virtual std::uint32_t latencySamples() const noexcept { return 0; }
     virtual std::uint32_t tailSamples() const noexcept { return 0; }
+
+    // A spectrum and marks for a display, when the node has one (any thread).
+    virtual const Analysis* analysis() const noexcept { return nullptr; }
 
     // Latest value of meter i (descriptor().meters[i]); any thread.
     float meter(std::uint32_t index) const noexcept {
