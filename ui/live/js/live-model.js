@@ -34,11 +34,18 @@
     'hep.tremolo', 'hep.rotary', 'hep.delay', 'hep.reverb', 'hep.tuner'];
   const MAX_INSERTS = 4;
   // Engines an FX bus can run, with what makes each one wet only; 'aux' runs none.
-  const FX_TYPES = { 'hep.reverb': { mix: 100, kill_dry: 1 }, 'hep.delay': { mix: 100, kill_dry: 1 }, 'hep.chorus': { mix: 100 } };
+  const FX_TYPES = {
+    'hep.reverb': { mix: 100, kill_dry: 1 }, 'hep.delay': { mix: 100, kill_dry: 1 }, 'hep.chorus': { mix: 100 },
+    'hep.rotary': { mix: 100 }, 'hep.flanger': { mix: 100 }, 'hep.phaser': { mix: 100 }, 'hep.pitch': { mix: 100 },
+  };
+  // Effects that are stereo by themselves (two inputs); every other one runs two channels on a bus.
+  const STEREO_NATIVE = new Set(['hep.flanger', 'hep.phaser', 'hep.tremolo', 'hep.limiter']);
+  const stereoConfig = (type) => (STEREO_NATIVE.has(type) ? undefined : { channels: 2 });
   const BUS_TYPES = [...Object.keys(FX_TYPES), AUX];
-  const FX_DEFAULTS = { 'hep.reverb': { model: 1, decay: 2.4, predelay_ms: 20 }, 'hep.delay': { time_ms: 380, feedback: 30, sync: 1 }, 'hep.chorus': {} };
+  const FX_DEFAULTS = { 'hep.reverb': { model: 1, decay: 2.4, predelay_ms: 20 }, 'hep.delay': { time_ms: 380, feedback: 30, sync: 1 } };
   // The default name of a bus running a type (the page translates it: live.fx.<role>).
-  const FX_TYPE_ROLES = { 'hep.reverb': 'reverb', 'hep.delay': 'delay', 'hep.chorus': 'chorus', aux: 'aux' };
+  const FX_TYPE_ROLES = { 'hep.reverb': 'reverb', 'hep.delay': 'delay', 'hep.chorus': 'chorus', 'hep.rotary': 'rotary', 'hep.flanger': 'flanger',
+    'hep.phaser': 'phaser', 'hep.pitch': 'pitch', aux: 'aux' };
 
   // The fixed FX engines of a first-version show (its buses have a role, no type).
   const LEGACY_FX = {
@@ -97,7 +104,20 @@
   const channelId = (i) => 'ch' + (i + 1);
   const insertId = (i, j) => channelId(i) + '_i' + (j + 1);
   const insertsOf = (ch) => (ch.inserts || []).filter((type) => INSERT_TYPES.includes(type)).slice(0, MAX_INSERTS);
-  const sendTarget = (show, k) => (busType(show.fx[k]) === AUX ? 'fxr' : 'fx') + (k + 1);
+  // Inserts of any console item, by its show id (ch1, sub1, fx1): their nodes follow the
+  // item's node (an FX bus's inserts sit after its engine, before its return fxr1).
+  const ownerNode = (owner) => owner.replace(/^fx(\d+)$/, 'fxr$1');
+  const itemInsertId = (owner, j) => ownerNode(owner) + '_i' + (j + 1);
+  const busChain = (show, list, k, owner) => insertsOf(show[list][k] || {}).map((type, j) => node(itemInsertId(owner, j), type, null, stereoConfig(type)));
+  /** Where the sends or assigns into a bus arrive: its first insert, or the bus itself. */
+  function busEntry(show, owner) {
+    const m = /^(sub|fx)(\d+)$/.exec(owner);
+    const k = Number(m[2]) - 1;
+    const list = m[1] === 'sub' ? 'subs' : 'fx';
+    if (m[1] === 'fx' && busType(show.fx[k]) !== AUX) return owner;
+    return insertsOf(show[list][k]).length ? itemInsertId(owner, 0) : ownerNode(owner);
+  }
+  const sendTarget = (show, k) => busEntry(show, 'fx' + (k + 1));
 
   /** The channel a key source names, when it is one of this show's channels (and not `self`). */
   function keySource(show, key, self) {
@@ -122,7 +142,8 @@
       if (key) connections.push(wire(key + ':' + port.direct, id + ':' + KEY_PORT['hep.strip']));
       connections.push(wire(id + ':0', 'main:0'), wire(id + ':1', 'main:1'));
       for (let k = 0; k < S; ++k) {
-        connections.push(wire(id + ':' + port.sub(k), 'sub' + (k + 1) + ':0'), wire(id + ':' + (port.sub(k) + 1), 'sub' + (k + 1) + ':1'));
+        const to = busEntry(show, 'sub' + (k + 1));
+        connections.push(wire(id + ':' + port.sub(k), to + ':0'), wire(id + ':' + (port.sub(k) + 1), to + ':1'));
       }
       for (let k = 0; k < F; ++k) {
         const to = sendTarget(show, k);
@@ -136,7 +157,16 @@
   function engineParams(f, type) {
     const legacy = LEGACY_FX[f.role];
     const base = legacy && legacy.type === type ? legacy.params : FX_DEFAULTS[type];
-    return Object.assign({}, base, FX_TYPES[type]);
+    return Object.assign({}, base || {}, FX_TYPES[type]);
+  }
+
+  /** A bus's insert nodes (values kept), wired in stereo one after the other into `last`. */
+  function insertRun(show, list, k, owner, keep, last) {
+    const chain = busChain(show, list, k, owner).map((n) => Object.assign(n, { params: keep[n.id] || {} }));
+    const ids = [...chain.map((n) => n.id), last];
+    const connections = [];
+    chain.forEach((n, j) => connections.push(wire(n.id + ':0', ids[j + 1] + ':0'), wire(n.id + ':1', ids[j + 1] + ':1')));
+    return { nodes: chain, connections, first: ids[0] };
   }
 
   function busNodes(show, keep) {
@@ -147,7 +177,9 @@
     const toMatrix = (id, row) => [wire(id + ':' + BUS.directL, 'mtx:' + row, MONO_SUM_DB), wire(id + ':' + (BUS.directL + 1), 'mtx:' + row, MONO_SUM_DB)];
     show.subs.forEach((s, k) => {
       const id = 'sub' + (k + 1);
-      nodes.push(node(id, 'hep.bus', keep[id]));
+      const run = insertRun(show, 'subs', k, id, keep, id);
+      nodes.push(...run.nodes, node(id, 'hep.bus', keep[id]));
+      connections.push(...run.connections);
       const key = keySource(show, s.key, null);
       if (key) connections.push(wire(key + ':' + direct, id + ':' + KEY_PORT['hep.bus']));
       connections.push(wire(id + ':0', 'main:0'), wire(id + ':1', 'main:1'), ...toMatrix(id, rows.indexOf(id)));
@@ -156,11 +188,13 @@
       const type = busType(f);
       const fx = 'fx' + (k + 1);
       const ret = 'fxr' + (k + 1);
+      const run = insertRun(show, 'fx', k, fx, keep, ret);
       if (type !== AUX) {
-        nodes.push(node(fx, type, Object.assign(engineParams(f, type), keep[fx]), { channels: 2 }));
-        connections.push(wire(fx + ':0', ret + ':0'), wire(fx + ':1', ret + ':1'));
+        nodes.push(node(fx, type, Object.assign(engineParams(f, type), keep[fx]), stereoConfig(type)));
+        connections.push(wire(fx + ':0', run.first + ':0'), wire(fx + ':1', run.first + ':1'));
       }
-      nodes.push(node(ret, 'hep.bus', keep[ret]));
+      nodes.push(...run.nodes, node(ret, 'hep.bus', keep[ret]));
+      connections.push(...run.connections);
       connections.push(wire(ret + ':0', 'main:0'), wire(ret + ':1', 'main:1'), ...toMatrix(ret, rows.indexOf(fx)));
     });
     return { nodes, connections };
@@ -357,7 +391,7 @@
   const api = {
     MAX_CHANNELS, MAX_SUBS, MAX_BUSES, MAX_OUTPUTS, OFF_DB, COLORS, SUB_COLORS, INSERT_TYPES, MAX_INSERTS, FX_TYPES, BUS_TYPES, AUX,
     KEY_PORT, defaultShow, showOf, buildGraph, busType, fxRole, matrixRows, layers, reshape, carry, valuesOf, insertId, insertsOf,
-    keySource, capture, soloChanges, layerParam, faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,
+    keySource, capture, ownerNode, itemInsertId, stereoConfig, soloChanges, layerParam, faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveModel = api;

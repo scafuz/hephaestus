@@ -87,7 +87,7 @@
         subName: 'SUB {n}',
         fxName: 'FX {n}',
         subs: { vocals: 'Voci', drums: 'Batteria', instruments: 'Strumenti', playback: 'Playback' },
-        fx: { hall: 'Hall', plate: 'Plate voci', delay: 'Delay', doubler: 'Doubler', reverb: 'Riverbero', chorus: 'Chorus', aux: 'Mix aux' },
+        fx: { hall: 'Hall', plate: 'Plate voci', delay: 'Delay', doubler: 'Doubler', reverb: 'Riverbero', chorus: 'Chorus', aux: 'Mix aux', rotary: 'Rotary', flanger: 'Flanger', phaser: 'Phaser', pitch: 'Pitch' },
         source: 'IN {n}',
         noSource: 'nessun ingresso',
         stereo: 'stereo',

@@ -135,3 +135,57 @@ test('IR and NAM can be inserts', () => {
   assert.ok(L.INSERT_TYPES.includes('hep.ir'));
   assert.ok(L.INSERT_TYPES.includes('hep.nam'));
 });
+
+const conn = (g, from, to) => g.connections.some((c) => c.from === from && c.to === to);
+const S = require('../../live/js/live-show.js');
+
+function busConsole() {
+  let show = Y.addChannels(empty(), [0, 1]);
+  show = Y.addSub(show);
+  show = Y.addBus(Y.addBus(show, 'hep.reverb'), 'aux');
+  return show;
+}
+
+test('a subgroup runs its inserts in stereo before the bus', () => {
+  const show = S.setItemInserts(busConsole(), 'sub1', ['hep.eq', 'hep.flanger']);
+  const g = L.buildGraph(show);
+  assert.deepEqual(nodeOf(g, 'sub1_i1').config, { channels: 2 }, 'a mono effect runs two channels');
+  assert.equal(nodeOf(g, 'sub1_i2').config, undefined, 'a stereo effect needs no config');
+  assert.ok(conn(g, 'ch1:2', 'sub1_i1:0') && conn(g, 'ch1:3', 'sub1_i1:1'), 'the channels feed the first insert');
+  assert.ok(conn(g, 'sub1_i1:1', 'sub1_i2:1'));
+  assert.ok(conn(g, 'sub1_i2:0', 'sub1:0') && conn(g, 'sub1_i2:1', 'sub1:1'));
+  assert.ok(!conn(g, 'ch1:2', 'sub1:0'));
+});
+
+test('an FX bus runs its inserts after the engine; an aux bus before its return', () => {
+  let show = S.setItemInserts(busConsole(), 'fx1', ['hep.comp']);
+  show = S.setItemInserts(show, 'fx2', ['hep.eq']);
+  const g = L.buildGraph(show);
+  assert.ok(conn(g, 'fx1:0', 'fxr1_i1:0') && conn(g, 'fx1:1', 'fxr1_i1:1'));
+  assert.ok(conn(g, 'fxr1_i1:0', 'fxr1:0'));
+  const send = (k) => 2 + 2 * show.subs.length + 2 * k;
+  assert.ok(conn(g, 'ch1:' + send(1), 'fxr2_i1:0'), 'the aux sends feed its first insert');
+  assert.ok(conn(g, 'fxr2_i1:1', 'fxr2:1'));
+  assert.throws(() => S.setItemInserts(show, 'fx1', ['hep.synth']), /insert/);
+  assert.throws(() => S.setItemInserts(show, 'fx9', ['hep.eq']));
+});
+
+test('removing a bus or a bus insert moves the inserts with their settings', () => {
+  let show = Y.addSub(busConsole());
+  show = S.setItemInserts(S.setItemInserts(show, 'sub2', ['hep.eq', 'hep.comp']), 'fx2', ['hep.drive']);
+  const g = L.buildGraph(show, { sub2_i2: { threshold: -20 }, fxr2_i1: { drive: 6 } });
+  const noSub1 = Y.removeSub(g, show, 0);
+  assert.equal(nodeOf(noSub1, 'sub1_i2').params.threshold, -20, 'SUB 2 becomes SUB 1 with its inserts');
+  const noFx1 = Y.removeBus(g, show, 0);
+  assert.equal(nodeOf(noFx1, 'fxr1_i1').params.drive, 6);
+  const fewer = Y.removeItemInsert(g, show, 'sub2', 0);
+  assert.deepEqual(L.showOf(fewer).subs[1].inserts, ['hep.comp']);
+  assert.equal(nodeOf(fewer, 'sub2_i1').params.threshold, -20);
+});
+
+test('more effects can run as an FX engine, stereo and wet', () => {
+  for (const type of ['hep.rotary', 'hep.flanger', 'hep.phaser', 'hep.pitch']) assert.ok(L.BUS_TYPES.includes(type), type);
+  const g = L.buildGraph(S.setFxType(busConsole(), 0, 'hep.flanger'));
+  assert.equal(nodeOf(g, 'fx1').config, undefined, 'the flanger is stereo already');
+  assert.equal(nodeOf(g, 'fx1').params.mix, 100);
+});

@@ -307,3 +307,7 @@ span.pp, span.etch, span.cname, .branch-slot span.sub, .insp-meters .info > span
 .midi-led { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: #3a2a10; vertical-align: middle; }
 .midi-led.on { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
 .mbtn.midi-btn { flex: none; }
+
+/* Dragging a knob, fader or block never selects text; fields stay selectable. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; }

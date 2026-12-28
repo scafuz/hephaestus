@@ -41,11 +41,13 @@
     }));
     show.subs.forEach((s, k) => list.push(Object.assign(label('sub' + (k + 1)), {
       id: 'sub' + (k + 1), kind: 'bus', group: 'sub', color: safeColor(s.color, L.SUB_COLORS[0]), src: t('live.stereo'),
+      inserts: L.insertsOf(s).length,
     })));
     show.fx.forEach((f, k) => {
       const aux = L.busType(f) === L.AUX;
       list.push(Object.assign(label('fxr' + (k + 1)), {
         id: 'fxr' + (k + 1), kind: 'bus', group: 'fx', color: aux ? AUX_COLOR : FX_COLOR, src: aux ? t('live.auxMix') : t('live.stereo'),
+        inserts: L.insertsOf(f).length,
       }));
     });
     list.push({ id: 'main', kind: 'main', group: 'main', num: t('live.mainNum'), color: MAIN_COLOR, name: t('live.main'), src: t('live.stereo') });

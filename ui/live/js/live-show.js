@@ -50,12 +50,19 @@
     return withItem(show, list, index, { key: source });
   }
 
+  /** The effects an item inserts, in order: a channel before its strip, a subgroup before its bus, an FX or aux bus before its return. */
+  function setItemInserts(show, id, inserts) {
+    const [list, index] = slot(show, id);
+    if (list === 'outputs') throw new Error('an output has no inserts');
+    if (inserts.length > L.MAX_INSERTS) throw new Error('at most ' + L.MAX_INSERTS + ' inserts');
+    for (const type of inserts) if (!L.INSERT_TYPES.includes(type)) throw new Error('not an insert effect: ' + type);
+    return withItem(show, list, index, { inserts: [...inserts] });
+  }
+
   /** The effects a channel inserts before its strip, in order. */
   function setInserts(show, channel, inserts) {
     if (channel < 0 || channel >= show.channels.length) throw new Error('unknown channel');
-    if (inserts.length > L.MAX_INSERTS) throw new Error('at most ' + L.MAX_INSERTS + ' inserts');
-    for (const type of inserts) if (!L.INSERT_TYPES.includes(type)) throw new Error('not an insert effect: ' + type);
-    return withItem(show, 'channels', channel, { inserts: [...inserts] });
+    return setItemInserts(show, L.channelId(channel), inserts);
   }
 
   /** What a bus runs: an FX engine, or 'aux' (a monitor or aux mix). Its default name follows. */
@@ -91,7 +98,7 @@
     return { open, closed: channels.length - open, muted, changes };
   }
 
-  const api = { MAX_NAME, rename, setKey, setInserts, setFxType, setInput, sceneSummary };
+  const api = { MAX_NAME, rename, setKey, setInserts, setItemInserts, setFxType, setInput, sceneSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveShow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

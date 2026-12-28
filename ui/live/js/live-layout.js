@@ -167,7 +167,11 @@
   function removeSub(graph, show, index) {
     if (index < 0 || index >= show.subs.length) throw new Error('unknown subgroup');
     const idMap = {};
-    show.subs.forEach((s, j) => { idMap['sub' + (j + 1)] = j === index ? null : 'sub' + (j < index ? j + 1 : j); });
+    show.subs.forEach((s, j) => {
+      const to = j === index ? null : 'sub' + (j < index ? j + 1 : j);
+      idMap['sub' + (j + 1)] = to;
+      for (let i = 0; i < L.MAX_INSERTS; ++i) idMap[L.itemInsertId('sub' + (j + 1), i)] = to && L.itemInsertId(to, i);
+    });
     return transform(graph, Object.assign({}, show, { subs: without(show.subs, index) }), idMap);
   }
 
@@ -178,21 +182,30 @@
       const n = j === index ? null : j < index ? j + 1 : j;
       idMap['fx' + (j + 1)] = n ? 'fx' + n : null;
       idMap['fxr' + (j + 1)] = n ? 'fxr' + n : null;
+      for (let i = 0; i < L.MAX_INSERTS; ++i) idMap[L.itemInsertId('fx' + (j + 1), i)] = n ? L.itemInsertId('fx' + n, i) : null;
     });
     return transform(graph, Object.assign({}, show, { fx: without(show.fx, index) }), idMap);
   }
 
-  function removeInsert(graph, show, channel, index) {
-    const ch = show.channels[channel];
-    const inserts = ch ? L.insertsOf(ch) : [];
+  /** Removes insert `index` of an item (ch1, sub1, fx1); the next ones move up with their settings. */
+  function removeItemInsert(graph, show, owner, index) {
+    const m = /^(ch|sub|fx)(\d+)$/.exec(owner || '');
+    const list = m && { ch: 'channels', sub: 'subs', fx: 'fx' }[m[1]];
+    const item = list && show[list][Number(m[2]) - 1];
+    const inserts = item ? L.insertsOf(item) : [];
     if (index < 0 || index >= inserts.length) throw new Error('unknown insert');
     const idMap = {};
-    inserts.forEach((type, j) => { idMap[L.insertId(channel, j)] = j === index ? null : L.insertId(channel, j < index ? j : j - 1); });
-    const channels = show.channels.map((c, i) => (i === channel ? Object.assign({}, c, { inserts: without(inserts, index) }) : c));
-    return transform(graph, Object.assign({}, show, { channels }), idMap);
+    inserts.forEach((type, j) => { idMap[L.itemInsertId(owner, j)] = j === index ? null : L.itemInsertId(owner, j < index ? j : j - 1); });
+    const items = show[list].map((x) => (x === item ? Object.assign({}, x, { inserts: without(inserts, index) }) : x));
+    return transform(graph, Object.assign({}, show, { [list]: items }), idMap);
   }
 
-  const api = { addChannels, addSub, addBus, fitTo, change, removeChannel, removeSub, removeBus, removeInsert };
+  function removeInsert(graph, show, channel, index) {
+    if (!show.channels[channel]) throw new Error('unknown insert');
+    return removeItemInsert(graph, show, L.channelId(channel), index);
+  }
+
+  const api = { addChannels, addSub, addBus, fitTo, change, removeChannel, removeSub, removeBus, removeInsert, removeItemInsert };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);

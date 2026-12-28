@@ -25,18 +25,26 @@
   function ownerOf(id) {
     let m = /^ch(\d+)(?:_i(\d+))?$/.exec(id);
     if (m) return { kind: 'channel', index: Number(m[1]) - 1 };
-    m = /^sub(\d+)$/.exec(id);
+    m = /^sub(\d+)(?:_i\d+)?$/.exec(id);
     if (m) return { kind: 'sub', index: Number(m[1]) - 1 };
-    m = /^fxr?(\d+)$/.exec(id);
+    m = /^fxr?(\d+)(?:_i\d+)?$/.exec(id);
     if (m) return { kind: 'bus', index: Number(m[1]) - 1 };
     return { kind: 'main' };
   }
+
+  /** The show id of the item whose inserts a node belongs to (ch1, sub1, fx1); main has none. */
+  function insertOwner(id) {
+    const o = ownerOf(id);
+    return { channel: 'ch', sub: 'sub', bus: 'fx' }[o.kind] ? { channel: 'ch', sub: 'sub', bus: 'fx' }[o.kind] + (o.index + 1) : null;
+  }
+  // The node an item's editor opens on: its strip, its bus, its return.
+  const homeOf = (owner) => owner.replace(/^fx(\d+)$/, 'fxr$1');
 
   function create(ctx) {
     const { t } = ctx;
     let current = null;
     let pending = null; // reopen on this node once the rebuilt console arrives
-    let paletteFor = null; // the channel whose insert palette is open
+    let paletteFor = null; // the item (ch1, sub1, fx1) whose insert palette is open
 
     const show = () => ctx.show();
     const nodeOf = (id) => (ctx.graph() ? ctx.graph().nodes.find((n) => n.id === id) : null);
@@ -115,8 +123,8 @@
       return el('label', { class: 'chain-field' }, el('span', { class: 'etch', text: t('live.input') }), sel);
     }
 
-    function insertChip(s, index, type, j) {
-      const id = L.insertId(index, j);
+    function insertChip(owner, type, j) {
+      const id = L.itemInsertId(owner, j);
       const bypassed = ctx.client.isBypassed(id);
       const name = chip(ctx.typeName(type), id);
       name.prepend(global.HepIcons.svg(type, 16));
@@ -125,7 +133,16 @@
         el('button', { class: 'mbtn small' + (bypassed ? '' : ' on'), type: 'button', text: t('live.insertOn'), 'aria-pressed': String(!bypassed),
           title: t('live.insertOnTitle'), onclick: () => ctx.client.setBypass(id, !bypassed).then(() => open(current)).catch(ctx.report) }),
         el('button', { class: 'mbtn small', type: 'button', text: '×', title: t('live.insertRemove'), 'aria-label': t('live.insertRemove'),
-          onclick: () => rewire((g, sh) => Y.removeInsert(g, sh, index, j), current === id ? L.channelId(index) : null) }));
+          onclick: () => rewire((g, sh) => Y.removeItemInsert(g, sh, owner, j), current === id ? homeOf(owner) : null) }));
+    }
+
+    /** An item's inserts in the chain bar, then "+ Insert" (which opens the palette) while there is room. */
+    function insertParts(s, owner) {
+      const inserts = L.insertsOf(E.itemOf(s, owner) || {});
+      const add = inserts.length < L.MAX_INSERTS ? el('button', { class: 'mbtn chip add' + (paletteFor === owner ? ' on' : ''), type: 'button',
+        text: t('live.insertAdd'), 'aria-haspopup': 'menu', 'aria-expanded': String(paletteFor === owner),
+        onclick: () => { paletteFor = paletteFor === owner ? null : owner; open(current); } }) : '';
+      return [...inserts.map((type, j) => insertChip(owner, type, j)), add];
     }
 
     /** The file of an IR or NAM insert: its name, and the library to pick or import another. */
@@ -148,23 +165,23 @@
 
     function channelChain(s, index) {
       const id = L.channelId(index);
-      const inserts = L.insertsOf(s.channels[index]);
-      const add = inserts.length < L.MAX_INSERTS ? el('button', { class: 'mbtn chip add' + (paletteFor === index ? ' on' : ''), type: 'button',
-        text: t('live.insertAdd'), 'aria-haspopup': 'menu', 'aria-expanded': String(paletteFor === index),
-        onclick: () => { paletteFor = paletteFor === index ? null : index; open(current); } }) : null;
       return [inputSelect(s, index), el('span', { class: 'arrow', text: '→' }),
-        ...inserts.map((type, j) => insertChip(s, index, type, j)), add || '',
-        el('span', { class: 'arrow', text: '→' }), chip(t('live.stripChip'), id), keySelect(s, id)];
+        ...insertParts(s, id), el('span', { class: 'arrow', text: '→' }), chip(t('live.stripChip'), id), keySelect(s, id)];
     }
 
-    /** Tiles of every effect a channel can insert; a tap adds it and opens it. */
-    function insertPalette(s, index) {
-      const inserts = L.insertsOf(s.channels[index]);
+    function subChain(s, index) {
+      const id = 'sub' + (index + 1);
+      return [...insertParts(s, id), el('span', { class: 'arrow', text: '→' }), chip(E.labelOf(s, id, t).name, id), keySelect(s, id)];
+    }
+
+    /** Tiles of every effect an item can insert; a tap adds it and opens it. */
+    function insertPalette(s, owner) {
+      const inserts = L.insertsOf(E.itemOf(s, owner) || {});
       return global.HepLivePalette.create({
         t, types: L.INSERT_TYPES, catalog: ctx.client.nodeTypes(), nameOf: (d) => ctx.typeName(d.type),
         onPick: (type) => {
           paletteFor = null;
-          rewire((g, sh) => Y.change(g, S.setInserts(sh, index, [...inserts, type])), L.insertId(index, inserts.length));
+          rewire((g, sh) => Y.change(g, S.setItemInserts(sh, owner, [...inserts, type])), L.itemInsertId(owner, inserts.length));
         },
         onClose: () => { paletteFor = null; open(current); },
       });
@@ -177,6 +194,7 @@
       });
       return [el('label', { class: 'chain-field' }, el('span', { class: 'etch', text: t('live.fxEngine') }), engine),
         type === L.AUX ? '' : chip(ctx.typeName(type), 'fx' + (index + 1)), el('span', { class: 'arrow', text: '→' }),
+        ...insertParts(s, 'fx' + (index + 1)), el('span', { class: 'arrow', text: '→' }),
         chip(t('live.returnChip'), 'fxr' + (index + 1))];
     }
 
@@ -186,12 +204,12 @@
       const owner = ownerOf(node.id);
       let parts;
       if (owner.kind === 'channel' && s.channels[owner.index]) parts = channelChain(s, owner.index);
-      else if (owner.kind === 'sub' && s.subs[owner.index]) parts = [chip(E.labelOf(s, 'sub' + (owner.index + 1), t).name, 'sub' + (owner.index + 1)), keySelect(s, 'sub' + (owner.index + 1))];
+      else if (owner.kind === 'sub' && s.subs[owner.index]) parts = subChain(s, owner.index);
       else if (owner.kind === 'bus' && s.fx[owner.index]) parts = busChain(s, owner.index);
       else parts = [chip(t('live.main'), 'main'), el('span', { class: 'arrow', text: '→' }), chip(ctx.typeName('hep.limiter'), 'lim')];
       const files = filesOf(node);
       const bar = el('div', { class: 'chain-bar', role: 'group', 'aria-label': t('live.chain') }, ...parts);
-      const palette = owner.kind === 'channel' && paletteFor === owner.index ? insertPalette(s, owner.index) : '';
+      const palette = paletteFor && paletteFor === insertOwner(node.id) ? insertPalette(s, paletteFor) : '';
       const filesBar = files.length ? el('div', { class: 'chain-bar files', role: 'group', 'aria-label': t('live.files') }, ...files) : '';
       return el('div', { class: 'chain-stack' }, bar, palette, filesBar);
     }
@@ -206,7 +224,7 @@
       const node = nodeOf(id);
       const d = node && present(node);
       if (!d) { current = null; paletteFor = null; editor.close(); return; }
-      if (ownerOf(id).kind !== 'channel' || ownerOf(id).index !== paletteFor) paletteFor = null;
+      if (insertOwner(id) !== paletteFor) paletteFor = null;
       current = id;
       editor.open(node, d);
     }
