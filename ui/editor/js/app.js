@@ -139,7 +139,8 @@
   function move(key, id) {
     enqueue((g) => {
       if (!g.nodes.some((n) => n.id === id)) return null;
-      const doc = Par.moveNode(g, catalog(), id, key);
+      // The block keeps the mono/stereo the player chose, where its new place allows it.
+      const doc = Width.reapply(Par.moveNode(g, catalog(), id, key), catalog(), id, Width.widthOf(g, catalog(), id));
       return doc === g ? null : { doc, select: id };
     });
   }
@@ -216,6 +217,10 @@
 
   /** Mono/stereo of a block, from the wiring of the current graph. */
   const channelsOf = (id) => G.channelMode(graphDoc(), catalog(), id);
+  const Width = window.HepGraphWidth;
+  const widthOf = (id) => (graphDoc() && graphDoc().nodes.some((n) => n.id === id) ? Width.widthOf(graphDoc(), catalog(), id) : null);
+  const setBlockWidth = (id, side, stereo) =>
+    enqueue((g) => ({ doc: side === 'input' ? Width.setInput(g, catalog(), id, stereo) : Width.setOutput(g, catalog(), id, stereo), select: id }));
 
   // --- files of the blocks (IR, NAM: ADR-0003) -----------------------------------
   const Assets = window.HepAssets;
@@ -294,6 +299,8 @@
     browseAssets,
     categoryTrail: (path) => files.categoryTrail(path),
     channelsOf,
+    widthOf,
+    setWidth: setBlockWidth,
     assets: () => client.assets(),
     assetOf: (n, slot) => Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === n), slot),
     setAsset,

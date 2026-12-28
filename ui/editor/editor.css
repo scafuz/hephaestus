@@ -362,3 +362,8 @@ input, textarea, select, [contenteditable] { -webkit-user-select: text; user-sel
 .io-width { display: flex; gap: 2px; padding: 2px; border-radius: 5px; background: #0d0e10; box-shadow: inset 0 1px 3px rgba(0,0,0,.9); }
 .io-width .mbtn { min-height: 0; height: 18px; padding: 0 4px; font-size: 8px; letter-spacing: .04em; flex: 1; }
 .io-width .mbtn.on { color: #1a1205; background: linear-gradient(180deg, #ffd27a, #e09210); }
+.insp-width { display: flex; gap: 12px; flex-wrap: wrap; }
+.insp-width:empty { display: none; }
+.insp-width-side { display: flex; align-items: center; gap: 6px; }
+.insp-width-side .io-width .mbtn { height: 22px; min-width: 52px; font-size: 9px; }
+.insp-width-side .lab { min-width: 64px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }

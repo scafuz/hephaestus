@@ -95,12 +95,16 @@
       return { mode: ch === 2 ? 'stereo' : 'mono', inputs: ch, outputs: ch, dualMono: false };
     }
     const d = node && catalog.get(node.type);
-    const { inputs, outputs } = portCount(graph, catalog, nodeId);
+    const { inputs } = portCount(graph, catalog, nodeId);
+    let { outputs } = portCount(graph, catalog, nodeId);
     if (inputs === 0 || outputs === 0) return { mode: 'none', inputs, outputs, dualMono: false };
     // Two inputs fed by the same source(s) carry one signal: that is mono in, not stereo.
     const left = sourcesOf(graph.connections, endOf(nodeId, 0));
     const stereoIn = inputs >= 2 && left !== sourcesOf(graph.connections, endOf(nodeId, 1));
     const dualMono = stereoIn && !!d && d.inputs === 1 && d.outputs === 1;
+    // A right output left unused (the player set the output to mono) is not stereo.
+    const wired = graph.connections.some((c) => parseEnd(c.from).node === nodeId);
+    if (wired && !graph.connections.some((c) => c.from === endOf(nodeId, 1))) outputs = 1;
     if (stereoIn && outputs >= 2) return { mode: 'stereo', inputs, outputs, dualMono };
     if (stereoIn) return { mode: 'stereoToMono', inputs, outputs, dualMono: false };
     return { mode: outputs >= 2 ? 'monoToStereo' : 'mono', inputs, outputs, dualMono: false };

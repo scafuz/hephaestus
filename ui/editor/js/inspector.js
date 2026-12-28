@@ -116,6 +116,7 @@
       const midiBtn = el('button', { class: 'mbtn midi-btn', type: 'button', title: t('inspector.midiTitle'), onclick: () => api.openMidi(node.id) });
       const cpu = el('span', { text: 'CPU —' });
       const chEl = el('span', { class: 'insp-ch' });
+      const widthEl = el('div', { class: 'insp-width' });
       const meterBox = el('div', { class: 'lcd insp-meters' },
         el('div', { class: 'bars' },
           el('div', { class: 'mcol' }, inM.root, el('span', { class: 'lab', text: 'IN' }), inDb),
@@ -135,13 +136,14 @@
           el('button', { class: 'mbtn', type: 'button', text: t('inspector.remove'), onclick: () => api.onRemove(node.id) })),
         el('div', { class: 'insp-bypass' }, el('span', { class: 'led' }), bypassBtn, midiBtn,
           el('p', { class: 'sub', style: 'margin:0', text: d.description })),
+        widthEl,
         ...[presets && presets.root].filter(Boolean),
         // branchBox is null for blocks that are not split/mix: never print it.
         ...[branchBox(node)].filter(Boolean),
         ...pickers.map((p) => p.root),
         ...sections,
         meterBox);
-      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, bypassBtn, midiBtn, mods: {} };
+      view = { nodeId: node.id, descriptor: shown, shape: shapeOf(node), controls, pickers, presets, inM, outM, inDb, outDb, own, cpu, chEl, widthEl, bypassBtn, midiBtn, mods: {} };
       showChannels();
       showBypass();
     }
@@ -160,6 +162,25 @@
       if (!view || !api.channelsOf) return;
       const info = api.channelsOf(view.nodeId);
       view.chEl.replaceChildren(channelBadge(info), ' ' + t('inspector.channels', { mode: channelText(info) }));
+      view.widthEl.replaceChildren(...widthSwitches(view.nodeId));
+    }
+
+    /** Ingresso / uscita mono or stereo, where the block can choose (HepGraphWidth). */
+    function widthSwitches(nodeId) {
+      const w = api.widthOf ? api.widthOf(nodeId) : null;
+      if (!w) return [];
+      const side = (key, now, canStereo, canMono) => {
+        const btn = (stereo) => {
+          const on = (now === 'stereo') === stereo;
+          const allowed = on || (stereo ? canStereo : canMono);
+          return el('button', { class: 'mbtn' + (on ? ' on' : ''), type: 'button', text: t(stereo ? 'width.stereo' : 'width.mono'),
+            'aria-pressed': String(on), disabled: !allowed, title: t('width.' + key + (stereo ? 'Stereo' : 'Mono') + (allowed ? '' : 'Blocked')),
+            onclick: () => { if (!on) api.setWidth(nodeId, key, stereo); } });
+        };
+        return el('div', { class: 'insp-width-side' }, el('span', { class: 'lab pp', text: t('width.' + key) }),
+          el('div', { class: 'io-width', role: 'group', 'aria-label': t('width.' + key) }, btn(false), btn(true)));
+      };
+      return [side('input', w.input, w.canStereoIn, true), side('output', w.output, w.canMonoOut, true)];
     }
 
     function showBypass() {
