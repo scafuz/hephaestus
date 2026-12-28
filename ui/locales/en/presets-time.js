@@ -26,6 +26,10 @@
         'dub-echo': 'Dub Echo',
         runaway: 'Runaway Oscillation',
         'wet-only': 'Wet Only (Loop)',
+        'vocal-slap': 'Vocal slap',
+        'vocal-quarter': 'Vocal quarter',
+        'vocal-dotted': 'Vocal dotted eighth',
+        'ballad-echo': 'Ballad echo',
       },
       'hep.reverb': {
         'tight-ambience': 'Tight Ambience',
@@ -50,6 +54,11 @@
         'subtle-shimmer': 'Subtle Shimmer',
         'shimmer-octave': 'Shimmer Octave',
         'heavenly-shimmer': 'Heavenly Shimmer',
+        'lead-vocal-plate': 'Lead vocal plate',
+        'drum-room': 'Drum room',
+        'snare-plate': 'Snare plate',
+        'ballad-hall': 'Ballad hall',
+        'short-ambience': 'Short ambience',
       },
       'hep.synth': {
         'saw-lead': 'Saw Lead',

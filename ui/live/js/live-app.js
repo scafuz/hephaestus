@@ -84,7 +84,7 @@
   const ROOM = { input: () => show().channels.length < L.MAX_CHANNELS, sub: () => show().subs.length < L.MAX_SUBS, fx: () => show().fx.length < L.MAX_BUSES };
 
   const ctx = {
-    client, t, num: I18n.num, show, graph: graphDoc, descriptor, typeName, report, toast,
+    client, t, num: I18n.num, show, graph: graphDoc, descriptor, typeName, report, toast, describeError,
     budgetUs: () => budget,
     selected: () => selected,
     layer: () => layer,

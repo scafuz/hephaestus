@@ -35,6 +35,10 @@
     { id: 'dub-echo', params: { model: 'Tape', time_ms: 500, feedback: 75, mix: 35, tone: 1600, hpf: 300, saturation: 50, wow: 35, flutter: 30 } },
     { id: 'runaway', params: { model: 'Tape', time_ms: 300, feedback: 105, mix: 35, tone: 2500, hpf: 150, saturation: 40, wow: 30, flutter: 20 } },
     { id: 'wet-only', params: { model: 'Digital', time_ms: 400, feedback: 35, mix: 50, kill_dry: true, tone: 5000, hpf: 100 } },
+    { id: 'vocal-slap', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Tape', time_ms: 110, feedback: 10, tone: 4000, hpf: 150, wow: 10, flutter: 10 } },
+    { id: 'vocal-quarter', desk: true, keep: ['mix', 'kill_dry'], params: { sync: true, division: '1/4', feedback: 25, tone: 5000, hpf: 200, ducking: -9 } },
+    { id: 'vocal-dotted', desk: true, keep: ['mix', 'kill_dry'], params: { sync: true, division: '1/8.', feedback: 30, tone: 4500, hpf: 200, ducking: -9 } },
+    { id: 'ballad-echo', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Tape', sync: true, division: '1/4', feedback: 40, tone: 3000, hpf: 180, ducking: -6 } },
   ];
 
   P['hep.reverb'] = [
@@ -64,6 +68,11 @@
     { id: 'subtle-shimmer', params: { model: 'Shimmer', decay: 3.5, size: 70, shimmer: 25, mix: 25, predelay_ms: 20 } },
     { id: 'shimmer-octave', params: { model: 'Shimmer', decay: 5, size: 80, shimmer: 50, mix: 35, predelay_ms: 30 } },
     { id: 'heavenly-shimmer', params: { model: 'Shimmer', decay: 10, size: 100, shimmer: 85, mix: 45, predelay_ms: 40, modulation: 50, low_cut: 300 } },
+    { id: 'lead-vocal-plate', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Plate', decay: 1.8, predelay_ms: 40, damping: 50, low_cut: 200, high_cut: 8000 } },
+    { id: 'drum-room', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Room', decay: 0.8, size: 35, predelay_ms: 5, low_cut: 150 } },
+    { id: 'snare-plate', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Plate', decay: 1.2, predelay_ms: 10, low_cut: 250, high_cut: 10000 } },
+    { id: 'ballad-hall', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Hall', decay: 2.6, size: 80, predelay_ms: 25, low_cut: 180, high_cut: 7000 } },
+    { id: 'short-ambience', desk: true, keep: ['mix', 'kill_dry'], params: { model: 'Room', decay: 0.5, size: 20, predelay_ms: 0, low_cut: 200, high_cut: 8000 } },
   ];
 
   P['hep.synth'] = [

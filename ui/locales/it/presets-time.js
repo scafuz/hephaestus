@@ -26,6 +26,10 @@
         'dub-echo': 'Eco dub',
         runaway: 'Autooscillazione',
         'wet-only': 'Solo wet (loop)',
+        'vocal-slap': 'Slap voce',
+        'vocal-quarter': 'Voce a 1/4',
+        'vocal-dotted': 'Voce a 1/8 puntato',
+        'ballad-echo': 'Eco ballad',
       },
       'hep.reverb': {
         'tight-ambience': 'Ambienza stretta',
@@ -50,6 +54,11 @@
         'subtle-shimmer': 'Shimmer leggero',
         'shimmer-octave': 'Shimmer all\'ottava',
         'heavenly-shimmer': 'Shimmer celestiale',
+        'lead-vocal-plate': 'Plate voce solista',
+        'drum-room': 'Stanza batteria',
+        'snare-plate': 'Plate rullante',
+        'ballad-hall': 'Sala ballad',
+        'short-ambience': 'Ambienza corta',
       },
       'hep.synth': {
         'saw-lead': 'Lead a dente di sega',

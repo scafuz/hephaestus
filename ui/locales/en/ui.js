@@ -170,6 +170,7 @@
         choose: 'Start the block from a preset: factory sounds, then yours',
         none: '— choose a preset —',
         empty: 'No presets for this block',
+        desk: 'Mixing desk',
         factory: 'Factory',
         user: 'Mine',
         save: 'Save',

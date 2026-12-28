@@ -131,6 +131,14 @@
     { id: 'bass-tight-lows', params: { hpf: 35, low_gain: 3, low_freq: 70, mid1_gain: -3, mid1_freq: 250 } },
     { id: 'bass-growl-mids', params: { mid1_gain: -2, mid1_freq: 250, mid2_gain: 5, mid2_freq: 800, mid2_q: 0.9 } },
     { id: 'bass-clarity', params: { hpf: 30, mid3_gain: 4, mid3_freq: 2500, mid3_q: 1 } },
+    { id: 'vocal-clarity', desk: true, params: { hpf: 100, mid1_gain: -3, mid1_freq: 300, mid1_q: 1.2, mid3_gain: 3, mid3_freq: 3200, high_gain: 2, high_freq: 10000 } },
+    { id: 'speech-intelligibility', desk: true, params: { hpf: 120, mid1_gain: -3, mid1_freq: 250, mid3_gain: 3, mid3_freq: 3000, lpf: 12000 } },
+    { id: 'kick-click', desk: true, params: { hpf: 30, low_gain: 4, low_freq: 60, mid1_gain: -6, mid1_freq: 350, mid1_q: 1.5, mid3_gain: 4, mid3_freq: 4000, mid3_q: 1.5 } },
+    { id: 'snare-body', desk: true, params: { hpf: 80, mid1_gain: 2, mid1_freq: 200, mid2_gain: -3, mid2_freq: 500, mid3_gain: 3, mid3_freq: 5000 } },
+    { id: 'bass-di-clean', desk: true, params: { hpf: 35, low_gain: 3, low_freq: 80, mid1_gain: -3, mid1_freq: 250, mid2_gain: 2, mid2_freq: 1200 } },
+    { id: 'acoustic-body', desk: true, params: { hpf: 90, mid1_gain: -4, mid1_freq: 220, mid1_q: 1.4, mid3_gain: 2, mid3_freq: 3500, high_gain: 3, high_freq: 12000 } },
+    { id: 'overheads-air', desk: true, params: { hpf: 150, mid1_gain: -2, mid1_freq: 400, high_gain: 3, high_freq: 12000 } },
+    { id: 'wedge-ring-out', desk: true, params: { hpf: 120, mid1_gain: -3, mid1_freq: 250, mid2_gain: -3, mid2_freq: 1000, mid2_q: 4, mid3_gain: -3, mid3_freq: 2500, mid3_q: 4 } },
   ];
 
   // Pedal voicings → fixed (cocked) → envelope → LFO sweeps.
@@ -180,6 +188,9 @@
     { id: 'quiet-room', params: { sensitivity: 30, depth: 12, width: 'Narrow', low_cut: 50 } },
     { id: 'body-boom', params: { mode: 'Off', low_cut: 80, notch_freq: 100, notch_depth: 9 } },
     { id: 'acoustic-bass', params: { sensitivity: 45, low_cut: 35, notch_freq: 75, notch_depth: 6 } },
+    { id: 'vocal-mic', desk: true, params: { sensitivity: 55, low_cut: 100 } },
+    { id: 'wedge-monitor', desk: true, params: { sensitivity: 60, depth: 21, width: 'Narrow', low_cut: 120 } },
+    { id: 'lectern', desk: true, params: { sensitivity: 65, depth: 21, low_cut: 120, notch_freq: 200, notch_depth: 4 } },
   ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = P;

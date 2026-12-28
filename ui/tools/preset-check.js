@@ -6,6 +6,8 @@
  *  - every param id exists; continuous values are numbers within [min, max],
  *    enums are one of the engine's English labels, bools are true/false;
  *  - no preset equals the defaults or another preset of the same type;
+ *  - no console strip or bus preset places the channel in the mix (trim, fader, pan, mute,
+ *    routing, sends): those are skipped when applied (preset-model.js);
  *  - every preset has a name in every language (ui/locales/<lang>/presets-*.js)
  *    and no language names a preset that does not exist.
  * Usage: node ui/tools/preset-check.js --catalog catalog.json [--counts]   (exit 1 on problems)
@@ -17,6 +19,8 @@ const path = require('node:path');
 
 const UI_DIR = path.join(__dirname, '..');
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const CONSOLE = new Set(['hep.strip', 'hep.bus']);
+const MIX_POSITION = /^(trim|fader|pan|balance|mute|cut|main|sub\d+|send\d+(_pre)?)$/;
 
 /** {type → [preset]} from every ui/presets/*.js. */
 function loadPresets(dir) {
@@ -81,6 +85,7 @@ function check(catalog, presets, names) {
       for (const [id, value] of Object.entries(p.params)) {
         const param = d.params.find((x) => x.id === id);
         if (!param) { problems.push(`${where}: unknown param ${id}`); continue; }
+        if (CONSOLE.has(type) && MIX_POSITION.test(id)) { problems.push(`${where}: ${id} places the channel in the mix, not part of a sound`); continue; }
         const why = valueProblem(param, value);
         if (why) problems.push(`${where}: ${id} = ${JSON.stringify(value)} ${why}`);
       }

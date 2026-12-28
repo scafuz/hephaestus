@@ -80,3 +80,48 @@ test('validName: 1 to 64 characters after trimming, no control characters', () =
   assert.equal(M.validName('x'.repeat(65)), null);
   assert.equal(M.validName('a\tb'), null);
 });
+
+const strip = {
+  type: 'hep.strip',
+  params: [
+    { id: 'trim', type: 'continuous', min: -24, max: 24, default: 0 },
+    { id: 'hpf', type: 'continuous', min: 20, max: 400, default: 20 },
+    { id: 'comp', type: 'bool', min: 0, max: 1, default: 0 },
+    { id: 'fader', type: 'continuous', min: -90, max: 10, default: 0 },
+    { id: 'pan', type: 'continuous', min: -100, max: 100, default: 0 },
+    { id: 'mute', type: 'bool', min: 0, max: 1, default: 0 },
+    { id: 'main', type: 'bool', min: 0, max: 1, default: 1 },
+    { id: 'sub3', type: 'bool', min: 0, max: 1, default: 0 },
+    { id: 'send2', type: 'continuous', min: -90, max: 10, default: -90 },
+    { id: 'send2_pre', type: 'bool', min: 0, max: 1, default: 0 },
+  ],
+};
+
+test('resolve: a console preset is the sound only, never where the channel sits in the mix', () => {
+  assert.deepEqual(M.resolve(strip, { params: { hpf: 100, comp: true } }), { hpf: 100, comp: 1 });
+  const desk = { trim: 12, hpf: 100, comp: 1, fader: -6, pan: 40, mute: 1, main: 0, sub3: 1, send2: -10, send2_pre: 1 };
+  assert.equal(M.matches(strip, (id) => desk[id], { params: { hpf: 100, comp: true } }), true);
+  assert.deepEqual(M.capture(strip, (id) => desk[id]), { hpf: 100, comp: 1 });
+});
+
+test('resolve: the caller can keep more params (a LIVE FX return keeps its mix)', () => {
+  const preset = { params: { time_ms: 110, mix: 20 } };
+  assert.deepEqual(M.resolve(delay, preset, ['mix']), { model: 0, time_ms: 110, sync: 0 });
+  const now = { model: 0, time_ms: 110, mix: 100, sync: 0 };
+  assert.equal(M.matches(delay, (id) => now[id], preset, undefined, ['mix']), true);
+  assert.deepEqual(M.capture(delay, (id) => now[id], ['mix']), { model: 0, time_ms: 110, sync: 0 });
+});
+
+test('entries: mixer-desk presets form their own group, first when asked', () => {
+  const factory = { 'hep.comp': [{ id: 'lead', params: {} }, { id: 'vocal', desk: true, params: {} }] };
+  const user = { 'hep.comp': [{ name: 'mine', params: {} }] };
+  const name = (t, id) => id;
+  assert.deepEqual(M.entries('hep.comp', factory, user, name).map((e) => [e.key, e.group]),
+    [['f:lead', 'factory'], ['f:vocal', 'desk'], ['u:mine', 'user']]);
+  assert.deepEqual(M.entries('hep.comp', factory, user, name, { deskFirst: true }).map((e) => e.key), ['f:vocal', 'f:lead', 'u:mine']);
+});
+
+test('resolve: outside the console, a param named like a mix control is still sound (rotary balance)', () => {
+  const rotary = { type: 'hep.rotary', params: [{ id: 'balance', type: 'continuous', min: -100, max: 100, default: 0 }] };
+  assert.deepEqual(M.resolve(rotary, { params: { balance: 30 } }), { balance: 30 });
+});

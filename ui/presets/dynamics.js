@@ -30,6 +30,14 @@
     { id: 'bass-pick', params: { model: 'Studio VCA', threshold: -26, ratio: 5, attack: 4, release: 120, knee: 6, makeup: 6, mix: 100, sc_hpf: 40, release_mode: 'Manual', detector: 'Peak' } },
     { id: 'bass-even', params: { model: 'Bus', threshold: -22, ratio: 3, attack: 25, release: 350, knee: 12, makeup: 4, mix: 100, sc_hpf: 20, release_mode: 'Auto', detector: 'RMS' } },
     { id: 'bass-parallel', params: { model: 'FET', threshold: -38, ratio: 10, attack: 1, release: 100, knee: 4, makeup: 10, mix: 45, sc_hpf: 20, release_mode: 'Manual', detector: 'Peak' } },
+    { id: 'vocal-smooth', desk: true, params: { model: 'Opto', threshold: -22, ratio: 3, attack: 10, release: 200, knee: 10, makeup: 4, sc_hpf: 100 } },
+    { id: 'vocal-rock', desk: true, params: { model: 'FET', threshold: -26, ratio: 6, attack: 2, release: 80, knee: 4, makeup: 7, sc_hpf: 80, detector: 'Peak' } },
+    { id: 'speech-leveler', desk: true, params: { model: 'Studio VCA', threshold: -26, ratio: 4, attack: 5, release: 150, knee: 8, makeup: 6, sc_hpf: 120, release_mode: 'Auto' } },
+    { id: 'kick-punch', desk: true, params: { model: 'Studio VCA', threshold: -18, ratio: 4, attack: 15, release: 80, knee: 4, makeup: 3, sc_hpf: 20, detector: 'Peak' } },
+    { id: 'snare-crack', desk: true, params: { model: 'FET', threshold: -20, ratio: 5, attack: 8, release: 100, knee: 3, makeup: 4, detector: 'Peak' } },
+    { id: 'di-bass', desk: true, params: { model: 'Opto', threshold: -24, ratio: 4, attack: 15, release: 200, knee: 10, makeup: 4 } },
+    { id: 'drum-bus-glue', desk: true, params: { model: 'Bus', threshold: -16, ratio: 4, attack: 10, release: 120, knee: 6, makeup: 2, sc_hpf: 60, release_mode: 'Auto' } },
+    { id: 'mix-bus-glue', desk: true, params: { model: 'Bus', threshold: -12, ratio: 2, attack: 30, release: 300, knee: 10, makeup: 1, sc_hpf: 80, release_mode: 'Auto' } },
   ];
 
   P['hep.gate'] = [
@@ -44,6 +52,10 @@
     { id: 'fuzz-sputter', params: { threshold: -38, range: -70, attack: 0.1, hold: 0, release: 25, hysteresis: 2 } },
     { id: 'bass-tight', params: { threshold: -55, range: -50, attack: 1, hold: 50, release: 150, hysteresis: 6 } },
     { id: 'bass-gentle', params: { threshold: -64, range: -20, attack: 3, hold: 100, release: 500, hysteresis: 8 } },
+    { id: 'kick', desk: true, params: { threshold: -40, range: -40, attack: 0.3, hold: 30, release: 120, hysteresis: 6 } },
+    { id: 'snare', desk: true, params: { threshold: -35, range: -30, attack: 0.2, hold: 40, release: 150, hysteresis: 6 } },
+    { id: 'toms', desk: true, params: { threshold: -38, range: -40, attack: 0.5, hold: 60, release: 300, hysteresis: 8 } },
+    { id: 'vocal-bleed', desk: true, params: { threshold: -55, range: -15, attack: 2, hold: 80, release: 300, hysteresis: 8 } },
   ];
 
   P['hep.limiter'] = [
@@ -56,6 +68,9 @@
     { id: 'headroom-6db', params: { ceiling: -6, input: 0, release: 80, link: 100 } },
     { id: 'wide-stereo', params: { ceiling: -1, input: 6, release: 80, link: 40 } },
     { id: 'fast-recovery', params: { ceiling: -5, input: 9, release: 10, link: 100 } },
+    { id: 'main-safety', desk: true, params: { ceiling: -1, release: 80 } },
+    { id: 'in-ear-protect', desk: true, params: { ceiling: -6, release: 30 } },
+    { id: 'bus-peaks', desk: true, params: { ceiling: -3, release: 60, link: 80 } },
   ];
 
   // Key, scale and A4 belong to the song: the presets choose only the style.

@@ -214,9 +214,12 @@
       return el('div', { class: 'chain-stack' }, bar, palette, filesBar);
     }
 
+    const presets = global.HepLivePresets.create({
+      client: ctx.client, toast: ctx.toast, describeError: ctx.describeError, node: nodeOf, descriptor: present, rewire,
+    });
     const editor = global.HepBlockEditor.create({
       client: ctx.client, toast: ctx.toast, budgetUs: ctx.budgetUs, bpm: () => ctx.client.tempo(),
-      setParam: (n, p, v) => ctx.setParam(n, p, v), presetBar: null, graph: ctx.graph, typeName: ctx.typeName,
+      setParam: (n, p, v) => ctx.setParam(n, p, v), presetBar: (id, local) => presets.bar(id, local), graph: ctx.graph, typeName: ctx.typeName,
       chain, hidden, accordion: (d) => CONSOLE_TYPES.has(d.type),
     });
 

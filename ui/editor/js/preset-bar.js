@@ -20,11 +20,14 @@
    * @param {{nodeId: string, descriptor(): object, valueOf(id: string): number, assets(): object,
    *          apply(values: object, assets: (object|undefined)): void, userPresets(): object,
    *          save(name: string, params: object, assets: object): Promise<any>,
-   *          remove(name: string): Promise<any>, toast(text: string): void, describeError(e: any): string}} api
+   *          remove(name: string): Promise<any>, toast(text: string): void, describeError(e: any): string,
+   *          keep?: string[], deskFirst?: boolean}} api
+   * keep: params no preset touches here (a LIVE FX return keeps its mix); deskFirst: mixer-desk presets on top.
    */
   function create(api) {
     const d = () => api.descriptor();
-    const list = () => M.entries(d().type, global.HepFactoryPresets || {}, api.userPresets(), I18n.presetName);
+    const keep = api.keep || [];
+    const list = () => M.entries(d().type, global.HepFactoryPresets || {}, api.userPresets(), I18n.presetName, { deskFirst: !!api.deskFirst });
     const select = el('select', { class: 'asset-select preset-select', 'aria-label': t('presets.choose'), title: t('presets.choose'),
       onchange: () => pick(select.value) });
     const name = el('input', { class: 'preset-name', type: 'text', maxlength: String(M.MAX_NAME), placeholder: t('presets.namePlaceholder'),
@@ -48,7 +51,7 @@
       if (!entry) return;
       chosen.set(api.nodeId, key);
       const assets = entry.user && entry.preset.assets && M.assetsDiffer(entry.preset.assets, api.assets()) ? entry.preset.assets : undefined;
-      api.apply(M.resolve(d(), entry.preset), assets);
+      api.apply(M.resolve(d(), entry.preset, keep), assets);
       refresh();
     }
 
@@ -65,7 +68,7 @@
       const n = M.validName(name.value);
       if (!n) return api.toast(t('presets.badName', { max: M.MAX_NAME }));
       try {
-        await api.save(n, M.capture(d(), api.valueOf), api.assets());
+        await api.save(n, M.capture(d(), api.valueOf, keep), api.assets());
         chosen.set(api.nodeId, 'u:' + n);
         closeSave();
         api.toast(t('presets.saved', { name: n }));
@@ -100,18 +103,18 @@
     function refresh() {
       const { entries, entry } = current();
       const valueOf = (id) => api.valueOf(id);
-      const exact = entry && M.matches(d(), valueOf, entry.preset, api.assets());
-      const found = exact ? entry : entries.find((e) => M.matches(d(), valueOf, e.preset, api.assets()));
+      const fits = (e) => M.matches(d(), valueOf, e.preset, api.assets(), keep);
+      const exact = entry && fits(entry);
+      const found = exact ? entry : entries.find(fits);
       const shown = found || entry;
       const signature = I18n.lang() + '|' + entries.map((e) => e.key).join(',') + '|' + (shown ? shown.key : '') + '|' + !!found;
       if (signature === drawn) return;
       drawn = signature;
-      const factory = entries.filter((e) => !e.user);
-      const user = entries.filter((e) => e.user);
       const head = el('option', { value: '', text: shown ? '' : t('presets.none'), disabled: true });
-      const groups = [];
-      if (factory.length) groups.push(el('optgroup', { label: t('presets.factory') }, ...factory.map((e) => option(e, e === shown && !found ? e.name + ' *' : ''))));
-      if (user.length) groups.push(el('optgroup', { label: t('presets.user') }, ...user.map((e) => option(e, e === shown && !found ? e.name + ' *' : ''))));
+      // Groups in the order the entries come (desk first in LIVE), each once.
+      const order = [...new Set(entries.map((e) => e.group))];
+      const groups = order.map((g) => el('optgroup', { label: t('presets.' + g) },
+        ...entries.filter((e) => e.group === g).map((e) => option(e, e === shown && !found ? e.name + ' *' : ''))));
       if (!entries.length) head.textContent = t('presets.empty');
       select.replaceChildren(head, ...groups);
       select.value = shown ? shown.key : '';

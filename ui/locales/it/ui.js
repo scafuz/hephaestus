@@ -169,6 +169,7 @@
         choose: 'Parti da un preset: prima quelli di fabbrica, poi i tuoi',
         none: '— scegli un preset —',
         empty: 'Nessun preset per questo blocco',
+        desk: 'Banco mixer',
         factory: 'Fabbrica',
         user: 'Miei',
         save: 'Salva',
