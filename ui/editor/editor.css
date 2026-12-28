@@ -321,8 +321,8 @@ input, textarea, select, [contenteditable] { -webkit-user-select: text; user-sel
 .rig-tagline { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: var(--amber); white-space: nowrap; }
 .rig-header .lcd, .rig-header .lcd * { white-space: nowrap; }
 .rig-header .mbtn.icon { width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; flex: none; }
-.rig-nav { position: relative; display: flex; align-items: center; gap: 6px; flex: none; }
-.rig-lcd { box-sizing: border-box; cursor: pointer; width: 300px; height: 44px; padding: 4px 12px; display: flex; flex-direction: column;
+.rig-nav { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 1 400px; min-width: 250px; } /* the name gives way first */
+.rig-lcd { box-sizing: border-box; cursor: pointer; flex: 1 1 auto; min-width: 150px; height: 44px; padding: 4px 12px; display: flex; flex-direction: column;
            justify-content: center; align-items: flex-start; gap: 1px; overflow: hidden; border: 0; text-align: left; }
 .rig-lcd:focus-visible { outline: 2px solid var(--amber); }
 .rig-lcd small { font: 10px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber-dim); overflow: hidden; text-overflow: ellipsis; }
@@ -336,9 +336,14 @@ input, textarea, select, [contenteditable] { -webkit-user-select: text; user-sel
 .rig-save-pop > .etch { font-size: 10px; color: var(--dim); flex: none; }
 .rig-name-field { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--amber);
                   border: 0; background: #090b0a; }
-.rig-status { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 4px 12px; display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px;
+.rig-status { flex: none; overflow: hidden; padding: 4px 12px; display: grid; grid-template-columns: repeat(3, auto); gap: 2px 14px;
               font-size: 10.5px; color: var(--lcd-text); }
 .rig-status > span { overflow: hidden; text-overflow: ellipsis; }
+.rig-status #st-device { max-width: 130px; } /* a host's name can be long (a plugin in a DAW) */
+/* Narrow windows (a plugin window in a DAW): the status stays whole, the brand gives way first. */
+@media (max-width: 1360px) { .rig-header .rig-tagline { display: none; } }
+@media (max-width: 1240px) { .rig-header .brand-text { display: none; } }
+@media (max-width: 1000px) { .rig-header { gap: 6px; padding: 6px 8px; } }
 .rig-status b.ok { color: var(--ok); } .rig-status b.bad { color: var(--red); }
 .rig-status .warn { color: var(--amber); } .rig-status .bad { color: var(--red); }
 .rig-header .header-buttons { display: flex; gap: 6px; align-items: center; flex: none; }

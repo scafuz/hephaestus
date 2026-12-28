@@ -84,7 +84,9 @@ function(hep_add_plugin prefix name bundle_id au_subtype edition)
         foreach(d IN LISTS HEP_PLUGIN_UI_DIRS)
             list(APPEND copy_ui COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/ui/${d}" "${res}/ui/${d}")
         endforeach()
-        add_custom_command(TARGET ${tgt} POST_BUILD
+        # A target of its own, run on every build: a change to the pages alone relinks nothing,
+        # so a POST_BUILD step would leave the bundle's pages stale.
+        add_custom_target(${tgt}_resources ALL
             COMMAND ${CMAKE_COMMAND} -E make_directory "${res}/graphs"
             ${copy_ui}
             COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_SOURCE_DIR}/configs/graphs/guitar-rig.json"
@@ -92,6 +94,7 @@ function(hep_add_plugin prefix name bundle_id au_subtype edition)
             COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_SOURCE_DIR}/LICENSE.md" "${PROJECT_SOURCE_DIR}/NOTICE.md"
                 "${PROJECT_SOURCE_DIR}/docs/THIRD_PARTY.md" "${res}"
             VERBATIM)
+        add_dependencies(${tgt}_resources ${tgt})
     endforeach()
 endfunction()
 
