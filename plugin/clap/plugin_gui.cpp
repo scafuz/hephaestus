@@ -1,7 +1,8 @@
 // The plugin window (CLAP gui extension): embedded only, resizable, the editor page.
 
-#include "editor_server.hpp"
+#include "hep/plugin/editor_bridge.hpp"
 #include "hep_plugin.hpp"
+#include "plugin_log.hpp"
 #include "plugin_view.hpp"
 
 #include <algorithm>
@@ -53,24 +54,31 @@ void* nativeHandle(const clap_window_t* window) {
 
 bool HepPlugin::guiCreate() {
     if (view_) return true;
-    server_ = std::make_unique<EditorServer>(*engine_);
-    if (const auto error = server_->start(); !error.empty()) {
-        std::cerr << "hephaestus: the editor cannot reach the engine: " << error << "\n";
-        server_.reset();
-        return false;
-    }
-    view_ = std::make_unique<PluginView>(resources_ / "ui", server_->port(), server_->token());
+    // The page and the engine meet through the window (a sandboxed host refuses sockets).
+    PluginView::Link link;
+    link.onMessage = [this](std::string message) { if (bridge_) bridge_->receive(std::move(message)); };
+    link.onOpen = [this] {
+        logLine("the editor page is connected");
+        if (bridge_) bridge_->open();
+    };
+    link.onLog = [](const std::string& text) { logLine("page: " + text); };
+    logLine("opening the editor window, pages in " + (resources_ / "ui").string());
+    view_ = std::make_unique<PluginView>(resources_ / "ui", std::move(link));
     if (!view_->valid()) {
         std::cerr << "hephaestus: the system could not create the editor's web view\n";
         guiDestroy();
         return false;
     }
+    bridge_ = std::make_unique<EditorBridge>(*engine_, [view = view_.get()](std::vector<std::string> messages) {
+        view->deliver(std::move(messages)); // the bridge stops before the view goes
+    });
+    bridge_->start();
     return true;
 }
 
 void HepPlugin::guiDestroy() {
-    view_.reset(); // the page goes first, then the server it talks to
-    server_.reset();
+    bridge_.reset(); // stops delivering first, then the page goes
+    view_.reset();
 }
 
 bool HepPlugin::guiSetParent(const clap_window_t* window) {

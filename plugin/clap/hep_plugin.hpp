@@ -5,7 +5,7 @@
 // the graph document. VST3 and AUv2 come from the same code through clap-wrapper.
 //
 // Stereo in, stereo out. The window is the editor page in a WebView, talking to
-// this instance over its own loopback server (editor_server.hpp).
+// this instance through the window itself (editor_bridge.hpp): no socket.
 
 #include "hep/plugin/local_engine.hpp"
 
@@ -18,7 +18,7 @@
 
 namespace hep::plugin {
 
-class EditorServer;
+class EditorBridge;
 class PluginView;
 
 class HepPlugin {
@@ -69,7 +69,7 @@ private:
     std::filesystem::path resources_;
     clap_plugin_t plugin_{};
     std::unique_ptr<LocalEngine> engine_;
-    std::unique_ptr<EditorServer> server_;
+    std::unique_ptr<EditorBridge> bridge_;
     std::unique_ptr<PluginView> view_;
 
     std::atomic<bool> offline_{false};

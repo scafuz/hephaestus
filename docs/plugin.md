@@ -63,14 +63,18 @@ DAW ── process() ──▶ HepPlugin (CLAP; VST3/AU via clap-wrapper)
                         ▼
                      LocalEngine ── Engine (the same as the apps)
                         ▲
-   plugin window ── WebView (choc) ── ws://127.0.0.1:<port>/?token=… ── EditorServer
+   plugin window ── WebView (choc) ── window bindings ── EditorBridge
 ```
 
-- `plugin/core` (`hep_plugin_core`): `LocalEngine`, the engine without a device. It runs the DAW's blocks (copying the inputs first, since hosts process in place), saves and restores the state, and reports latency. It is independent of any plugin format and covered by `tests/unit/test_plugin_engine.cpp`.
-- `plugin/editor` (`hep_plugin_editor`): `EditorServer`, the loopback WebSocket of the window, with a new token each time the window opens, the same rules as `dsp-cli serve` ([protocol](protocol/ui-engine-v1.md)). It runs only while the window is open. Tests: `tests/unit/test_plugin_editor_server.cpp`.
+- `plugin/core` (`hep_plugin_core`): `LocalEngine`, the engine without a device. It runs the DAW's blocks (copying the inputs first, since hosts process in place), saves and restores the state, and reports latency. It is independent of any plugin format and covered by `tests/unit/test_plugin_engine.cpp`. `EditorBridge` carries the protocol between the window and the engine ([protocol](protocol/ui-engine-v1.md)): requests, replies, broadcasts and telemetry at ~15 Hz, on its own thread (`tests/unit/test_plugin_editor_bridge.cpp`).
+- **No socket**: GarageBand and Logic run AUs out of process, in a sandbox that refuses inbound connections, so the window cannot reach a loopback WebSocket. The plugin's page gets a `WebSocket` stand-in (installed by the view before the page loads, for the address `ws://127.0.0.1:0/`) that posts messages through bound window functions and receives them by script; the page code is the same as the apps'. Page errors go to the unified log (`log show --predicate 'eventMessage CONTAINS "hephaestus:"'`).
+- **Finding the bundle**: some hosts create the plugin before `clap_entry.init`, or give it no path (the out-of-process AU): the plugin then finds its Resources folder from its own binary (`dladdr`, `GetModuleFileNameW`).
+- `plugin/editor` (`hep_plugin_editor`): `EditorServer`, a loopback WebSocket for `plugin-editor-dev` (a browser on the plugin's engine), with the same token rules as `dsp-cli serve`. Tests: `tests/unit/test_plugin_editor_server.cpp`.
 - `plugin/clap`: the CLAP plugin and its window. `make_clapfirst_plugins` (clap-wrapper) builds the CLAP, VST3 and AUv2 bundles around it, and the build copies the editor's files into each bundle's `Contents/Resources`.
 
 ## Development
+
+`plugin-window-dev <ui dir> <graph.json>` (macOS) opens the plugin's window and in-process link without a DAW, prints the page's errors and what it shows after a few seconds, then quits.
 
 `plugin-editor-dev <graph.json> [--live]` runs the plugin's engine (every bus) and editor server without a DAW, and prints the page's address (`--live`: the LIVE page and library). Open it in a browser from a static server on `ui/`, for example `cd ui && python3 -m http.server 8811`, then `http://127.0.0.1:8811/editor/index.html?ws=…&token=…`.
 

@@ -97,3 +97,10 @@ endfunction()
 
 hep_add_plugin(hephaestus_plugin "Hephaestus" "io.github.scafuz.hephaestus.plugin" "HpFx" RIG)
 hep_add_plugin(hephaestus_live_plugin "Hephaestus LIVE" "io.github.scafuz.hephaestus.live.plugin" "HpLv" LIVE)
+
+# Development only (macOS): the rig plugin's window and in-process link, without a DAW.
+if(APPLE)
+    add_executable(plugin-window-dev clap/plugin_window_dev.mm)
+    target_link_libraries(plugin-window-dev PRIVATE hephaestus_plugin_impl hep::plugin_core hep::choc hep::compile_options
+        "-framework AppKit" "-framework WebKit")
+endif()

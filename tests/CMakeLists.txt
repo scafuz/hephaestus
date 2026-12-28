@@ -67,6 +67,7 @@ add_executable(hep_tests
     unit/test_capture_fifo.cpp
     unit/test_asio_logic.cpp
     unit/test_plugin_buses.cpp
+    unit/test_plugin_editor_bridge.cpp
     unit/test_plugin_engine.cpp
     unit/test_plugin_macros.cpp
     unit/test_alsa_duplex.cpp

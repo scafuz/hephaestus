@@ -1,6 +1,6 @@
 #include "hep_plugin.hpp"
 
-#include "editor_server.hpp"
+#include "hep/plugin/editor_bridge.hpp"
 #include "plugin_edition.hpp"
 #include "plugin_view.hpp"
 
