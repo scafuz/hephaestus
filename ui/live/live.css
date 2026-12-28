@@ -264,9 +264,13 @@ button.badge { border: 0; cursor: pointer; min-width: 13px; }
 .acc.open .acc-head .etch { color: var(--bright); }
 .acc-head:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; border-radius: 8px; }
 .acc-body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
-.setup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.setup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px; }
 .setup-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 6px; background: #1a1d21; }
-.setup-item .rename { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+.setup-item .rename { flex: 1; min-width: 72px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+/* MONO | STEREO of a channel: the editor's lane switch, a little larger */
+.live-width { flex: none; }
+.live-width .mbtn { height: 22px; min-width: 50px; font-size: 9px; }
+.setup-item select { flex: none; width: 104px; }
 .setup-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .setup-add .etch { font-size: 10px; color: var(--dim); }
 .setup-note { margin: 0; font-size: 12px; color: var(--label); }

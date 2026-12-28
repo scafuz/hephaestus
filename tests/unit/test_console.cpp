@@ -308,3 +308,63 @@ TEST_F(StripTest, PrePostSwitchGlides) {
     const auto out = run(strip, 0.05, sine(200.0, 0.25), silence());
     EXPECT_LT(maxStep(out[strip.sendLeft(0) + 1]), 0.02f) << "the right send fades in, no step";
 }
+
+// --- the stereo strip: a keyboard, a stereo outboard return --------------------------
+namespace {
+std::unique_ptr<Node> stereoStrip() {
+    auto node = NodeRegistry::withBuiltins().create(StripNode::kTypeId, {{"stereo", 1.0}});
+    initNode(*node);
+    return node;
+}
+} // namespace
+
+TEST(StereoStrip, TakesALeftAndARightInputWithTheSameParameters) {
+    auto node = stereoStrip();
+    const auto mono = NodeRegistry::withBuiltins().create(StripNode::kTypeId, {});
+    EXPECT_EQ(node->descriptor().numInputs, 3u); // left, key, right: the key keeps its port
+    EXPECT_EQ(node->descriptor().numOutputs, mono->descriptor().numOutputs);
+    EXPECT_EQ(node->descriptor().params.size(), mono->descriptor().params.size());
+    EXPECT_EQ(StripNode::kInRight, 2u);
+}
+
+TEST(StereoStrip, EachSideReachesItsOwnSideAtUnity) {
+    auto node = stereoStrip();
+    auto& strip = static_cast<StripNode&>(*node);
+    setById(strip, "send1", 0.0);
+    setById(strip, "send1_pre", 1.0);
+    const auto out = run(strip, 0.3, sine(1000.0, 0.25), silence(), sine(500.0, 0.125));
+    EXPECT_NEAR(tailRms(out[StripNode::kOutMainL]), kSineRms, 1e-3) << "centred balance: no pan law";
+    EXPECT_NEAR(tailRms(out[StripNode::kOutMainR]), kSineRms / 2.0, 1e-3);
+    EXPECT_NEAR(tailRms(out[strip.sendLeft(0)]), kSineRms, 1e-3) << "a pre-fader send keeps the image";
+    EXPECT_NEAR(tailRms(out[strip.sendLeft(0) + 1]), kSineRms / 2.0, 1e-3);
+    // The direct out (keys, the matrix) is the mono sum.
+    const double sum = std::sqrt(kSineRms * kSineRms + kSineRms * kSineRms / 4.0) / 2.0;
+    EXPECT_NEAR(tailRms(out[strip.directPort()]), sum, 2e-3);
+}
+
+TEST(StereoStrip, PanIsABalance) {
+    auto node = stereoStrip();
+    setById(*node, "pan", -100.0);
+    const auto left = run(*node, 0.3, sine(1000.0, 0.25), silence(), sine(1000.0, 0.25));
+    EXPECT_NEAR(tailRms(left[StripNode::kOutMainL]), kSineRms, 1e-3);
+    EXPECT_LT(tailRms(left[StripNode::kOutMainR]), 1e-6);
+    setById(*node, "pan", 50.0);
+    const auto right = run(*node, 0.3, sine(1000.0, 0.25), silence(), sine(1000.0, 0.25));
+    EXPECT_NEAR(tailRms(right[StripNode::kOutMainL]), kSineRms * 0.5, 1e-3);
+    EXPECT_NEAR(tailRms(right[StripNode::kOutMainR]), kSineRms, 1e-3);
+}
+
+TEST(StereoStrip, DynamicsAreLinkedSoTheImageHolds) {
+    auto node = stereoStrip();
+    setById(*node, "comp", 1.0);
+    setById(*node, "comp_thr", -24.0);
+    setById(*node, "comp_ratio", 4.0);
+    // Loud on the left only: the quiet right side is turned down as much.
+    const auto out = run(*node, 0.3, sine(1000.0, 0.25), silence(), sine(1000.0, 0.01));
+    EXPECT_NEAR(db(tailRms(out[StripNode::kOutMainL]) / kSineRms), -9.0, 1.0);
+    EXPECT_NEAR(db(tailRms(out[StripNode::kOutMainR]) / (0.01 / std::numbers::sqrt2)), -9.0, 1.0);
+}
+
+TEST(StereoStrip, AStereoFlagOnlyTakesZeroOrOne) {
+    EXPECT_THROW(NodeRegistry::withBuiltins().create(StripNode::kTypeId, {{"stereo", 2.0}}), std::invalid_argument);
+}

@@ -45,38 +45,43 @@
     const nameButton = (s, id) => el('button', { class: 'rename', type: 'button', title: t('live.renameTitle'), onclick: () => ctx.rename(id) },
       el('b', { text: E.labelOf(s, id, t).num + ' · ' + E.labelOf(s, id, t).name }));
 
-    function inputOptions(s, withNone) {
-      return [...(withNone ? [el('option', { value: '', text: t('live.noSource') })] : []),
-        ...Array.from({ length: s.io.inputs }, (_, i) => el('option', { value: String(i), text: t('live.source', { n: i + 1 }) }))];
-    }
+    let addStereo = false; // what the add row adds
 
     function channelRow(s, c, i) {
-      const sel = el('select', { class: 'lcd type-select', 'aria-label': t('live.input') }, ...inputOptions(s, true));
+      const stereo = Boolean(c.stereo);
+      const sel = el('select', { class: 'lcd type-select', 'aria-label': t('live.input') }, ...E.sourceOptions(s.io, stereo, t, true));
       sel.value = c.input === null || c.input === undefined ? '' : String(c.input);
       sel.onchange = () => rebuild((g, sh) => Y.change(g, S.setInput(sh, i, sel.value === '' ? null : Number(sel.value))));
-      return el('div', { class: 'setup-item' }, nameButton(s, L.channelId(i)), sel,
+      const width = E.widthSwitch(stereo, t, (on) => rebuild((g, sh) => Y.change(g, S.setStereo(sh, i, on))));
+      return el('div', { class: 'setup-item' }, nameButton(s, L.channelId(i)), width, sel,
         removeButton('ch' + i, () => rebuild((g, sh) => Y.removeChannel(g, sh, i))));
+    }
+
+    /** n channels from `start` on: each stereo one takes the next pair; past the interface, unpatched. */
+    function inputsFrom(s, start, n, stereo) {
+      const step = stereo ? 2 : 1;
+      const last = stereo ? s.io.inputs - 1 : s.io.inputs;
+      return Array.from({ length: n }, (_, k) => (start === null || start + k * step >= last ? null : start + k * step));
     }
 
     function addChannels(s) {
       const room = L.MAX_CHANNELS - s.channels.length;
+      const stereo = addStereo;
       const count = el('input', { class: 'lcd count', type: 'number', min: '1', max: String(Math.max(1, room)), value: '1', 'aria-label': t('live.addCount') });
-      const from = el('select', { class: 'lcd type-select', 'aria-label': t('live.addFrom') }, ...inputOptions(s, true));
-      const used = new Set(s.channels.map((c) => c.input));
-      const firstFree = Array.from({ length: s.io.inputs }, (_, i) => i).find((i) => !used.has(i));
-      from.value = firstFree === undefined ? '' : String(firstFree);
+      const from = el('select', { class: 'lcd type-select', 'aria-label': t('live.addFrom') }, ...E.sourceOptions(s.io, stereo, t, true));
+      const free = (stereo ? L.freePairs(s) : L.freeInputs(s)).slice(0, room);
+      from.value = free.length ? String(free[0]) : '';
       const add = () => {
         const n = Math.max(1, Math.min(room, Number(count.value) | 0));
         const start = from.value === '' ? null : Number(from.value);
-        const inputs = Array.from({ length: n }, (_, k) => (start === null || start + k >= s.io.inputs ? null : start + k));
-        rebuild((g, sh) => Y.change(g, Y.addChannels(sh, inputs)));
+        rebuild((g, sh) => Y.change(g, Y.addChannels(sh, inputsFrom(s, start, n, stereo), stereo)));
       };
-      const free = Array.from({ length: s.io.inputs }, (_, i) => i).filter((i) => !used.has(i)).slice(0, room);
+      const width = E.widthSwitch(stereo, t, (on) => { addStereo = on; ctx.refreshSetup(); });
       return el('div', { class: 'setup-add' },
-        el('span', { class: 'etch', text: t('live.addChannels') }), count, el('span', { class: 'etch', text: t('live.addFrom') }), from,
+        el('span', { class: 'etch', text: t('live.addChannels') }), count, width, el('span', { class: 'etch', text: t('live.addFrom') }), from,
         el('button', { class: 'mbtn go', type: 'button', text: t('live.addDo'), disabled: !room, onclick: add }),
-        el('button', { class: 'mbtn', type: 'button', text: t('live.addEveryInput', { n: free.length }), disabled: !free.length,
-          onclick: () => rebuild((g, sh) => Y.change(g, Y.addChannels(sh, free))) }));
+        el('button', { class: 'mbtn', type: 'button', text: t(stereo ? 'live.addEveryPair' : 'live.addEveryInput', { n: free.length }),
+          disabled: !free.length, onclick: () => rebuild((g, sh) => Y.change(g, Y.addChannels(sh, free, stereo))) }));
     }
 
     function channelsBody(s) {

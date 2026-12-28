@@ -113,3 +113,15 @@ test('a scene summary tells what GO would change', () => {
   assert.equal(S.sceneSummary(show, { name: 'x', values: {} }, valueOf).changes, 0);
   assert.equal(snap.values.ch1.fader, -6, 'never mutates');
 });
+
+test('a channel switches between mono and stereo', () => {
+  const Y = require('../../live/js/live-layout.js');
+  const show = Y.addChannels(L.defaultShow({ inputs: 8, outputs: 2 }), [2, 7]);
+  const stereo = S.setStereo(show, 0, true);
+  assert.equal(stereo.channels[0].stereo, true);
+  assert.equal(stereo.channels[0].input, 2);
+  assert.equal(S.setStereo(show, 1, true).channels[1].input, null, 'the last input has no pair: unpatched');
+  assert.equal(S.setStereo(stereo, 0, false).channels[0].stereo, undefined);
+  assert.throws(() => S.setInput(stereo, 0, 7), /no input pair 8/);
+  assert.equal(show.channels[0].stereo, undefined, 'the old show is untouched');
+});

@@ -37,13 +37,13 @@ ParamDescriptor level(std::string id, std::string name, double def, const char* 
         .withGroup(group);
 }
 
-NodeDescriptor makeDescriptor(std::uint32_t subs, std::uint32_t sends) {
+NodeDescriptor makeDescriptor(std::uint32_t subs, std::uint32_t sends, bool stereo) {
     NodeDescriptor d;
     d.typeId = StripNode::kTypeId;
     d.name = "Channel Strip";
     d.category = "console";
     d.description = "Console input channel: trim, high-pass, gate, compressor, EQ, sends, pan, fader";
-    d.numInputs = 2;
+    d.numInputs = stereo ? 3 : 2;
     d.numOutputs = 2 + 2 * (subs + sends) + 1;
     d.params = {
         continuousParam("trim", "Trim", "dB", -24.0, 24.0, 0.0, kSmoothingMs).withStep(0.5),
@@ -77,8 +77,9 @@ NodeDescriptor makeDescriptor(std::uint32_t subs, std::uint32_t sends) {
 
 } // namespace
 
-StripNode::StripNode(std::uint32_t subs, std::uint32_t sends)
-    : subs_(std::min(subs, kMaxSubs)), sends_(std::min(sends, kMaxSends)), descriptor_(makeDescriptor(subs_, sends_)) {
+StripNode::StripNode(std::uint32_t subs, std::uint32_t sends, bool stereo)
+    : subs_(std::min(subs, kMaxSubs)), sends_(std::min(sends, kMaxSends)), stereo_(stereo),
+      descriptor_(makeDescriptor(subs_, sends_, stereo_)) {
     polarity_.snapTo(1.0);
     hpf_.snapTo(kHpfOffHz);
     open_.snapTo(1.0);
@@ -86,9 +87,10 @@ StripNode::StripNode(std::uint32_t subs, std::uint32_t sends)
 }
 
 std::unique_ptr<Node> StripNode::create(const NodeConfig& config) {
-    checkConfigKeys(config, {"subs", "sends"});
+    checkConfigKeys(config, {"subs", "sends", "stereo"});
     return std::make_unique<StripNode>(configUintValue(config, "subs", kDefaultSubs, 0, kMaxSubs),
-                                       configUintValue(config, "sends", kDefaultSends, 0, kMaxSends));
+                                       configUintValue(config, "sends", kDefaultSends, 0, kMaxSends),
+                                       configUintValue(config, "stereo", 0, 0, 1) == 1);
 }
 
 void StripNode::prepare(const PrepareSpec& spec) {
@@ -109,7 +111,7 @@ void StripNode::reset() noexcept {
     for (auto& s : assign_) s.snapTo(s.target());
     for (auto& s : send_) s.snapTo(s.target());
     for (auto& s : pre_) s.snapTo(s.target());
-    hpfFilter_.reset();
+    for (auto& f : hpfFilter_) f.reset();
     hpfRunning_ = false;
     hpfDirty_ = true;
     gate_.reset();
@@ -148,57 +150,85 @@ void StripNode::setParam(std::uint32_t paramIndex, double value) noexcept {
     open_.setTarget(mute_ || cut_ ? 0.0 : 1.0);
 }
 
-void StripNode::updatePan() noexcept { panGains_ = console::panGains(pan_.current()); }
+void StripNode::updatePan() noexcept {
+    if (!stereo_) {
+        panGains_ = console::panGains(pan_.current());
+        return;
+    }
+    const double p = pan_.current() / 100.0; // balance: the far side stays at unity
+    panGains_ = {std::min(1.0, 1.0 - p), std::min(1.0, 1.0 + p)};
+}
 
-float StripNode::front(float x, float key) noexcept {
+// What the gate and compressor hear: a stereo strip follows its louder side.
+float StripNode::detector(Frame x) const noexcept {
+    return stereo_ ? std::max(std::fabs(x.l), std::fabs(x.r)) : x.l;
+}
+
+StripNode::Frame StripNode::front(Frame x, float key) noexcept {
     const bool tick = control_.tick();
     const bool hpfMoving = hpf_.isSmoothing();
     hpf_.next();
     if (tick && (hpfMoving || hpfDirty_)) {
-        hpfFilter_.setCoeffs(dsp::rbj::highpass(sampleRate_, hpf_.current()));
+        for (auto& f : hpfFilter_) f.setCoeffs(dsp::rbj::highpass(sampleRate_, hpf_.current()));
         hpfDirty_ = hpfMoving;
     }
     pan_.next();
     if (tick) updatePan();
-    float s = x * static_cast<float>(trim_.next() * polarity_.next());
+    const float g = static_cast<float>(trim_.next() * polarity_.next());
+    Frame s{x.l * g, x.r * g};
     const bool hpfOn = hpf_.current() > kHpfOffHz || hpfMoving;
     if (hpfOn && !hpfRunning_) {
-        hpfFilter_.reset(); // engaged again: start from silence, with the current corner
-        hpfFilter_.setCoeffs(dsp::rbj::highpass(sampleRate_, std::max(hpf_.current(), kHpfOffHz)));
+        for (auto& f : hpfFilter_) { // engaged again: start from silence, with the current corner
+            f.reset();
+            f.setCoeffs(dsp::rbj::highpass(sampleRate_, std::max(hpf_.current(), kHpfOffHz)));
+        }
     }
     hpfRunning_ = hpfOn;
-    if (hpfOn) s = hpfFilter_.process(s);
-    s *= gate_.gain(s);
-    s *= comp_.gain(comp_.externalKey() ? key : s);
+    if (hpfOn) {
+        s.l = hpfFilter_[0].process(s.l);
+        if (stereo_) s.r = hpfFilter_[1].process(s.r);
+    }
+    const float gate = gate_.gain(detector(s));
+    s = {s.l * gate, s.r * gate};
+    const float comp = comp_.gain(comp_.externalKey() ? key : detector(s));
+    s = {s.l * comp, s.r * comp};
     eq_.advance();
-    return eq_.process(0, s);
+    return {eq_.process(0, s.l), stereo_ ? eq_.process(1, s.r) : 0.0f};
 }
 
-void StripNode::route(std::uint32_t i, float s, AudioBus out) noexcept {
+void StripNode::route(std::uint32_t i, Frame s, AudioBus out) noexcept {
     const double open = open_.next();
-    const double post = static_cast<double>(s) * fader_.next() * open;
-    postEnvelope_ = std::max(std::fabs(post), postEnvelope_ * postRelease_);
-    const double l = post * panGains_.left, r = post * panGains_.right;
+    const double gain = fader_.next() * open;
+    const double postL = static_cast<double>(s.l) * gain;
+    const double postR = stereo_ ? static_cast<double>(s.r) * gain : postL;
+    postEnvelope_ = std::max(std::max(std::fabs(postL), std::fabs(postR)), postEnvelope_ * postRelease_);
+    const double l = postL * panGains_.left, r = postR * panGains_.right;
     for (std::uint32_t k = 0; k <= subs_; ++k) {
         const double a = assign_[k].next();
         const std::uint32_t port = k == 0 ? kOutMainL : subLeft(k - 1);
         out.channels[port][i] = static_cast<float>(l * a);
         out.channels[port + 1][i] = static_cast<float>(r * a);
     }
-    const double preSide = static_cast<double>(s) * open * kCentre;
+    // Pre-fader sends: a mono channel centred, a stereo one as it is.
+    const double preL = static_cast<double>(s.l) * open * (stereo_ ? 1.0 : kCentre);
+    const double preR = stereo_ ? static_cast<double>(s.r) * open : preL;
     for (std::uint32_t k = 0; k < sends_; ++k) {
         const double g = send_[k].next();
         const double pre = pre_[k].next(); // crossfades pre ↔ post
-        out.channels[sendLeft(k)][i] = static_cast<float>((preSide * pre + l * (1.0 - pre)) * g);
-        out.channels[sendLeft(k) + 1][i] = static_cast<float>((preSide * pre + r * (1.0 - pre)) * g);
+        out.channels[sendLeft(k)][i] = static_cast<float>((preL * pre + l * (1.0 - pre)) * g);
+        out.channels[sendLeft(k) + 1][i] = static_cast<float>((preR * pre + r * (1.0 - pre)) * g);
     }
-    out.channels[directPort()][i] = s;
+    out.channels[directPort()][i] = stereo_ ? 0.5f * (s.l + s.r) : s.l;
 }
 
 void StripNode::process(const ProcessContext& ctx, ConstAudioBus in, AudioBus out) noexcept {
     const float* x = in.channels[kInAudio];
     const float* key = in.numChannels > kInKey ? in.channels[kInKey] : nullptr;
-    for (std::uint32_t i = 0; i < ctx.frames; ++i) route(i, front(x[i], key != nullptr ? key[i] : 0.0f), out);
+    const float* right = stereo_ && in.numChannels > kInRight ? in.channels[kInRight] : nullptr;
+    for (std::uint32_t i = 0; i < ctx.frames; ++i) {
+        const Frame frame{x[i], right != nullptr ? right[i] : 0.0f};
+        route(i, front(frame, key != nullptr ? key[i] : 0.0f), out);
+    }
     setMeter(kMeterPost, static_cast<float>(dsp::gainToDb(postEnvelope_)));
     setMeter(kMeterGr, comp_.reductionDb());
     setMeter(kMeterGate, gate_.attenuationDb());

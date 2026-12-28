@@ -94,5 +94,26 @@
     return { num, name: item.name || t('live.fx.' + (item.role && !item.type ? item.role : L.fxRole(n - 1, type))) };
   }
 
-  global.HepLiveEdit = { typeSelect, renameDialog, itemOf, showItem, labelOf };
+  /** What a channel plays, as the strips and lists show it: IN 3, IN 3-4, or —. */
+  function sourceText(ch, t) {
+    if (ch.input === null || ch.input === undefined) return '—';
+    return ch.stereo ? t('live.sourcePair', { n: ch.input + 1, m: ch.input + 2 }) : t('live.source', { n: ch.input + 1 });
+  }
+
+  /** <option>s of the inputs (or input pairs) a channel can play; '' = none when `withNone`. */
+  function sourceOptions(io, stereo, t, withNone) {
+    const count = stereo ? Math.max(0, io.inputs - 1) : io.inputs;
+    return [...(withNone ? [el('option', { value: '', text: t('live.noSource') })] : []),
+      ...Array.from({ length: count }, (_, i) => el('option', { value: String(i), text: sourceText({ input: i, stereo }, t) }))];
+  }
+
+  /** MONO | STEREO switch; `onChange(stereo)` runs when the other one is chosen. */
+  function widthSwitch(stereo, t, onChange) {
+    const button = (on, key) => el('button', { class: 'mbtn' + (on === stereo ? ' on' : ''), type: 'button', text: t('live.' + key),
+      'aria-pressed': String(on === stereo), onclick: () => { if (on !== stereo) onChange(on); } });
+    return el('div', { class: 'io-width live-width', role: 'group', 'aria-label': t('live.width'), title: t('live.width') },
+      button(false, 'mono'), button(true, 'stereoChannel'));
+  }
+
+  global.HepLiveEdit = { typeSelect, renameDialog, itemOf, showItem, labelOf, sourceText, sourceOptions, widthSwitch };
 })(typeof window !== 'undefined' ? window : globalThis);

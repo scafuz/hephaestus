@@ -28,6 +28,7 @@
 
   // Key inputs (the compressor's external detector).
   const KEY_PORT = { 'hep.strip': 1, 'hep.bus': 2 };
+  const STRIP_RIGHT = 2; // a stereo strip's right input
   // Mono effects a channel can insert before its strip (gate, compressor and EQ are in the strip).
   const INSERT_TYPES = ['hep.feedback', 'hep.geq', 'hep.geq_bass', 'hep.eq', 'hep.comp', 'hep.gate', 'hep.limiter', 'hep.drive',
     'hep.preamp', 'hep.nam', 'hep.amp', 'hep.ir', 'hep.cabsim', 'hep.pitch', 'hep.autotune', 'hep.wah', 'hep.chorus', 'hep.flanger', 'hep.phaser',
@@ -125,6 +126,30 @@
     return m && Number(m[1]) >= 1 && Number(m[1]) <= show.channels.length && key !== self ? key : null;
   }
 
+  /** The inputs a channel plays: its input, and the next one for a stereo channel; [] when unpatched. */
+  function channelInputs(ch, io) {
+    if (ch.input === null || ch.input === undefined) return [];
+    const list = ch.stereo ? [ch.input, ch.input + 1] : [ch.input];
+    return list.every((i) => i < io.inputs) ? list : [];
+  }
+
+  /** Every interface input a channel of the show plays. */
+  function usedInputs(show) {
+    return new Set(show.channels.flatMap((c) => channelInputs(c, show.io)));
+  }
+
+  /** Inputs no channel plays yet, in order. */
+  function freeInputs(show) {
+    const used = usedInputs(show);
+    return Array.from({ length: show.io.inputs }, (_, i) => i).filter((i) => !used.has(i));
+  }
+
+  /** The first input of each free pair (1-2, 3-4…): where a stereo channel can go. */
+  function freePairs(show) {
+    const free = new Set(freeInputs(show));
+    return [...free].filter((i) => i % 2 === 0 && free.has(i + 1));
+  }
+
   function channelNodes(show, keep) {
     const S = show.subs.length;
     const F = show.fx.length;
@@ -133,11 +158,17 @@
     const connections = [];
     show.channels.forEach((ch, i) => {
       const id = channelId(i);
-      const chain = insertsOf(ch).map((type, j) => node(insertId(i, j), type, keep[insertId(i, j)]));
-      const targets = [...chain.map((n) => n.id + ':0'), id + ':0'];
-      nodes.push(...chain, node(id, 'hep.strip', keep[id], { subs: S, sends: F }));
-      if (ch.input !== null && ch.input !== undefined && ch.input < show.io.inputs) connections.push(wire('in:' + ch.input, targets[0]));
-      chain.forEach((n, j) => connections.push(wire(n.id + ':0', targets[j + 1])));
+      const stereo = Boolean(ch.stereo);
+      const chain = insertsOf(ch).map((type, j) => node(insertId(i, j), type, keep[insertId(i, j)], stereo ? stereoConfig(type) : undefined));
+      nodes.push(...chain, node(id, 'hep.strip', keep[id], Object.assign({ subs: S, sends: F }, stereo ? { stereo: 1 } : {})));
+      // Each side runs the inserts, then the strip: left into port 0, right into port 2 (the key keeps 1).
+      const sides = stereo ? [[0, 0], [1, STRIP_RIGHT]] : [[0, 0]];
+      const inputs = channelInputs(ch, show.io);
+      sides.forEach(([side, stripPort], s) => {
+        const targets = [...chain.map((n) => n.id + ':' + side), id + ':' + stripPort];
+        if (inputs.length) connections.push(wire('in:' + inputs[s], targets[0]));
+        chain.forEach((n, j) => connections.push(wire(n.id + ':' + side, targets[j + 1])));
+      });
       const key = keySource(show, ch.key, id);
       if (key) connections.push(wire(key + ':' + port.direct, id + ':' + KEY_PORT['hep.strip']));
       connections.push(wire(id + ':0', 'main:0'), wire(id + ':1', 'main:1'));
@@ -389,6 +420,7 @@
   }
 
   const api = {
+    channelInputs, usedInputs, freeInputs, freePairs,
     MAX_CHANNELS, MAX_SUBS, MAX_BUSES, MAX_OUTPUTS, OFF_DB, COLORS, SUB_COLORS, INSERT_TYPES, MAX_INSERTS, FX_TYPES, BUS_TYPES, AUX,
     KEY_PORT, defaultShow, showOf, buildGraph, busType, fxRole, matrixRows, layers, reshape, carry, valuesOf, insertId, insertsOf,
     keySource, capture, ownerNode, itemInsertId, stereoConfig, soloChanges, layerParam, faderPos, faderDb, formatDb, channelId, isChannel, isBus, eqCurve, compOut,

@@ -36,7 +36,7 @@
     const label = (id) => E.labelOf(show, id, t);
     const list = show.channels.map((c, i) => Object.assign(label(L.channelId(i)), {
       id: L.channelId(i), kind: 'channel', group: 'input', color: safeColor(c.color, L.COLORS[i % L.COLORS.length]),
-      src: c.input === null || c.input === undefined ? '—' : t('live.source', { n: c.input + 1 }),
+      src: E.sourceText(c, t),
       inserts: L.insertsOf(c).length,
     }));
     show.subs.forEach((s, k) => list.push(Object.assign(label('sub' + (k + 1)), {

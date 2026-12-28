@@ -189,3 +189,49 @@ test('more effects can run as an FX engine, stereo and wet', () => {
   assert.equal(nodeOf(g, 'fx1').config, undefined, 'the flanger is stereo already');
   assert.equal(nodeOf(g, 'fx1').params.mix, 100);
 });
+
+// --- stereo channels -----------------------------------------------------------------
+const wired = (g, to) => g.connections.filter((c) => c.to === to).map((c) => c.from);
+
+test('a stereo channel takes an input pair into one stereo strip', () => {
+  const show = Y.addChannels(empty(), [2], true);
+  assert.equal(show.channels[0].stereo, true);
+  assert.deepEqual(L.channelInputs(show.channels[0], show.io), [2, 3]);
+  const g = L.buildGraph(show, {});
+  assert.deepEqual(nodeOf(g, 'ch1').config, { subs: 0, sends: 0, stereo: 1 });
+  assert.deepEqual(wired(g, 'ch1:0'), ['in:2']);
+  assert.deepEqual(wired(g, 'ch1:2'), ['in:3'], 'the right side has its own port; the key keeps port 1');
+  assert.deepEqual([...L.usedInputs(show)].sort(), [2, 3]);
+});
+
+test('a mono channel keeps the mono strip', () => {
+  const g = L.buildGraph(Y.addChannels(empty(), [0]), {});
+  assert.deepEqual(nodeOf(g, 'ch1').config, { subs: 0, sends: 0 });
+});
+
+test('a stereo channel needs both inputs of its pair', () => {
+  assert.throws(() => Y.addChannels(empty(), [7], true), /no input pair 8/);
+  assert.equal(Y.addChannels(empty(), [null], true).channels[0].input, null);
+});
+
+test('a stereo channel runs its inserts in stereo', () => {
+  const S = require('../../live/js/live-show.js');
+  const show = S.setInserts(Y.addChannels(empty(), [0], true), 0, ['hep.drive', 'hep.flanger']);
+  const g = L.buildGraph(show, {});
+  assert.deepEqual(nodeOf(g, 'ch1_i1').config, { channels: 2 });
+  assert.equal(nodeOf(g, 'ch1_i2').config, undefined, 'a stereo effect needs no copies');
+  assert.deepEqual(wired(g, 'ch1_i1:1'), ['in:1']);
+  assert.deepEqual(wired(g, 'ch1:0'), ['ch1_i2:0']);
+  assert.deepEqual(wired(g, 'ch1:2'), ['ch1_i2:1']);
+});
+
+test('a smaller interface unpatches a stereo channel whose pair it lost', () => {
+  const show = Y.fitTo(Y.addChannels(empty(), [4, 6], true), { inputs: 6, outputs: 2 });
+  assert.deepEqual(show.channels.map((c) => c.input), [4, null]);
+});
+
+test('free input pairs skip inputs already taken', () => {
+  const show = Y.addChannels(empty(), [1]);
+  assert.deepEqual(L.freePairs(show), [2, 4, 6]);
+  assert.deepEqual(L.freeInputs(Y.addChannels(show, [2], true)), [0, 4, 5, 6, 7]);
+});

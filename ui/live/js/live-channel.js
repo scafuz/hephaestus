@@ -115,8 +115,7 @@
 
     function inputSelect(s, index) {
       const sel = el('select', { class: 'lcd type-select', 'aria-label': t('live.input') },
-        el('option', { value: '', text: t('live.noSource') }),
-        ...Array.from({ length: s.io.inputs }, (_, i) => el('option', { value: String(i), text: t('live.source', { n: i + 1 }) })));
+        ...E.sourceOptions(s.io, Boolean(s.channels[index].stereo), t, true));
       const input = s.channels[index].input;
       sel.value = input === null || input === undefined ? '' : String(input);
       sel.onchange = () => rewire((g, sh) => Y.change(g, S.setInput(sh, index, sel.value === '' ? null : Number(sel.value))));

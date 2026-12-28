@@ -18,13 +18,18 @@
   const CROSSPOINT = /^x_(\d+)_(\d+)$/;
 
   // --- the show ------------------------------------------------------------------
-  function addChannels(show, inputs) {
+  /** Channels on the inputs given; a stereo channel plays its input and the next one. */
+  function addChannels(show, inputs, stereo) {
     if (show.channels.length + inputs.length > L.MAX_CHANNELS) throw new Error('at most ' + L.MAX_CHANNELS + ' channels');
+    const last = stereo ? show.io.inputs - 1 : show.io.inputs;
     for (const input of inputs) {
-      if (input !== null && !(Number.isInteger(input) && input >= 0 && input < show.io.inputs)) throw new Error('no such input ' + input);
+      if (input !== null && !(Number.isInteger(input) && input >= 0 && input < last)) {
+        throw new Error(stereo ? 'no input pair ' + (input + 1) : 'no such input ' + input);
+      }
     }
     const start = show.channels.length;
-    const added = inputs.map((input, i) => ({ name: null, color: L.COLORS[(start + i) % L.COLORS.length], input }));
+    const added = inputs.map((input, i) => Object.assign({ name: null, color: L.COLORS[(start + i) % L.COLORS.length], input },
+      stereo ? { stereo: true } : {}));
     return Object.assign({}, show, { channels: [...show.channels, ...added] });
   }
 
@@ -46,7 +51,7 @@
     const outputs = Math.min(L.MAX_OUTPUTS, Math.max(1, io.outputs | 0));
     return Object.assign({}, show, {
       io: { inputs, outputs },
-      channels: show.channels.map((c) => (c.input !== null && c.input >= inputs ? Object.assign({}, c, { input: null }) : c)),
+      channels: show.channels.map((c) => (c.input !== null && c.input + (c.stereo ? 1 : 0) >= inputs ? Object.assign({}, c, { input: null }) : c)),
       outputs: Array.from({ length: outputs }, (_, c) => show.outputs[c] || { name: null }),
     });
   }

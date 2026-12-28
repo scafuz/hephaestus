@@ -75,8 +75,21 @@
   /** The interface input a channel listens to; null = none. */
   function setInput(show, channel, input) {
     if (channel < 0 || channel >= show.channels.length) throw new Error('unknown channel');
-    if (input !== null && !(Number.isInteger(input) && input >= 0 && input < show.io.inputs)) throw new Error('no such input ' + input);
+    const stereo = Boolean(show.channels[channel].stereo);
+    const last = stereo ? show.io.inputs - 1 : show.io.inputs;
+    if (input !== null && !(Number.isInteger(input) && input >= 0 && input < last)) {
+      throw new Error(stereo ? 'no input pair ' + (input + 1) : 'no such input ' + input);
+    }
     return withItem(show, 'channels', channel, { input });
+  }
+
+  /** A channel made stereo (its input and the next one) or mono; unpatched when its pair does not exist. */
+  function setStereo(show, channel, stereo) {
+    if (channel < 0 || channel >= show.channels.length) throw new Error('unknown channel');
+    const { stereo: _was, ...rest } = show.channels[channel];
+    const fits = rest.input === null || rest.input === undefined || rest.input + 1 < show.io.inputs;
+    const next = stereo ? Object.assign({}, rest, { stereo: true }, fits ? {} : { input: null }) : rest;
+    return Object.assign({}, show, { channels: show.channels.map((c, i) => (i === channel ? next : c)) });
   }
 
   /**
@@ -98,7 +111,7 @@
     return { open, closed: channels.length - open, muted, changes };
   }
 
-  const api = { MAX_NAME, rename, setKey, setInserts, setItemInserts, setFxType, setInput, sceneSummary };
+  const api = { MAX_NAME, rename, setKey, setInserts, setItemInserts, setFxType, setInput, setStereo, sceneSummary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepLiveShow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

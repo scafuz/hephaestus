@@ -30,7 +30,7 @@ effects:
 
 | Node | Role | I/O |
 |---|---|---|
-| `hep.strip` | input channel: trim, polarity, HPF, gate, compressor (internal or external key), 4-band EQ, pan, fader, mute | in: audio, key · out: main L/R, sub 1–S L/R, send 1–F L/R, direct (config `subs`, `sends`: 0–8, default 4) |
+| `hep.strip` | input channel: trim, polarity, HPF, gate, compressor (internal or external key), 4-band EQ, pan, fader, mute | in: audio, key, and with config `stereo` the right side · out: main L/R, sub 1–S L/R, send 1–F L/R, direct (config `subs`, `sends`: 0–8, default 4; `stereo`: 0 or 1) |
 | `hep.bus` | stereo bus: subgroup, FX return, main: compressor, 4-band EQ, balance, fader, mute | in: L/R (summed), key · out: to main L/R, direct L/R |
 | `hep.matrix` | rows (buses, up to 18) × outputs: crosspoint levels, output level, delay, mute | in: rows · out: outputs |
 
@@ -116,6 +116,11 @@ Console nodes are hidden from the RIG block library.
    the controls folded by group; inserts are any mono RIG effect, up to four,
    NAM and IR included (their file is picked from the library in the chain
    bar). A rebuild carries each node's files and bypass along with its values.
+   Channels are mono or stereo (a keyboard, a stereo outboard return): a
+   stereo channel plays an input pair (IN 3-4) through a stereo strip, whose
+   gate and compressor follow the louder side, whose pan is a balance and
+   whose direct out (keys, the matrix) is the mono sum; its inserts run in
+   stereo. The Setup chooses it when adding channels and on each channel.
    The engine remembers the last audio setup per device (`--audio-settings`,
    `audio-live.json` for LIVE, `audio.json` for the RIG).
 4. USB inputs and outputs once the hardware is a USB audio device; the 800×600
