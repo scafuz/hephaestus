@@ -233,7 +233,7 @@
         noOutputs: '{name} has no outputs: it cannot go on a cable',
         empty: 'Empty rig: add an IN and an OUT from the library',
         openEnd: 'open · drop a block or an OUT',
-        inputs: 'Inputs', noInput: '— none —', fromBlock: 'from {block}', inputTitle: 'What feeds this input: an interface input (its IN is made if needed) or nothing',
+        inputs: 'Inputs', noInput: '— none —', interfaceInputs: 'Interface inputs', openEnds: 'Open ends (closes a parallel)', fromBlock: 'from {block}', inputTitle: 'What feeds this input: an interface input (its IN is made if needed) or nothing',
         openEndTitle: 'Open end: drop a block or an OUT here, or drag it onto an OUT or a socket to wire it',
         socketTitle: '{name} input: drop an IN or an open end here',
         socketFed: '{name} input, wired',

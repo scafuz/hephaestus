@@ -98,3 +98,24 @@ test('feedable inputs: a vocoder voice and a mix branch, with what feeds them', 
   assert.deepEqual(M.feedable(chain(), catalog, 'gate'), []);
   assert.throws(() => Wi.connect(mixed, catalog, 'drive:0', 'mix:1'), /loop/, 'drive comes after the mix: a loop is refused');
 });
+
+test('a free branch of a split can feed a mix branch: the two close into a parallel', () => {
+  const split = Wi.insertSplit(chain(), catalog, G.cableAfter(chain(), 'gate'), 2); // gate → split; branch 1 open
+  const sid = split.nodes.find((n) => n.type === 'hep.split').id;
+  const g = M.insertMix(split, catalog, G.cableAfter(split, 'drive'), 'mix');
+  const offered = M.openSources(g, catalog, 'mix:1').map((o) => o.from);
+  assert.ok(offered.includes(sid + ':1'), 'the split’s free branch is offered');
+  assert.ok(!offered.includes('mix:0'), 'never the mix itself or what comes after it');
+  const closed = Wi.connect(g, catalog, sid + ':1', 'mix:1');
+  assert.equal(G.pairOf(closed, 'mix'), sid);
+  assert.equal(M.isOpenMix(closed, 'mix'), false);
+});
+
+test('a block feeding a mix branch is named by its end', () => {
+  const split = Wi.insertSplit(chain(), catalog, G.cableAfter(chain(), 'gate'), 2);
+  const sid = split.nodes.find((n) => n.type === 'hep.split').id;
+  const withGate = Object.assign({}, split, { nodes: split.nodes.concat([{ id: 'g2', type: 'hep.gate', params: {} }]),
+    connections: split.connections.concat([{ from: sid + ':1', to: 'g2:0' }]) });
+  const g = Wi.connect(M.insertMix(withGate, catalog, G.cableAfter(withGate, 'drive'), 'mix'), catalog, 'g2:0', 'mix:1');
+  assert.deepEqual(M.feedable(g, catalog, 'mix'), []); // closed into a parallel: nothing left to pick
+});

@@ -48,7 +48,7 @@
    *          assets(): object[], assetOf(n: string, slot: string): (string|null), setAsset(n: string, slot: string, id: string): void,
    *          importAsset(n: string, slot: object, file: File): void, browseAssets(n: string, slot: object): void,
    *          categoryTrail(path: string): string, feedable(n: string): object[], ports(): {count: number, names: string[]},
- *          feed(to: string, port: (number|null)): void}} api
+ *          feed(to: string, port: (number|null)): void, openSources(to: string): object[], feedFrom(to: string, from: string): void}} api
    */
   function create(api) {
     /** The tools of `node` (descriptor `d`): head buttons, a body section, and refresh(). */
@@ -112,12 +112,20 @@
       const row = (f) => {
         const label = f.kind === 'aux' ? f.name : t('graph.branch', { n: f.branch + 1 });
         const src = f.source;
-        const options = [el('option', { value: '', text: t('graph.noInput') }),
-          ...Array.from({ length: count }, (_, p) => el('option', { value: String(p), text: portName(p) }))];
-        if (src && src.kind === 'block') options.push(el('option', { value: 'block', text: t('graph.fromBlock', { block: src.id }), disabled: true }));
+        // Open ends (a split's free branch, a chain leading nowhere) close the graph into a parallel.
+        const ends = f.kind === 'branch' ? api.openSources(f.to) : [];
+        if (src && src.kind === 'block' && !ends.some((o) => o.from === src.from)) ends.unshift({ from: src.from, node: src.id, branch: null });
+        const endName = (o) => (o.branch === null ? o.node : o.node + ' · ' + t('graph.branch', { n: o.branch + 1 }));
         const select = el('select', { class: 'lcd asset-select', 'aria-label': label, title: t('graph.inputTitle'),
-          onchange: (e) => api.feed(f.to, e.target.value === '' ? null : Number(e.target.value)) }, ...options);
-        select.value = !src ? '' : src.kind === 'in' ? String(src.port) : 'block';
+          onchange: (e) => {
+            const v = e.target.value;
+            if (v.startsWith('e:')) api.feedFrom(f.to, v.slice(2));
+            else api.feed(f.to, v === '' ? null : Number(v.slice(2)));
+          } },
+          el('option', { value: '', text: t('graph.noInput') }),
+          el('optgroup', { label: t('graph.interfaceInputs') }, ...Array.from({ length: count }, (_, p) => el('option', { value: 'p:' + p, text: portName(p) }))),
+          ends.length ? el('optgroup', { label: t('graph.openEnds') }, ...ends.map((o) => el('option', { value: 'e:' + o.from, text: endName(o) }))) : '');
+        select.value = !src ? '' : src.kind === 'in' ? 'p:' + src.port : 'e:' + src.from;
         return el('label', { class: 'be-input' }, el('span', { class: 'lab etch', text: label }), select);
       };
       return [el('span', { class: 'lab etch be-inputs-title', text: t('graph.inputs') }), ...list.map(row)];

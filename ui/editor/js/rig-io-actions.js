@@ -70,6 +70,14 @@
       return insert((g) => G.cableAfter(g, selected()), type);
     }
 
+    /** Whether `end` is input `to` or, on a stereo mix branch, its right side. */
+    function sameInput(g, end, to) {
+      if (end === to) return true;
+      const t0 = G.parseEnd(to);
+      const node = g.nodes.find((n) => n.id === t0.node);
+      return !!node && node.type === G.MIX && G.routeChannels(node) === 2 && end === G.endOf(t0.node, t0.port + 1);
+    }
+
     /**
      * What feeds input `to` (a vocoder's voice, a free branch of a mix): interface input `port`,
      * through its IN (made when there is none), or nothing (null).
@@ -95,6 +103,8 @@
 
     return {
       PSEUDO, IN, OUT, SPLIT, MIX, insert, click, inToSocket, addEnd, feed,
+      /** An open end (a split's free branch…) feeds input `to` instead of what fed it. */
+      feedFrom: (to, from) => enqueue((g) => keep(Wire.connect(Object.assign({}, g, { connections: g.connections.filter((c) => !sameInput(g, c.to, to)) }), catalog(), from, to))),
       connect: (from, to) => enqueue((g) => keep(Wire.connect(g, catalog(), from, to))),
       disconnect: (from, to) => enqueue((g) => keep(Wire.disconnect(g, catalog(), from, to))),
       rebind: (id, port) => enqueue((g) => keep(Ends.rebind(g, catalog(), id, port))),

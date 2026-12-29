@@ -31,7 +31,7 @@
   /** The signal of a cable ("<key>") or an open end ("open:<end>") enters a new mix `id` on branch 1. */
   function insertMix(graph, catalog, target, id) {
     const open = target.startsWith('open:');
-    const sources = open ? openSources(graph, catalog, target.slice(5)) : cableEdges(graph, catalog, target);
+    const sources = open ? endSides(graph, catalog, target.slice(5)) : cableEdges(graph, catalog, target);
     const ch = sources.length >= 2 ? 2 : 1;
     const node = { id, type: G.MIX, params: {}, config: { branches: BRANCHES, channels: ch } };
     const inside = new Set(open ? [] : sources);
@@ -50,7 +50,7 @@
   }
 
   /** An open end and, when it is stereo, its right side ({from} pairs like a cable's edges). */
-  function openSources(graph, catalog, from) {
+  function endSides(graph, catalog, from) {
     const Wire = isNode ? require('./graph-wire.js') : global.HepGraphWire;
     const right = Wire.rightOf(graph, catalog, from);
     return right ? [{ from }, { from: right }] : [{ from }];
@@ -61,7 +61,7 @@
     const c = graph.connections.find((x) => x.to === to);
     if (!c) return null;
     const f = G.parseEnd(c.from);
-    return f.node === G.IN ? { kind: 'in', port: f.port } : { kind: 'block', id: f.node };
+    return f.node === G.IN ? { kind: 'in', port: f.port } : { kind: 'block', id: f.node, from: c.from };
   }
 
   /**
@@ -86,7 +86,24 @@
     });
   }
 
-  const api = { isOpenMix, freeInputs, insertMix, feedable };
+  /**
+   * Open ends of blocks that may feed `to` (a free branch of a split, a chain that leads
+   * nowhere yet): never the block itself or one after it, which would make a loop.
+   * [{from, node, branch}] (branch: the split branch, else null).
+   */
+  function openSources(graph, catalog, to) {
+    const Wire = isNode ? require('./graph-wire.js') : global.HepGraphWire;
+    const target = G.parseEnd(to).node;
+    return Wire.openEnds(graph, catalog)
+      .map((o) => ({ from: o.from, e: G.parseEnd(o.from) }))
+      .filter(({ e }) => e.node !== G.IN && e.node !== target && !G.flowsTo(graph, target, e.node))
+      .map(({ from, e }) => {
+        const node = graph.nodes.find((n) => n.id === e.node);
+        return { from, node: e.node, branch: node && node.type === G.SPLIT ? G.branchOf(node, e.port) : null };
+      });
+  }
+
+  const api = { isOpenMix, freeInputs, insertMix, feedable, openSources };
   if (isNode) module.exports = api;
   else global.HepGraphMix = api;
 })(typeof window !== 'undefined' ? window : globalThis);

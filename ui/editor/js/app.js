@@ -314,6 +314,8 @@
       return { count: p.in, names: p.names.in };
     },
     feed: (to, port) => rigIo.feed(to, port),
+    openSources: (to) => (graphDoc() ? window.HepGraphMix.openSources(graphDoc(), catalog(), to) : []),
+    feedFrom: (to, from) => rigIo.feedFrom(to, from),
   });
 
   const budgetUs = () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0);

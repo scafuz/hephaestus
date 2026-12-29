@@ -532,7 +532,7 @@
   }
 
   const api = { IN, OUT, SPLIT, MIX, MAX_BRANCHES, parseEnd, endOf, mainInputs, isAux, cables, portCount, channelMode, capability, layout, uniqueId,
-    insertNode, removeNode, propagateStereo, narrowStereo, cableAfter, isRouting, routeChannels, branchCount, branchOf, pairOf, dedupe, withoutChannels };
+    insertNode, removeNode, propagateStereo, narrowStereo, cableAfter, isRouting, routeChannels, branchCount, branchOf, pairOf, flowsTo, dedupe, withoutChannels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraph = api;
 })(typeof window !== 'undefined' ? window : globalThis);

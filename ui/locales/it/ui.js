@@ -232,7 +232,7 @@
         noOutputs: '{name} non ha uscite: non si inserisce su un cavo',
         empty: 'Rig vuoto: aggiungi un IN e un OUT dalla libreria',
         openEnd: 'aperta · lascia un blocco o un OUT',
-        inputs: 'Ingressi', noInput: '— nessuno —', fromBlock: 'da {block}', inputTitle: 'Cosa alimenta questo ingresso: un ingresso dell’interfaccia (il suo IN viene creato se serve) o niente',
+        inputs: 'Ingressi', noInput: '— nessuno —', interfaceInputs: 'Ingressi dell’interfaccia', openEnds: 'Estremità aperte (chiude un parallelo)', fromBlock: 'da {block}', inputTitle: 'Cosa alimenta questo ingresso: un ingresso dell’interfaccia (il suo IN viene creato se serve) o niente',
         openEndTitle: 'Estremità aperta: lascia qui un blocco o un OUT, o trascinala su un OUT o su una presa per collegarla',
         socketTitle: 'Ingresso {name}: lascia qui un IN o un’estremità aperta',
         socketFed: 'Ingresso {name}, collegato',
