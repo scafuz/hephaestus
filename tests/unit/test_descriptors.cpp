@@ -44,6 +44,27 @@ TEST(Descriptors, CheckFindsInconsistencies) {
     EXPECT_GE(problems.size(), 5u); // names size, default range, log taper, duplicate id, meter range
 }
 
+TEST(Descriptors, InputRolesMatchTheInputs) {
+    NodeDescriptor d;
+    d.typeId = "x.roles";
+    d.name = "Roles";
+    d.numInputs = 2;
+    d.inputRoles = {PortRole::Aux};
+    EXPECT_FALSE(checkDescriptor(d).empty()); // one role for two inputs
+    d.inputRoles = {PortRole::Aux, PortRole::Main};
+    EXPECT_FALSE(checkDescriptor(d).empty()); // the first input carries the signal
+    d.inputRoles = {PortRole::Main, PortRole::Aux};
+    EXPECT_TRUE(checkDescriptor(d).empty());
+}
+
+TEST(Descriptors, TheVocoderVoiceIsAnAuxiliaryInput) {
+    const auto node = NodeRegistry::withBuiltins().create("hep.vocoder", {});
+    const auto& roles = node->descriptor().inputRoles;
+    ASSERT_EQ(roles.size(), 2u);
+    EXPECT_EQ(roles[0], PortRole::Main);
+    EXPECT_EQ(roles[1], PortRole::Aux);
+}
+
 // Every built-in effect must stay finite and bounded on loud, silent and
 // impulsive input, at 44.1 and 48 kHz, with any block split.
 namespace {

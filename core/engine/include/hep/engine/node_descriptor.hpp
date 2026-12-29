@@ -91,6 +91,8 @@ struct AssetSlotDescriptor {
     std::string description;
 };
 
+enum class PortRole : std::uint8_t { Main, Aux };
+
 struct NodeDescriptor {
     std::string typeId;   // stable, e.g. "hep.gain"
     std::string name;     // display name
@@ -103,6 +105,10 @@ struct NodeDescriptor {
     // channels = 2 a mono-input node takes a stereo pair.
     std::uint32_t maxChannels = 1;
     std::vector<std::string> inputNames;  // optional, e.g. {"L", "R"}; empty = "In N"
+    // Optional, one per input: Main carries the signal the block works on (a stereo pair when
+    // there are two), Aux is a separate signal it listens to (a vocoder's voice, a key input).
+    // Empty = every input is Main. The first input is always Main.
+    std::vector<PortRole> inputRoles;
     std::vector<std::string> outputNames;
     std::vector<ParamDescriptor> params;
     std::vector<MeterDescriptor> meters; // at most kMaxNodeMeters

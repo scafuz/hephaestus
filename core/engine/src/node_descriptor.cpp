@@ -74,6 +74,8 @@ std::vector<std::string> checkDescriptor(const NodeDescriptor& d) {
     if (d.version == 0) out.push_back("version starts at 1");
     if (!d.inputNames.empty() && d.inputNames.size() != d.numInputs) out.push_back("inputNames size != numInputs");
     if (!d.outputNames.empty() && d.outputNames.size() != d.numOutputs) out.push_back("outputNames size != numOutputs");
+    if (!d.inputRoles.empty() && d.inputRoles.size() != d.numInputs) out.push_back("inputRoles size != numInputs");
+    if (!d.inputRoles.empty() && d.inputRoles.front() != PortRole::Main) out.push_back("the first input must be Main");
     if (d.meters.size() > kMaxNodeMeters) out.push_back("too many meters");
     std::set<std::string> ids;
     for (const ParamDescriptor& p : d.params) {

@@ -109,7 +109,7 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 {
   "type": "hep.gain", "name": "Gain", "category": "utility", "version": 1,
   "description": "Level, mute and polarity, smoothed",
-  "inputs": 1, "outputs": 1, "maxChannels": 16, "inputNames": ["In 1"], "outputNames": ["Out 1"],
+  "inputs": 1, "outputs": 1, "maxChannels": 16, "inputNames": ["In 1"], "inputRoles": ["main"], "outputNames": ["Out 1"],
   "params": [
     { "id": "gain_db", "name": "Gain", "unit": "dB", "type": "continuous",
       "min": -120, "max": 24, "default": 0, "taper": "linear", "step": 0.1, "decimals": 1,
@@ -122,6 +122,7 @@ For knobs the JS client coalesces `param.set` messages for the same parameter (a
 
 - `type`: `continuous`, `bool`, `enum` (value = label index) or `trigger` (pulse, e.g. tap tempo).
 - `taper`: `linear` or `log`. With `log` (frequencies, times) the control travel is logarithmic: use `Hep.param.toNormalized` / `fromNormalized`.
+- `inputRoles`: one per input. `main` carries the signal the block works on (two main inputs are a stereo pair); `aux` is a separate signal the block listens to, such as the vocoder's voice (input 2) or a key input. The first input is always `main`. An editor must not treat an `aux` input as the right side of a pair.
 - `maxChannels`: how many channels the node can take (1 = fixed layout). A single-input node with `maxChannels` ≥ 2 becomes stereo by itself when a connection reaches its port 1 (the right side): the cables decide mono or stereo. `config.channels` is still accepted and, if present, wins over the cables (e.g. `channels: 8` for a multichannel gain, `channels: 1` to forbid port 1). The catalogue's `inputs`/`outputs` remain those of the base configuration.
 - `group`: panel section (`""` = main, then for example "Tone" or "Advanced"), in declaration order.
 - `meters`: the module's own values (gain reduction, tuner cents…), read in `telemetry.nodes[id].meters`. `kind` is `level`, `gainReduction` or `value`.

@@ -162,6 +162,21 @@ TEST(GraphJson, CatalogDescribesAssetSlots) {
     EXPECT_EQ(j["assets"][0]["description"], "Cabinet impulse response");
 }
 
+TEST(GraphJson, CatalogTellsMainFromAuxiliaryInputs) {
+    NodeDescriptor plain;
+    plain.typeId = "test.fx";
+    plain.numInputs = 2;
+    const auto p = nlohmann::json::parse(descriptorJson(plain));
+    EXPECT_EQ(p["inputRoles"], nlohmann::json::array({"main", "main"})); // unset: every input is main
+
+    NodeDescriptor voc;
+    voc.typeId = "test.voc";
+    voc.numInputs = 2;
+    voc.inputRoles = {PortRole::Main, PortRole::Aux};
+    const auto v = nlohmann::json::parse(descriptorJson(voc));
+    EXPECT_EQ(v["inputRoles"], nlohmann::json::array({"main", "aux"}));
+}
+
 TEST(GraphJson, NameIsOptionalTrimmedAndRoundTrips) {
     auto plain = parseGraphJson(kValid);
     ASSERT_TRUE(plain.graph);

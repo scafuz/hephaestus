@@ -11,8 +11,8 @@
   const G = root.HepGraph;
   const fail = (text, i18n, vars) => { throw Object.assign(new Error(text), { i18n: 'width.errors.' + i18n, vars: vars || {} }); };
   const fed = (graph, end) => graph.connections.filter((c) => c.to === end).map((c) => c.from).sort();
-  const twoInputs = (d) => !!d && d.inputs >= 2;
-  const adaptive = (d) => !!d && d.inputs === 1 && (d.maxChannels || 1) >= 2;
+  const twoInputs = (d) => G.mainInputs(d) >= 2;
+  const adaptive = (d) => !!d && G.mainInputs(d) === 1 && (d.maxChannels || 1) >= 2;
 
   /** The right side next to source `end`, or null when it carries mono only. */
   function rightOf(graph, catalog, end) {
@@ -43,7 +43,7 @@
     const { node, d } = blockOf(graph, catalog, id);
     if (G.isRouting(node) || !d || d.inputs === 0 || d.outputs === 0) return null;
     const left = fed(graph, G.endOf(id, 0));
-    const right = fed(graph, G.endOf(id, 1));
+    const right = G.isAux(d, 1) ? [] : fed(graph, G.endOf(id, 1)); // a voice input is not a right side
     const input = right.length && right.join('|') !== left.join('|') ? 'stereo' : 'mono';
     const output = graph.connections.some((c) => c.from === G.endOf(id, 1)) ? 'stereo' : 'mono';
     const takesTwo = twoInputs(d) || adaptive(d);

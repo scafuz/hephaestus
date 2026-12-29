@@ -197,7 +197,7 @@
       }
       const node = g.nodes.find((n) => n.id === t.node);
       const d = node && catalog.get(node.type);
-      if (!d || d.inputs !== 1 || (d.maxChannels || 1) < 2) fail(`${t.node} is mono only: it cannot take a stereo input`, 'monoOnly', { block: t.node });
+      if (!d || G.mainInputs(d) !== 1 || (d.maxChannels || 1) < 2) fail(`${t.node} is mono only: it cannot take a stereo input`, 'monoOnly', { block: t.node });
       g = Object.assign({}, g, { connections: g.connections.concat([{ from: right, to: G.endOf(t.node, 1) }]) });
       g = G.propagateStereo(g, catalog, t.node);
     }

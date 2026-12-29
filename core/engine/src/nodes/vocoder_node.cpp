@@ -24,6 +24,7 @@ NodeDescriptor makeDescriptor() {
     d.numInputs = 2;
     d.numOutputs = 2;
     d.inputNames = {"Carrier", "Voice"};
+    d.inputRoles = {PortRole::Main, PortRole::Aux};
     d.outputNames = {"L", "R"};
     d.params = {
         enumParam("bands", "Bands", {"8", "16", "24", "32"}, 1)

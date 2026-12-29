@@ -355,6 +355,15 @@ json portNames(const std::vector<std::string>& names, std::uint32_t count, const
     return arr;
 }
 
+json inputRoles(const NodeDescriptor& d) {
+    json roles = json::array();
+    for (std::uint32_t i = 0; i < d.numInputs; ++i) {
+        const bool aux = i < d.inputRoles.size() && d.inputRoles[i] == PortRole::Aux;
+        roles.push_back(aux ? "aux" : "main");
+    }
+    return roles;
+}
+
 json paramToJson(const ParamDescriptor& p) {
     json jp = {{"id", p.id},
                {"name", p.name},
@@ -395,6 +404,7 @@ json descriptorToJson(const NodeDescriptor& d) {
             {"outputs", d.numOutputs},
             {"maxChannels", d.maxChannels},
             {"inputNames", portNames(d.inputNames, d.numInputs, "In")},
+            {"inputRoles", inputRoles(d)},
             {"outputNames", portNames(d.outputNames, d.numOutputs, "Out")},
             {"params", std::move(params)},
             {"meters", std::move(meters)},

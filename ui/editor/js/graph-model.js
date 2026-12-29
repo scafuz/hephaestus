@@ -20,6 +20,14 @@
 
   const endOf = (node, port) => node + ':' + port;
 
+  /**
+   * Inputs that carry the block's own signal (two are a stereo pair), leaving out the
+   * auxiliary ones a block only listens to (a vocoder's voice, a key input): `inputRoles`.
+   */
+  const mainInputs = (d) => (!d ? 0 : Array.isArray(d.inputRoles) ? d.inputRoles.filter((r) => r !== 'aux').length : d.inputs);
+  /** True when input `port` of a block type is auxiliary. */
+  const isAux = (d, port) => !!d && Array.isArray(d.inputRoles) && d.inputRoles[port] === 'aux';
+
   // --- parallel routing: hep.split sends to N branches, hep.mix sums them ---------------
   // Their ports are grouped by branch: port = branch * channels + side (config).
   const SPLIT = 'hep.split';
@@ -100,7 +108,7 @@
     if (inputs === 0 || outputs === 0) return { mode: 'none', inputs, outputs, dualMono: false };
     // Two inputs fed by the same source(s) carry one signal: that is mono in, not stereo.
     const left = sourcesOf(graph.connections, endOf(nodeId, 0));
-    const stereoIn = inputs >= 2 && left !== sourcesOf(graph.connections, endOf(nodeId, 1));
+    const stereoIn = inputs >= 2 && !isAux(d, 1) && left !== sourcesOf(graph.connections, endOf(nodeId, 1));
     const dualMono = stereoIn && !!d && d.inputs === 1 && d.outputs === 1;
     // A right output left unused (the player set the output to mono) is not stereo.
     const wired = graph.connections.some((c) => parseEnd(c.from).node === nodeId);
@@ -118,8 +126,8 @@
   function capability(d) {
     if (!d || d.inputs === 0 || d.outputs === 0) return 'none';
     const max = d.maxChannels || 1;
-    if (d.inputs === 1 && d.outputs === 1) return max >= 2 ? 'adaptive' : 'mono';
-    if (d.inputs === 1) return 'monoToStereo';
+    if (mainInputs(d) === 1 && d.outputs === 1) return max >= 2 ? 'adaptive' : 'mono';
+    if (mainInputs(d) === 1) return 'monoToStereo';
     return d.outputs >= 2 ? 'stereo' : 'stereoToMono';
   }
 
@@ -164,7 +172,7 @@
     });
   }
 
-  const canTakeStereo = (d) => !!d && d.inputs === 1 && (d.maxChannels || 1) >= 2;
+  const canTakeStereo = (d) => !!d && mainInputs(d) === 1 && (d.maxChannels || 1) >= 2;
 
   /**
    * The mix closing a split, or the split opening a mix: walk branch 0 counting
@@ -276,7 +284,7 @@
     const edges = cable.edges;
     // Two sides of one mono source (a mono signal fanned out to L and R) are still mono.
     const stereoIn = edges.length >= 2 && edges[0].from !== edges[1].from && canTakeStereo(d);
-    const inputs = stereoIn ? 2 : d.inputs;
+    const inputs = stereoIn ? 2 : mainInputs(d); // auxiliary inputs stay free: the player wires them
     const outputs = stereoIn ? Math.max(2, d.outputs) : d.outputs;
     const inside = new Set(edges);
     const added = [];
@@ -349,7 +357,7 @@
           continue;
         }
         const current = Object.assign({}, graph, { nodes, connections });
-        if (portCount(current, catalog, t.node).inputs >= 2) {
+        if (portCount(current, catalog, t.node).inputs >= 2 && !isAux(target && catalog.get(target.type), 1)) {
           connections = feedRight(connections, left, right, endOf(t.node, 1));
           continue;
         }
@@ -392,8 +400,13 @@
         continue;
       }
       if (ports.inputs === 0) continue;
-      // An output whose own input is unfed takes the first fed input (1-in/2-out block fed on port 0).
-      const fed = sources[Math.min(f.port, ports.inputs - 1)] || sources.find((s) => s && s.length) || [];
+      // An output whose own input is unfed takes the first fed input (1-in/2-out block fed on port 0);
+      // auxiliary inputs (a vocoder's voice) never stand in for the block's own signal.
+      const removed = graph.nodes.find((n) => n.id === nodeId);
+      const d = removed && catalog.get(removed.type);
+      const mains = sources.map((s, i) => (isAux(d, i) ? undefined : s));
+      const own = Math.max(ports.inputs - (d ? d.inputs - mainInputs(d) : 0), 1); // a dual-mono block keeps its two sides
+      const fed = mains[Math.min(f.port, own - 1)] || mains.find((s) => s && s.length) || [];
       for (const src of fed) {
         if (parseEnd(src).node !== t.node) bridged.push({ from: src, to: c.to }); // no self-loops from A→B→A
       }
@@ -463,7 +476,7 @@
     return hit ? hit.key : null;
   }
 
-  const api = { IN, OUT, SPLIT, MIX, MAX_BRANCHES, parseEnd, endOf, cables, portCount, channelMode, capability, layout, uniqueId,
+  const api = { IN, OUT, SPLIT, MIX, MAX_BRANCHES, parseEnd, endOf, mainInputs, isAux, cables, portCount, channelMode, capability, layout, uniqueId,
     insertNode, removeNode, propagateStereo, narrowStereo, cableAfter, isRouting, routeChannels, branchCount, branchOf, pairOf, dedupe, withoutChannels };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraph = api;
