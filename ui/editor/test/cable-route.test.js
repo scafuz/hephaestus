@@ -76,3 +76,15 @@ test('cables heading right through a gap: the one dropping further left runs low
   const pb = R.gapPoints(b.p, b.q, b.track, b.tracks, opts);
   assert.ok(pb[3][0] > pa[3][0], 'the upper one comes down right of the lower one');
 });
+
+test('wrapping back, the cable going deeper into the next row rises further left (no crossing)', () => {
+  // Two branches of a parallel wrap: the delay's (row end, to a block on the next row) and the
+  // vocoder's reverb (to a pass below that block, deeper).
+  const delay = { p: at(2200, 140, 560), q: at(276, 740, 860) };
+  const vocoder = { p: at(1865, 420, 560), q: at(276, 1015, 1030) };
+  const [d, v] = R.assignTracks([delay, vocoder], opts);
+  const pd = R.gapPoints(d.p, d.q, d.track, d.tracks, opts, d.dirTrack, d.riseRank);
+  const pv = R.gapPoints(v.p, v.q, v.track, v.tracks, opts, v.dirTrack, v.riseRank);
+  assert.ok(pv[3][0] < pd[3][0], 'the deeper one rises outside');
+  assert.ok(pd[2][1] > pv[2][1], 'the one dropping further right still runs lower');
+});

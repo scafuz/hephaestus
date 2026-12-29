@@ -236,7 +236,7 @@
       if (widenGaps(tracked, geo)) return requestAnimationFrame(() => drawCables(graph)); // rows moved: anchors again
       for (const sg of tracked) {
         const local = sg.kind === 'gap' ? Object.assign({}, geo, { gap: R.gapFor(sg.tracks, geo) }) : geo;
-        const pts = sg.kind === 'gap' ? R.gapPoints(sg.p, sg.q, sg.track, sg.tracks, local, sg.dirTrack) : null;
+        const pts = sg.kind === 'gap' ? R.gapPoints(sg.p, sg.q, sg.track, sg.tracks, local, sg.dirTrack, sg.riseRank) : null;
         const radius = R.radiusFor(sg.tracks);
         const d = pts ? R.rounded(pts, radius) : R.curve(sg.p, sg.q);
         if (sg.stub) drawStub(d);

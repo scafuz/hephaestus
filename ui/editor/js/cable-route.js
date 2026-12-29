@@ -38,19 +38,24 @@
       const rights = sorted.filter(right).length;
       // dirTrack: the place among the cables going the same way (their drops and rises stagger by it).
       sorted.forEach((i, k) => Object.assign(out[i], { track: k, tracks: sorted.length, dirTrack: right(i) ? k : k - rights }));
+      // Wrapping back, where a cable rises goes by how deep it lands: the deeper one rises further
+      // left, outside the others, so it never crosses a shallower one going into its block.
+      const back = sorted.filter((i) => !right(i)).sort((a, b) => out[a].q.y - out[b].q.y || out[a].track - out[b].track);
+      back.forEach((i, k) => { out[i].riseRank = k; });
+      sorted.filter(right).forEach((i) => { out[i].riseRank = out[i].dirTrack; });
     }
     return out;
   }
 
   /** Points of a gap route: out of p, down to its track, along, up left of q, into q. */
-  function gapPoints(p, q, track, tracks, o, dirTrack = track) {
+  function gapPoints(p, q, track, tracks, o, dirTrack = track, riseRank = dirTrack) {
     const step = (o.gap - 2 * EDGE) / Math.max(1, tracks);
     const y = p.rowBottom + EDGE + (track + 0.5) * step;
     // A wrap drops on the left of the gap between columns; a cable heading right comes down close
     // to its card, on the right of that gap: the two never share a vertical.
     const heading = q.x >= p.x;
     const down = p.x + o.inset + Math.min(dirTrack, MAX_STAGGER) * o.step;
-    const up = heading ? q.x - o.step - dirTrack * o.step : q.x - o.inset - dirTrack * o.step;
+    const up = heading ? q.x - o.step - riseRank * o.step : q.x - o.inset - riseRank * o.step;
     return [[p.x, p.y], [down, p.y], [down, y], [up, y], [up, q.y], [q.x, q.y]];
   }
 
