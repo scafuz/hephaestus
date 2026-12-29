@@ -246,6 +246,8 @@
           unusedIn: 'L’IN {n} non alimenta nulla',
           silentOut: 'Non arriva nulla all’OUT {n}',
           foldToMono: 'L’OUT {n} è mono: sinistro e destro vengono sommati (−6 dB ciascuno)',
+          latency: 'Qui si sommano percorsi con latenza diversa ({min} e {max} campioni): il motore non li allinea ancora, possono creare un effetto filtro a pettine',
+          engine: 'Motore: {message}',
         },
       },
       ports: {

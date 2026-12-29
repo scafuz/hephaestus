@@ -247,6 +247,8 @@
           unusedIn: 'IN {n} feeds nothing',
           silentOut: 'Nothing reaches OUT {n}',
           foldToMono: 'OUT {n} is mono: left and right are summed (−6 dB each)',
+          latency: 'Paths with different latency ({min} and {max} samples) meet here: the engine does not align them yet, so they may comb',
+          engine: 'Engine: {message}',
         },
       },
       ports: {

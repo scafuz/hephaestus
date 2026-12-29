@@ -100,7 +100,8 @@
       }
       if (!edit) return;
       try {
-        await client.loadGraph(edit.doc);
+        const ack = await client.loadGraph(edit.doc);
+        graphView.setEngineWarnings(window.HepEngineWarnings.fromAck(ack)); // e.g. latency not compensated at a sum
         selected = edit.select;
         renderGraph();
       } catch (e) {

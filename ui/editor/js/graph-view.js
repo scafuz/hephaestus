@@ -55,6 +55,7 @@
     let laneViews = []; // { key, sub, lay } of the drawn lanes
     let cableEls = [];
     let catalogOf = new Map();
+    let engineWarnings = []; // from the engine's last graph.load ack (engine-warnings.js)
     let grid = null;
     let svg = null;
 
@@ -195,6 +196,11 @@
         const inv = lanes - 1 - lane;
         const midY = a.rowBottom + 5 + inv * step;
         return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET + inv * step} V ${midY} H ${b.x - RETURN_INSET - lane * step} V ${b.y} H ${b.x}`;
+      }
+      if (b.x - a.x > 1.5 * COL_W) {
+        // Over blocks in between (a split's branch to an OUT card): along the gap below the row.
+        const midY = a.rowBottom + 5 + lane * Math.min(LANE, ROW_GAP / 4);
+        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET} V ${midY} H ${b.x - RETURN_INSET} V ${b.y} H ${b.x}`;
       }
       const dx = Math.max(24, (b.x - a.x) / 2);
       return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
@@ -415,7 +421,7 @@
       svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('class', 'cables');
       grid = el('div', { class: 'graph-grid' }, ...(rows.length ? rows : [el('div', { class: 'graph-empty sub', text: I18n.t('graph.empty') })]), svg);
-      host.replaceChildren(warningsEl(findings), grid);
+      host.replaceChildren(warningsEl(findings.concat(engineWarnings)), grid);
       requestAnimationFrame(() => drawCables(graph));
       return { nodeCount: graph.nodes.length, chains, findings };
     }
@@ -472,6 +478,7 @@
       render(...args) { lastArgs = args; return render(...args); },
       update,
       setReadout,
+      setEngineWarnings(list) { engineWarnings = list; },
       focus(id) { const b = blocks.get(id); if (b) b.root.focus({ preventScroll: true }); },
       DRAG_TYPE,
     };
