@@ -4,7 +4,8 @@
  * (`dsp-cli nodes > catalog.json`):
  *  - ids are kebab-case and unique, every rig has a category;
  *  - every rig builds (rig-model.js): known blocks, params and options,
- *    factory presets that exist;
+ *    factory presets that exist; no branch leading nowhere, no unfed block, no
+ *    unused IN or silent OUT (graph-ends.js diagnose);
  *  - every rig and category has a name in every language
  *    (ui/locales/<lang>/rigs.js) and no language names one that does not exist.
  * Usage: node ui/tools/rig-check.js --catalog catalog.json [--counts] [--out dir]
@@ -16,6 +17,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const R = require('../editor/js/rig-model.js');
+global.HepGraph = require('../editor/js/graph-model.js');
+const Ends = require('../editor/js/graph-ends.js');
 
 const UI_DIR = path.join(__dirname, '..');
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -67,6 +70,8 @@ function check(catalog, rigs, presets, names, outDir) {
     if (typeof rig.cat !== 'string' || !ID.test(rig.cat)) problems.push(`rig ${rig.id}: category must be kebab-case`);
     try {
       const doc = R.build(rig, types, presets, rig.id);
+      // A branch leading nowhere, a block nothing feeds, an unused IN: the rig is broken (ADR-0007).
+      for (const d of Ends.diagnose(doc, types).filter((x) => x.level !== 'info')) problems.push(`rig ${rig.id}: ${d.i18n} at ${d.at}`);
       if (outDir) fs.writeFileSync(path.join(outDir, rig.id + '.json'), JSON.stringify(doc, null, 2) + '\n');
     } catch (e) {
       problems.push(e.message);

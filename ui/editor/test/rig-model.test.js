@@ -107,6 +107,15 @@ test('paths: each runs from its own input to its own output (four-cable method)'
   assert.ok(!e.includes('delay:1>out:0'), 'a stereo block on an odd output does not take the other path');
 });
 
+test('a built rig records its IN and OUT (ADR-0007)', () => {
+  const chain = R.build({ id: 'c', chain: ['drive', 'delay'] }, catalog, presets, 'C');
+  assert.deepEqual(chain.ui.rig, { version: 1, ends: [{ kind: 'in', ports: [0] }, { kind: 'out', ports: [0, 1] }] });
+  const four = R.build({ id: '4cm', paths: [{ in: 0, out: 2, chain: ['drive'] }, { in: 1, out: [0, 1], chain: ['reverb'] }] }, catalog, presets, '4CM');
+  assert.deepEqual(four.ui.rig.ends, [
+    { kind: 'in', ports: [0] }, { kind: 'out', ports: [2] }, { kind: 'in', ports: [1] }, { kind: 'out', ports: [0, 1] },
+  ]);
+});
+
 test('paths: a stereo output pair takes both sides; summary joins the paths', () => {
   const rig = { id: 'st', paths: [{ in: 0, out: 0, chain: ['drive'] }, { in: 1, out: [2, 3], chain: ['reverb'] }] };
   const g = R.build(rig, catalog, presets, 'Stereo return');

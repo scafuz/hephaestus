@@ -150,6 +150,10 @@
     });
   }
 
+  /** The graph with its INs and OUTs recorded for the editor (ADR-0007, graph-ends.js). */
+  const withEnds = (graph, ends) => Object.assign({}, graph, { ui: { rig: { version: 1, ends } } });
+  const outPorts = (out) => (Array.isArray(out) ? out : [out]);
+
   function buildPaths(rig, ctx) {
     const used = { in: new Set(), out: new Set() };
     const claim = (kind, port) => {
@@ -162,7 +166,7 @@
       (Array.isArray(path.out) ? path.out : [path.out]).forEach((p) => claim('out', p));
       graph = merge(graph, buildPath(path, ctx));
     }
-    return graph;
+    return withEnds(graph, rig.paths.flatMap((p) => [{ kind: 'in', ports: [p.in] }, { kind: 'out', ports: outPorts(p.out) }]));
   }
 
   /** The graph document of a rig, named `name`. */
@@ -177,7 +181,8 @@
     const start = { version: 1, io: { inputs: 1, outputs: OUTPUTS }, nodes: [], connections: [{ from: 'in:0', to: 'out:0' }, { from: 'in:0', to: 'out:1' }] };
     const chain = rig.trim ? rig.chain.concat([['gain', { gain_db: rig.trim }]]) : rig.chain;
     const [graph] = addSteps(start, chain, { from: G.IN, branch: undefined }, { catalog, presets: presets || {}, where });
-    const named = Object.assign({ name }, feedBothOutputs(graph));
+    const ends = [{ kind: 'in', ports: [0] }, { kind: 'out', ports: [0, 1] }];
+    const named = Object.assign({ name }, withEnds(feedBothOutputs(graph), ends));
     return rig.tempo ? Object.assign(named, { tempo: rig.tempo }) : named;
   }
 
