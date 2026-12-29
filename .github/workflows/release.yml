@@ -174,10 +174,21 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          # The RIG plugin as CLAP and VST3 (the LIVE plugin is not released); the .clap reads
-          # the Resources folder next to it, the .vst3 carries its own.
-          cd build/windows-x64-release/plugin
-          7z a "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugin-windows-$VERSION.zip" Hephaestus.clap Hephaestus.vst3 Resources
+          # The RIG plugin as CLAP and VST3 (the LIVE plugin is not released). The build leaves
+          # plugin/clap/Hephaestus.clap and plugin/VST3/Hephaestus.vst3 as plain files, each
+          # with a Resources folder next to it; the zip holds a CLAP folder (the .clap and its
+          # Resources) and a proper VST3 bundle (Contents/x86_64-win/ with the binary and its
+          # Resources), which plugin_entry.cpp finds next to the binary.
+          src=build/windows-x64-release/plugin
+          stage=build/dist/plugin-stage
+          bin="$stage/VST3/Hephaestus.vst3/Contents/x86_64-win"
+          mkdir -p "$stage/CLAP" "$bin"
+          cp "$src/clap/Hephaestus.clap" "$stage/CLAP/"
+          cp -r "$src/clap/Resources" "$stage/CLAP/"
+          cp "$src/VST3/Hephaestus.vst3" "$bin/"
+          cp -r "$src/VST3/Resources" "$bin/"
+          cd "$stage"
+          7z a "$GITHUB_WORKSPACE/build/dist/Hephaestus-plugin-windows-$VERSION.zip" CLAP VST3
 
       - uses: actions/upload-artifact@v4
         with:

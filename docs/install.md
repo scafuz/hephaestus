@@ -65,7 +65,7 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Hephaestus.co
 
 Then restart the DAW. In GarageBand: a track's **Plug-ins → Audio Units → Hephaestus**.
 
-**Windows**: unzip, then copy `Hephaestus.vst3` into `C:\Program Files\Common Files\VST3`, and `Hephaestus.clap` **with the `Resources` folder next to it** into `C:\Program Files\Common Files\CLAP` (both need administrator rights). Rescan the plugins in the DAW.
+**Windows**: unzip, then copy the `Hephaestus.vst3` folder (from `VST3`) into `C:\Program Files\Common Files\VST3`, and the contents of the `CLAP` folder (`Hephaestus.clap` **with the `Resources` folder next to it**) into `C:\Program Files\Common Files\CLAP` (both need administrator rights). Rescan the plugins in the DAW.
 
 The plugin has four stereo inputs and outputs: the main one is the track; the others let a rig take more cables or send its outputs to other tracks ([plugin guide](plugin.md)).
 
