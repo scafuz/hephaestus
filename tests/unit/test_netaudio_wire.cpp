@@ -53,7 +53,7 @@ TEST(NetaudioWire, AFragmentRoundTrips) {
     EXPECT_EQ(got->sequence, 1234u);
     EXPECT_EQ(got->flags, kOffline);
     for (std::uint32_t c = 0; c < channels; ++c) {
-        for (std::uint32_t f = h.firstFrame; f < h.firstFrame + h.frames; ++f) EXPECT_EQ(out[c * block + f], in[c * block + f]);
+        for (std::uint32_t f = h.firstFrame; f < std::uint32_t{h.firstFrame} + h.frames; ++f) EXPECT_EQ(out[c * block + f], in[c * block + f]);
         EXPECT_EQ(out[c * block + 0], 0.0f); // outside the fragment: untouched
     }
 }

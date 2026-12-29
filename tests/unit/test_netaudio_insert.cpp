@@ -266,7 +266,7 @@ TEST(NetaudioAssembler, ReplaysAndMiscutFragmentsAreIgnored) {
     Assembler assembler(channels, block, 4);
     std::vector<float> src(block, 0.5f), scratch(block);
     const auto add = [&](std::uint32_t sequence, std::uint16_t first, std::uint16_t frames) {
-        return assembler.add({Kind::ToUnit, 1, 0, kSession, sequence, block, first, frames}, scratch.data());
+        return assembler.add({Kind::ToUnit, 1, 0, kSession, sequence, static_cast<std::uint16_t>(block), first, frames}, scratch.data());
     };
     EXPECT_NE(add(9, 0, 64), nullptr);  // block 9, slot 1
     EXPECT_EQ(add(5, 0, 64), nullptr);  // block 5 shares the slot and is older: a replay
