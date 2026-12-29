@@ -106,7 +106,7 @@ TEST(VocoderNode, DryMixPassesTheCarrier) {
     setById(v, "mix", 0.0);
     const auto out = renderPair(v, saw, [](std::uint32_t n) { return sineAt(1000.0, n); }, kFrames);
     double diff = 0.0;
-    for (std::size_t i = kSettled; i < out[0].size(); ++i) diff = std::max(diff, double(std::fabs(out[0][i] - saw(i))));
+    for (std::size_t i = kSettled; i < out[0].size(); ++i) diff = std::max(diff, double(std::fabs(out[0][i] - saw(static_cast<std::uint32_t>(i)))));
     EXPECT_LT(diff, 1e-3);
 }
 
