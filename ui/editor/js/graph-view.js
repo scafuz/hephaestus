@@ -204,7 +204,7 @@
         const card = id.startsWith('end@') || id.startsWith('open~');
         const y = spread ? r.top + ((branch + 0.5) / G.branchCount(node)) * r.height
           : card ? r.top + Math.min(MID_Y, r.height / 2) : r.top + r.height / 2;
-        return { x: (side === 'out' ? r.right : r.left) - box.left, y: y - box.top, rowBottom: row.bottom - box.top };
+        return { x: (side === 'out' ? r.right : r.left) - box.left, y: y - box.top, rowBottom: row.bottom - box.top, row: e.closest('.graph-row') };
       };
       svg.replaceChildren();
       svg.setAttribute('width', String(grid.scrollWidth));
@@ -232,13 +232,37 @@
       }
       const R = global.HepCableRoute;
       const geo = { colW: COL_W, gap: ROW_GAP, inset: RETURN_INSET, step: LANE };
-      for (const sg of R.assignTracks(segs, geo)) {
-        const pts = sg.kind === 'gap' ? R.gapPoints(sg.p, sg.q, sg.track, sg.tracks, geo) : null;
-        const d = pts ? R.rounded(pts) : R.curve(sg.p, sg.q);
+      const tracked = R.assignTracks(segs, geo);
+      if (widenGaps(tracked, geo)) return requestAnimationFrame(() => drawCables(graph)); // rows moved: anchors again
+      for (const sg of tracked) {
+        const local = sg.kind === 'gap' ? Object.assign({}, geo, { gap: R.gapFor(sg.tracks, geo) }) : geo;
+        const pts = sg.kind === 'gap' ? R.gapPoints(sg.p, sg.q, sg.track, sg.tracks, local, sg.dirTrack) : null;
+        const radius = R.radiusFor(sg.tracks);
+        const d = pts ? R.rounded(pts, radius) : R.curve(sg.p, sg.q);
         if (sg.stub) drawStub(d);
-        else drawSegment(sg.piece, d, pts && [R.rounded(R.offset(pts, -STEREO_GAP)), R.rounded(R.offset(pts, STEREO_GAP))]);
+        else drawSegment(sg.piece, d, pts && [R.rounded(R.offset(pts, -STEREO_GAP), radius), R.rounded(R.offset(pts, STEREO_GAP), radius)]);
       }
     }
+
+    /**
+     * Gives each row the room its wrapping cables need below it (more cables, a wider gap).
+     * True when a row changed: the blocks moved and the cables must be measured again.
+     */
+    function widenGaps(tracked, geo) {
+      const need = new Map(); // row element → tracks through the gap below it
+      for (const sg of tracked) if (sg.kind === 'gap' && sg.p.row) need.set(sg.p.row, Math.max(need.get(sg.p.row) || 0, sg.tracks));
+      let changed = false;
+      for (const row of grid.querySelectorAll('.graph-row')) {
+        const extra = R0().gapFor(need.get(row) || 0, geo) - geo.gap;
+        const want = extra > 0 ? extra + 'px' : '';
+        if (row.style.marginBottom !== want) {
+          row.style.marginBottom = want;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+    const R0 = () => global.HepCableRoute;
 
     const endOfPort = (ends, kind, port) => ends.find((x) => x.kind === kind && x.ports.includes(port)) || { id: kind + ':' + port };
 

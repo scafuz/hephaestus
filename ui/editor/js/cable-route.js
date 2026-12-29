@@ -9,9 +9,11 @@
 
   const RADIUS = 6;
   const MAX_STAGGER = 3; // drops stay inside the gap between blocks
+  const TRACK = 9;       // px a cable needs in a gap with others
+  const EDGE = 8;        // px kept free above the first track and below the last
 
-  /** 'curve' for a short forward cable, 'gap' for a wrap or a jump over blocks. */
-  const kindOf = (p, q, o) => (q.x < p.x || q.x - p.x > 1.5 * o.colW ? 'gap' : 'curve');
+  /** 'curve' for a short forward cable on its row, 'gap' for a wrap, a jump over blocks or a cable to another row. */
+  const kindOf = (p, q, o) => (q.x < p.x || q.x - p.x > 1.5 * o.colW || q.y > p.rowBottom ? 'gap' : 'curve');
 
   /**
    * Segments [{p, q, …}] → the same with {kind, track, tracks}. Within one gap, tracks go by
@@ -27,21 +29,36 @@
       gaps.get(key).push(i);
     });
     for (const list of gaps.values()) {
-      // Same drop point (a split's branches): the upper one goes outside, so none crosses another.
-      const sorted = list.slice().sort((a, b) => out[a].p.x - out[b].p.x || out[b].p.y - out[a].p.y);
-      sorted.forEach((i, k) => Object.assign(out[i], { track: k, tracks: sorted.length }));
+      // Heading right, the cable dropping further left runs lower; heading back left, the one dropping
+      // further right does (same drop point, a split's branches: the upper one outside). Right first.
+      const right = (i) => out[i].q.x >= out[i].p.x;
+      const order = (a, b) => (right(a) !== right(b) ? (right(a) ? -1 : 1)
+        : right(a) ? out[b].p.x - out[a].p.x : out[a].p.x - out[b].p.x || out[b].p.y - out[a].p.y);
+      const sorted = list.slice().sort(order);
+      const rights = sorted.filter(right).length;
+      // dirTrack: the place among the cables going the same way (their drops and rises stagger by it).
+      sorted.forEach((i, k) => Object.assign(out[i], { track: k, tracks: sorted.length, dirTrack: right(i) ? k : k - rights }));
     }
     return out;
   }
 
   /** Points of a gap route: out of p, down to its track, along, up left of q, into q. */
-  function gapPoints(p, q, track, tracks, o) {
-    const step = Math.min(o.step, (o.gap - 8) / Math.max(1, tracks));
-    const y = p.rowBottom + 4 + (track + 0.5) * step;
-    const down = p.x + o.inset + Math.min(track, MAX_STAGGER) * o.step;
-    const up = q.x - o.inset - track * o.step;
+  function gapPoints(p, q, track, tracks, o, dirTrack = track) {
+    const step = (o.gap - 2 * EDGE) / Math.max(1, tracks);
+    const y = p.rowBottom + EDGE + (track + 0.5) * step;
+    // A wrap drops on the left of the gap between columns; a cable heading right comes down close
+    // to its card, on the right of that gap: the two never share a vertical.
+    const heading = q.x >= p.x;
+    const down = p.x + o.inset + Math.min(dirTrack, MAX_STAGGER) * o.step;
+    const up = heading ? q.x - o.step - dirTrack * o.step : q.x - o.inset - dirTrack * o.step;
     return [[p.x, p.y], [down, p.y], [down, y], [up, y], [up, q.y], [q.x, q.y]];
   }
+
+  /** The gap a row needs below it for `tracks` cables: the usual one, or more when they crowd. */
+  const gapFor = (tracks, o) => Math.max(o.gap, 2 * EDGE + tracks * TRACK);
+
+  /** Corner radius for cables turning together: wider as there are more of them. */
+  const radiusFor = (tracks) => Math.min(14, RADIUS + 2 * Math.max(0, tracks - 2));
 
   /** An orthogonal polyline with its corners rounded. */
   function rounded(points, radius) {
@@ -91,7 +108,7 @@
     });
   }
 
-  const api = { kindOf, assignTracks, gapPoints, rounded, curve, offset, RADIUS };
+  const api = { kindOf, assignTracks, gapPoints, gapFor, radiusFor, rounded, curve, offset, RADIUS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepCableRoute = api;
 })(typeof window !== 'undefined' ? window : globalThis);

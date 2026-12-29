@@ -52,3 +52,27 @@ test('a stereo gap route is two parallel paths: apart on the horizontals and the
   assert.equal(Math.abs(l[3][1] - r[3][1]), 4, 'the return splits in two');
   assert.deepEqual(r[r.length - 1], [0, 82]);
 });
+
+test('the gap between rows grows with the cables wrapping through it, and so do the curves', () => {
+  assert.equal(R.gapFor(1, opts), opts.gap, 'one or two cables fit the usual gap');
+  assert.equal(R.gapFor(2, opts), opts.gap);
+  assert.ok(R.gapFor(6, opts) > opts.gap, 'six need more room');
+  assert.ok(R.gapFor(6, opts) > R.gapFor(4, opts));
+  assert.ok(R.radiusFor(6) > R.radiusFor(1), 'wider curves when many cables turn together');
+  assert.ok(R.radiusFor(20) <= 14, 'but never huge');
+});
+
+test('in a wider gap the tracks spread over it', () => {
+  const wide = R.gapPoints(at(1000, 80, 120), at(40, 400, 470), 5, 6, Object.assign({}, opts, { gap: R.gapFor(6, opts) }));
+  assert.ok(wide[2][1] < 120 + R.gapFor(6, opts));
+  assert.ok(wide[2][1] > 120 + opts.gap - 10, 'the last track uses the extra room');
+});
+
+test('cables heading right through a gap: the one dropping further left runs lower, so none crosses', () => {
+  const segs = [{ p: at(690, 50, 120), q: at(1060, 300, 400) }, { p: at(1015, 50, 120), q: at(1060, 500, 600) }];
+  const [a, b] = R.assignTracks(segs, opts);
+  assert.ok(a.track > b.track);
+  const pa = R.gapPoints(a.p, a.q, a.track, a.tracks, opts);
+  const pb = R.gapPoints(b.p, b.q, b.track, b.tracks, opts);
+  assert.ok(pb[3][0] > pa[3][0], 'the upper one comes down right of the lower one');
+});
