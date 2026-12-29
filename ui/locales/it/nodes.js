@@ -624,6 +624,25 @@
           Closed: 'Cabinet chiuso: feritoie chiuse, suono più scuro e stretto, meno ambiente.',
         },
       },
+      'hep.vocoder': {
+        name: 'Vocoder',
+        description: 'Vocoder a canali: la portante (ingresso 1) parla con la voce sull\'ingresso 2',
+        params: {
+          bands: {
+            name: 'Bande',
+            description: 'Più bande: parole più chiare; meno: voce più ruvida e robotica',
+            labels: { 8: '8', 16: '16', 24: '24', 32: '32' },
+          },
+          formant: { name: 'Formanti', description: 'Sposta le formanti della voce: in su suona più piccola, in giù più grande' },
+          attack: { name: 'Attacco' },
+          release: { name: 'Rilascio' },
+          noise: { name: 'Rumore', description: 'Rumore aggiunto alla portante perché passino le consonanti' },
+          sibilance: { name: 'Sibilanti', description: 'Gli alti della voce sopra 6 kHz, mixati direttamente' },
+          width: { name: 'Ampiezza', description: 'Bande pari a sinistra, dispari a destra' },
+          mix: { name: 'Mix', description: '0 % è la sola portante' },
+          level: { name: 'Livello' },
+        },
+      },
       'hep.tremolo': {
         name: 'Tremolo',
         description: 'Tremolo stereo e auto-pan: bias, ottico e armonico',

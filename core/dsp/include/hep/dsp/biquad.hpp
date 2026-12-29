@@ -41,6 +41,12 @@ inline BiquadCoeffs highpass(double sampleRate, double hz, double q = kButterwor
     return normalise((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + a, -2 * c, 1 - a);
 }
 
+// Band-pass with 0 dB at the centre (RBJ "constant peak gain").
+inline BiquadCoeffs bandpass(double sampleRate, double hz, double q) {
+    const auto [c, a] = prototype(sampleRate, hz, q);
+    return normalise(a, 0.0, -a, 1 + a, -2 * c, 1 - a);
+}
+
 inline BiquadCoeffs peak(double sampleRate, double hz, double q, double gainDb) {
     const auto [c, a] = prototype(sampleRate, hz, q);
     const double A = std::pow(10.0, gainDb / 40.0);

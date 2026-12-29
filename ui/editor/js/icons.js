@@ -75,6 +75,7 @@
     autotune: `${C(6.5, 17, 2.5)} M9 17V4L13 6 M15 6H22 M15 12H22 M15 18H22 M18.5 7.5V10.5 M17 9L18.5 10.5L20 9`,
     harmonizer: `${C(9, 19, 2)} ${C(9, 14, 2)} ${C(9, 9, 2)} M11 19V3 M15 5H21 M15 9H20`,
     // Synth
+    vocoder: 'M5 5a3 3 0 0 1 6 0V10a3 3 0 0 1 -6 0Z M2 10a6 6 0 0 0 12 0 M8 16V21 M5 21H11 M17 6V16 M20 9V13 M23 10.5V11.5', // a microphone and its bands
     synth: 'M2 10H22V21H2Z M6 10V21 M10 10V21 M14 10V21 M18 10V21 M5 10V16H7V10 M13 10V16H15V10 M17 10V16H19V10 M2 6C4 2 6 2 8 6S12 10 14 6',
     osc: 'M2 12H5L8 5L12 19L16 5L19 12H22',
     // Generic block, for types this file does not know yet.
@@ -87,7 +88,7 @@
     'hep.drive': 'overdrive', 'hep.eq': 'parametric', 'hep.feedback': 'notch', 'hep.geq': 'eq', 'hep.geq_bass': 'eq', 'hep.flanger': 'flanger', 'hep.gain': 'gain', 'hep.gate': 'gate',
     'hep.ir': 'ir', 'hep.limiter': 'limiter', 'hep.mix': 'mixer', 'hep.nam': 'nam', 'hep.pan': 'pan',
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
-    'hep.split': 'split', 'hep.strip': 'fader', 'hep.bus': 'bus', 'hep.matrix': 'matrix', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
+    'hep.split': 'split', 'hep.strip': 'fader', 'hep.bus': 'bus', 'hep.matrix': 'matrix', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.vocoder': 'vocoder', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
     'hep:parallel': 'split', // the editor's split + mix pair
   });
 

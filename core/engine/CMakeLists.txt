@@ -30,6 +30,7 @@ add_library(hep_engine STATIC
     src/nodes/autotune_node.cpp
     src/nodes/rotary_node.cpp
     src/nodes/tremolo_node.cpp
+    src/nodes/vocoder_node.cpp
     src/nodes/phaser_node.cpp
     src/nodes/flanger_node.cpp
     src/nodes/chorus_node.cpp

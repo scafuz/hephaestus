@@ -31,6 +31,7 @@
 #include "hep/engine/nodes/reverb_node.hpp"
 #include "hep/engine/nodes/split_node.hpp"
 #include "hep/engine/nodes/synth_node.hpp"
+#include "hep/engine/nodes/vocoder_node.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -56,6 +57,7 @@ NodeRegistry NodeRegistry::withBuiltins() {
     r.add(nodes::NamNode::kTypeId, nodes::DualMonoNode::wrap(AssetNodeFactory(&nodes::NamNode::create)));
     r.add(nodes::DelayNode::kTypeId, &nodes::DelayNode::create);
     r.add(nodes::ReverbNode::kTypeId, &nodes::ReverbNode::create);
+    r.add(nodes::VocoderNode::kTypeId, &nodes::VocoderNode::create);
     r.add(nodes::LimiterNode::kTypeId, &nodes::LimiterNode::create);
     r.add(nodes::EqNode::kTypeId, nodes::DualMonoNode::wrap(&nodes::EqNode::create));
     r.add(nodes::GraphicEqNode::kGuitarTypeId, nodes::DualMonoNode::wrap(&nodes::GraphicEqNode::createGuitar));
