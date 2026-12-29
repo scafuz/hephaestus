@@ -96,9 +96,19 @@
       const cpu = el('span', { class: 'd pp', text: 'CPU —' });
       const read = el('span', { class: 'pp', text: readout });
       const routing = G.isRouting(node);
+      // The preset's name when the block sounds as one, else the block's own: never the same word twice.
+      const titleEl = el('span', { class: 'id pp' });
+      const kindEl = el('span', { class: 'kind pp' });
+      const naming = (preset) => {
+        titleEl.textContent = preset || (d ? d.name : node.id);
+        kindEl.textContent = routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
+          : !d ? I18n.t('graph.unknownType', { type: node.type }) : preset ? d.name
+          : (d.categoryName || d.category) === d.name ? '' : d.categoryName || d.category;
+      };
+      naming(actions.presetOf ? actions.presetOf(node, d) : null);
       const root = el('button', {
         class: 'block' + (selected ? ' sel' : '') + (routing ? ' junction' : '') + (node.bypass ? ' off' : ''), type: 'button', 'data-node': node.id,
-        draggable: routing ? 'false' : 'true', title: routing ? '' : I18n.t('graph.dragToMove'),
+        draggable: routing ? 'false' : 'true', title: routing ? node.id : node.id + ' · ' + I18n.t('graph.dragToMove'),
         ondragstart: (e) => {
           e.dataTransfer.setData(NODE_DRAG, node.id);
           e.dataTransfer.effectAllowed = 'move';
@@ -115,9 +125,8 @@
           if ((e.key === 'b' || e.key === 'B') && !routing && actions.onBypass) { e.preventDefault(); actions.onBypass(node.id); }
         },
       },
-      el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), sidechainBadge(node, d), d ? channelBadge(ch) : null),
-      el('span', { class: 'kind' }, window.HepIcons.svg(node.type, 18), el('span', { class: 'pp', text: routing ? I18n.t('graph.branches', { n: G.branchCount(node) })
-        : d ? `${d.name} · ${d.categoryName || d.category}` : I18n.t('graph.unknownType', { type: node.type }) })),
+      el('span', { class: 'name etch' }, el('span', { class: 'led' }), window.HepIcons.svg(node.type, 16), titleEl, sidechainBadge(node, d), d ? channelBadge(ch) : null),
+      kindEl,
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
         el('span', { class: 'read mono' }, read, cpu)));
@@ -127,7 +136,7 @@
         root.classList.add('warn');
         root.title = warn;
       }
-      return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
+      return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read, naming };
     }
 
     /**
@@ -442,9 +451,11 @@
       }
     }
 
-    function setReadout(id, text) {
+    function setReadout(id, text, preset) {
       const b = blocks.get(id);
-      if (b) b.read.textContent = text;
+      if (!b) return;
+      b.read.textContent = text;
+      if (preset !== undefined) b.naming(preset);
     }
 
     let lastArgs = null;

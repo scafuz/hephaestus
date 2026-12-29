@@ -185,6 +185,7 @@
   // --- views ----------------------------------------------------------------
   const graphView = window.HepGraphView.create($('graph'), {
     onSelect(id) { selected = id; renderGraph(); },
+    presetOf,
     onInsert: insert,
     onMove: move,
     onRemove: remove,
@@ -249,6 +250,13 @@
 
   // --- block presets (preset-bar.js): factory ones ship with the page, the user's live in the engine ---
   const PM = window.HepPresetModel;
+  /** The name of the preset the block sounds as now, or null (shown on its card). */
+  function presetOf(node, d) {
+    if (!d || G.isRouting(node)) return null;
+    const list = PM.entries(d.type, window.HepFactoryPresets || {}, client.presets(), I18n.presetName);
+    const hit = list.find((e) => PM.matches(d, (id) => client.valueOf(node.id, id), e.preset, node.assets));
+    return hit ? hit.name : null;
+  }
   /** Values (and files, when they change) of a preset onto a block: files need a graph edit, values alone do not. */
   function applyPreset(nodeId, values, assets, setOne) {
     if (!assets) {
@@ -450,7 +458,7 @@
       if (m.param === 'bands') renderGraph(); // a graphic EQ's band count rebuilds its faders
       blockEditor.onParam(m);
       const node = graphDoc() && graphDoc().nodes.find((n) => n.id === m.node);
-      if (node) graphView.setReadout(m.node, readoutOf(node, catalog().get(node.type)));
+      if (node) graphView.setReadout(m.node, readoutOf(node, catalog().get(node.type)), presetOf(node, catalog().get(node.type)));
       rigBar.render();
     })
     .on('requestError', (e) => toast(describeError(e)))

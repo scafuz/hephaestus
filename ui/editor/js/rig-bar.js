@@ -26,6 +26,19 @@
   }
 
   const arrow = (d) => el('span', { 'aria-hidden': 'true', text: d < 0 ? '◀' : '▶' });
+  // Save and save as: icons with a tooltip (a floppy; with a plus for a new name).
+  const SAVE_ICON = 'M5 3H16L21 8V21H3V3H5Z M7 3V8H15V3 M7 21V14H17V21';
+  const SAVE_AS_ICON = SAVE_ICON + ' M19 1V7 M16 4H22';
+  function icon(d) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '20'], ['height', '20'], ['fill', 'none'], ['stroke', 'currentColor'],
+      ['stroke-width', '1.8'], ['stroke-linejoin', 'round'], ['stroke-linecap', 'round'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+    return svg;
+  }
 
   /**
    * @param {{client: object, catalog(): Map, graph(): (object|null), load(doc: object): void,
@@ -55,8 +68,8 @@
     const pop = el('div', { class: 'plate rig-save-pop', hidden: true, role: 'dialog', 'aria-label': t('rigbar.saveAs') },
       el('span', { class: 'etch', text: t('rigbar.saveAs') }), field, okBtn,
       el('button', { class: 'mbtn', type: 'button', text: t('rigbar.cancel'), onclick: closeAs }));
-    const saveBtn = el('button', { class: 'mbtn', type: 'button', text: t('rigbar.save'), onclick: save });
-    const saveAsBtn = el('button', { class: 'mbtn go', type: 'button', text: t('rigbar.saveAs'), title: t('rigbar.saveAsTitle'), onclick: openAs });
+    const saveBtn = el('button', { class: 'mbtn icon', type: 'button', 'aria-label': t('rigbar.save'), onclick: save }, icon(SAVE_ICON));
+    const saveAsBtn = el('button', { class: 'mbtn icon go', type: 'button', 'aria-label': t('rigbar.saveAs'), title: t('rigbar.saveAsTitle'), onclick: openAs }, icon(SAVE_AS_ICON));
     const nav = el('div', { class: 'rig-nav' }, lcd, prev, next, pop);
     const buttons = [saveBtn, saveAsBtn];
 

@@ -29,3 +29,16 @@
 .graph-warnings li.error { background: rgba(220,70,60,.14); color: #ff8a7a; border-color: rgba(220,70,60,.5); }
 .graph-empty { padding: 30px; text-align: center; }
 .io-box .io-head .io-label { flex: 1 1 auto; min-width: 0; max-width: none; text-align: left; }
+
+/* Block card: icon and the preset's (or block's) name on top, its kind below (canvas Block). */
+.block .name .ico { flex: none; color: var(--amber); }
+.block .name .id { flex: 1 1 auto; }
+.block .kind { display: block; min-height: 13px; }
+
+/* Tempo and TAP sit in the header, beside the rig's name (canvas Main). */
+.rig-header .header-tempo .tempo { padding: 4px 6px 4px 10px; }
+.rig-header .header-tempo .tempo .tempo-val { font-size: 20px; line-height: 22px; }
+.rig-header .header-tempo .tempo .tap { height: 40px; width: 56px; }
+.graph-head .mbtn.icon { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+.rig-header .header-tempo .tempo .nudge .mbtn { height: 17px; }
+@media (max-width: 1560px) { .rig-header .brand-text { display: none; } }
