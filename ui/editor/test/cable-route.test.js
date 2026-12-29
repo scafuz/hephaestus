@@ -1,0 +1,54 @@
+'use strict';
+// Run: node --test ui/editor/test/*.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../js/cable-route.js');
+
+const opts = { colW: 168, gap: 34, inset: 14, step: 6 };
+const at = (x, y, rowBottom) => ({ x, y, rowBottom });
+
+test('a short forward cable is a curve, a wrap or a long jump runs below the row', () => {
+  assert.equal(R.kindOf(at(100, 50, 120), at(144, 50, 120), opts), 'curve');
+  assert.equal(R.kindOf(at(900, 50, 120), at(40, 200, 270), opts), 'gap');
+  assert.equal(R.kindOf(at(100, 50, 120), at(700, 50, 120), opts), 'gap');
+});
+
+test('cables sharing a gap get their own tracks: the one dropping further right goes lower', () => {
+  const segs = [{ p: at(1300, 50, 120), q: at(40, 200, 270) }, { p: at(1000, 80, 120), q: at(40, 210, 270) }, { p: at(300, 50, 400), q: at(40, 500, 560) }];
+  assert.deepEqual(R.assignTracks(segs, opts).map((s) => [s.track, s.tracks]), [[1, 2], [0, 2], [0, 1]]);
+});
+
+test('a gap route drops, runs along its track and rises left of the others', () => {
+  const pts = R.gapPoints(at(1000, 80, 120), at(40, 210, 270), 1, 2, opts);
+  const y = pts[2][1];
+  assert.ok(y > 120 && y < 120 + opts.gap, 'the track stays inside the gap between rows');
+  assert.deepEqual(pts[0], [1000, 80]);
+  assert.deepEqual(pts[pts.length - 1], [40, 210]);
+  const rise = pts[3][0];
+  assert.equal(rise, 40 - opts.inset - opts.step, 'the lower track rises one step further left');
+});
+
+test('rounded corners keep the ends and bend at each corner', () => {
+  const d = R.rounded([[0, 0], [100, 0], [100, 50]], 6);
+  assert.match(d, /^M 0 0 L 94 0 Q 100 0 100 6 L 100 50$/);
+});
+
+test('two branches of one split wrapping together drop apart: the upper one outside and lower', () => {
+  const segs = [{ p: at(1000, 40, 120), q: at(40, 200, 270) }, { p: at(1000, 90, 120), q: at(40, 230, 270) }];
+  const [top, bottom] = R.assignTracks(segs, opts);
+  assert.deepEqual([top.track, bottom.track], [1, 0]);
+  const dropTop = R.gapPoints(top.p, top.q, top.track, top.tracks, opts)[1][0];
+  const dropBottom = R.gapPoints(bottom.p, bottom.q, bottom.track, bottom.tracks, opts)[1][0];
+  assert.ok(dropTop > dropBottom);
+});
+
+test('a stereo gap route is two parallel paths: apart on the horizontals and the verticals', () => {
+  const pts = [[0, 0], [20, 0], [20, 40], [-20, 40], [-20, 80], [0, 80]];
+  const l = R.offset(pts, -2);
+  const r = R.offset(pts, 2);
+  assert.deepEqual(l[0], [0, -2]); // left above at the start, like the straight cables
+  assert.deepEqual(r[0], [0, 2]);
+  assert.equal(Math.abs(l[1][0] - r[1][0]), 4, 'the drop splits in two');
+  assert.equal(Math.abs(l[3][1] - r[3][1]), 4, 'the return splits in two');
+  assert.deepEqual(r[r.length - 1], [0, 82]);
+});

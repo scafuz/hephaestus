@@ -26,20 +26,25 @@
   const STEREO_GAP = 2.5;  // px between the centre of a stereo cable and each of its two lines
   const LANE = 7;          // px between the return lanes of parallel branches
 
-  /** Splits column elements into rows that fit `width` (at least two per row). */
+  /**
+   * Splits column elements into rows that fit `width` (at least two per row). A column marked
+   * `keep` (an IN feeding the next one) moves to the new row with the column it feeds.
+   */
   function chunkRows(items, width) {
     const rows = [];
     let row = [];
     let used = 0;
     for (const it of items) {
       if (row.length >= 2 && used + it.w > width) {
-        rows.push(row);
-        row = [];
-        used = 0;
+        const carried = row.length >= 3 && row[row.length - 1].keep ? [row.pop()] : [];
+        rows.push(row.map((x) => x.el));
+        row = carried;
+        used = carried.reduce((n, x) => n + x.w, 0);
       }
-      row.push(it.el);
+      row.push(it);
       used += it.w;
     }
+    row = row.map((x) => x.el);
     if (row.length) rows.push(row);
     return rows;
   }
@@ -184,34 +189,6 @@
       return root;
     }
 
-    /**
-     * Cable between two anchors. Going back to the next row, parallel branches
-     * take nested lanes so they never cross: the lowest branch turns down
-     * first, runs back highest and comes down furthest left.
-     */
-    function cablePath(a, b, lane, lanes) {
-      if (b.x < a.x) {
-        const step = lanes > 1 ? Math.min(LANE, (ROW_GAP - 10) / (lanes - 1)) : 0;
-        const inv = lanes - 1 - lane;
-        const midY = a.rowBottom + 5 + inv * step;
-        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET + inv * step} V ${midY} H ${b.x - RETURN_INSET - lane * step} V ${b.y} H ${b.x}`;
-      }
-      if (b.x - a.x > 1.5 * COL_W) {
-        // Over blocks in between (a split's branch to an OUT card): along the gap below the row.
-        const midY = a.rowBottom + 5 + lane * Math.min(LANE, ROW_GAP / 4);
-        return `M ${a.x} ${a.y} H ${a.x + RETURN_INSET} V ${midY} H ${b.x - RETURN_INSET} V ${b.y} H ${b.x}`;
-      }
-      const dx = Math.max(24, (b.x - a.x) / 2);
-      return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
-    }
-
-    /** Branch of a cable and how many branches share its routing node. */
-    function laneOf(graph, c) {
-      const routing = [c.from, c.to].map((id) => graph.nodes.find((n) => n.id === id)).filter((n) => G.isRouting(n));
-      const lanes = Math.max(1, ...routing.map((n) => G.branchCount(n)));
-      return [Math.min(lanes - 1, Math.max(c.fromBranch, c.toBranch)), lanes];
-    }
-
     function drawCables(graph) {
       if (!grid || !svg) return;
       const box = grid.getBoundingClientRect();
@@ -230,6 +207,8 @@
       svg.setAttribute('width', String(grid.scrollWidth));
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
+      // Every piece first, then tracks in the gaps between rows, then the drawing.
+      const segs = [];
       for (const view of laneViews) {
         for (const c of G.cables(view.sub, catalogOf)) {
           for (const piece of byEnd(c, view.ends)) {
@@ -237,17 +216,24 @@
             // Into a socket (a vocoder's voice, a free mix branch) the cable lands on it.
             const b = anchor('sock@' + piece.edges[0].to, 'in', 0) || anchor(piece.to, 'in', c.toBranch);
             if (!a || !b) continue;
-            const [lane, lanes] = laneOf(graph, c);
-            for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) drawSegment(piece, cablePath(p, q, lane, lanes));
+            for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) segs.push({ p, q, piece });
           }
         }
         for (const o of view.lay.opens.values()) { // a dashed stub from the source to its drop box
           const e = G.parseEnd(o.from);
           const src = e.node === G.IN ? ioId(endOfPort(view.ends, 'in', e.port).id) : e.node;
-          const a = anchor(src, 'out', G.branchOf(graph.nodes.find((n) => n.id === e.node), e.port));
-          const b = anchor(o.id, 'in', 0);
-          if (a && b) drawStub(cablePath(a, b, 0, 1));
+          const p = anchor(src, 'out', G.branchOf(graph.nodes.find((n) => n.id === e.node), e.port));
+          const q = anchor(o.id, 'in', 0);
+          if (p && q) segs.push({ p, q, stub: true });
         }
+      }
+      const R = global.HepCableRoute;
+      const geo = { colW: COL_W, gap: ROW_GAP, inset: RETURN_INSET, step: LANE };
+      for (const sg of R.assignTracks(segs, geo)) {
+        const pts = sg.kind === 'gap' ? R.gapPoints(sg.p, sg.q, sg.track, sg.tracks, geo) : null;
+        const d = pts ? R.rounded(pts) : R.curve(sg.p, sg.q);
+        if (sg.stub) drawStub(d);
+        else drawSegment(sg.piece, d, pts && [R.rounded(R.offset(pts, -STEREO_GAP)), R.rounded(R.offset(pts, STEREO_GAP))]);
       }
     }
 
@@ -294,17 +280,18 @@
       return segments;
     }
 
-    function drawSegment(c, d) {
+    /** One drawn piece of cable; `sides` (an orthogonal route) gives a stereo cable its two parallel paths. */
+    function drawSegment(c, d, sides) {
       const stereo = c.edges.length > 1;
       const hit = document.createElementNS(SVG, 'path');
       hit.setAttribute('d', d);
       hit.setAttribute('class', 'hit');
       // Stereo: two thin parallel lines (left above, right below); mono: one line.
-      const lines = (stereo ? [['cable side l', -STEREO_GAP], ['cable side r', STEREO_GAP]] : [['cable', 0]]).map(([cls, dy]) => {
+      const lines = (stereo ? [['cable side l', -STEREO_GAP, 0], ['cable side r', STEREO_GAP, 1]] : [['cable', 0, -1]]).map(([cls, dy, k]) => {
         const line = document.createElementNS(SVG, 'path');
-        line.setAttribute('d', d);
+        line.setAttribute('d', sides && k >= 0 ? sides[k] : d);
         line.setAttribute('class', cls);
-        if (dy) line.setAttribute('transform', `translate(0 ${dy})`);
+        if (dy && !sides) line.setAttribute('transform', `translate(0 ${dy})`);
         return line;
       });
       const setDrop = (on) => lines.forEach((l) => l.classList.toggle('drop', on));
@@ -417,7 +404,8 @@
         const items = [
           ...(view.lead.length ? [{ el: column(view.lead), w: IO_W }] : []),
           ...laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf,
-            (endId) => endCard(graph, catalog, view.chain.ins.find((e) => e.id === endId), io, ends, warnOf(endId))).map((c) => ({ el: c, w: COL_W })),
+            (endId) => endCard(graph, catalog, view.chain.ins.find((e) => e.id === endId), io, ends, warnOf(endId)))
+            .map((c, k) => ({ el: c, w: COL_W, keep: view.columns[k].some((id) => id.startsWith('end@')) })),
           ...(view.chain.outs.length ? [{ el: column(view.chain.outs), w: IO_W }] : []),
         ];
         return chunkRows(items, width).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : '') }, ...r));
