@@ -1,6 +1,6 @@
 /*
  * Editor wiring: protocol client ↔ header, block library, graph view,
- * inspector and port meters. Graph edits are computed with HepGraph and sent
+ * block editor and port meters. Graph edits are computed with HepGraph and sent
  * as graph.load: the engine validates, compiles off the audio thread and
  * swaps atomically, so a rejected edit changes nothing.
  */
@@ -284,8 +284,7 @@
     });
   }
 
-  const inspector = window.HepInspector.create($('inspector'), {
-    presetBar: (id) => presetBar(id),
+  const blockTools = window.HepBlockTools.create({
     addBranch,
     removeBranch,
     browseAssets,
@@ -297,23 +296,26 @@
     assetOf: (n, slot) => Assets.assetOf(graphDoc() && graphDoc().nodes.find((x) => x.id === n), slot),
     setAsset,
     importAsset,
-    valueOf: (n, p) => client.valueOf(n, p),
-    setParam,
     setBypass: (n, on) => client.setBypass(n, on).catch((e) => toast(describeError(e))),
     isBypassed: (n) => client.isBypassed(n),
     openMidi: (n) => midiPanel.open(n),
     midiCount: (n) => (client.midi() ? window.HepMidiModel.mappingsOf(client.midi(), n).length : 0),
-    onRemove: remove,
-    onOpen: openEditor,
-    budgetUs: () => budgetUs(),
+    remove: (n) => { blockEditor.close(); remove(n); },
   });
 
   const budgetUs = () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0);
   const blockEditor = window.HepBlockEditor.create({
     client, budgetUs, toast, channelsOf,
     bpm: () => client.tempo(),
-    setParam(n, p, v) { setParam(n, p, v); inspector.refreshParams(); },
+    setParam,
     presetBar,
+    tools: (node, d) => blockTools.build(node, d),
+    fullPage: true,
+    // A mix declares eight branch levels: only those of its branches are shown.
+    hidden: (q, d, node) => {
+      const m = node && node.type === G.MIX && /^level_(\d+)$/.exec(q.id);
+      return !!m && Number(m[1]) > G.branchCount(node);
+    },
     graph: () => graphDoc(),
     typeName: (type) => (catalog().get(type) ? catalog().get(type).name : type),
     setSidechain,
@@ -341,11 +343,6 @@
     if (focused) graphView.focus(focused);
     $('graph-nodes').textContent = t('graph.nodes', { count: g.nodes.length, max: MAX_NODES });
     $('graph-title').textContent = t('graph.title', { inputs: g.io.inputs, outputs: g.io.outputs });
-    const node = selected && g.nodes.find((n) => n.id === selected);
-    if (!node) return inspector.showEmpty();
-    const d = cat.get(node.type);
-    if (inspector.isShowing(node.id, d, node)) return inspector.refreshParams(); // keeps a knob drag alive
-    inspector.show(node, d);
   }
 
   /** One library tile: icon over the name; click adds after the selection, drag drops on a cable. */
@@ -443,15 +440,14 @@
     .on('setup', () => { renderGraph(); audio.onStream(); })
     .on('graph', () => { renderGraph(); rigBar.onGraph(); tempoBar.refresh(); blockEditor.onGraph(graphDoc()); })
     .on('tempo', () => tempoBar.refresh())
-    .on('bypass', () => { renderGraph(); rigBar.render(); })
-    .on('midi', (m) => { onMidiState(m); midiPanel.refresh(); inspector.refreshParams(); })
+    .on('bypass', () => { renderGraph(); rigBar.render(); blockEditor.refresh(); })
+    .on('midi', (m) => { onMidiState(m); midiPanel.refresh(); blockEditor.refresh(); })
     .on('rigs', () => { midiPanel.refresh(); rigs.refresh(); rigBar.onRigs(); })
     .on('midi.activity', (a) => { midiPanel.onActivity(a); flashMidi(); })
-    .on('assets', () => { inspector.refreshParams(); files.refresh(); })
-    .on('presets', () => { inspector.refreshParams(); blockEditor.refresh(); })
+    .on('assets', () => { blockEditor.refresh(); files.refresh(); })
+    .on('presets', () => blockEditor.refresh())
     .on('param', (m) => {
       if (m.param === 'bands') renderGraph(); // a graphic EQ's band count rebuilds its faders
-      inspector.refreshParams();
       blockEditor.onParam(m);
       const node = graphDoc() && graphDoc().nodes.find((n) => n.id === m.node);
       if (node) graphView.setReadout(m.node, readoutOf(node, catalog().get(node.type)));
@@ -461,7 +457,6 @@
     .on('error', (e) => { if (e.id === undefined) toast(describeError(e)); })
     .on('telemetry', (tele) => {
       graphView.update(tele);
-      inspector.update(tele);
       blockEditor.onTelemetry(tele);
       updateHeader(tele);
     });

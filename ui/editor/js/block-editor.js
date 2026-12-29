@@ -25,15 +25,19 @@
    *          bpm(): number, toast(text: string): void, graph(): object, typeName(type: string): string,
    *          setSidechain(node: string, param: string, route: (object|null)): Promise<void>,
    *          presetBar(node: string, local: {valueOf(id: string): number, set(id: string, v: number): void}): ({root: HTMLElement, refresh(): void}|null),
-   *          chain?(node: object): (HTMLElement|null), hidden?(param: object, d: object): boolean, accordion?(d: object): boolean}} api
+   *          chain?(node: object): (HTMLElement|null), hidden?(param: object, d: object, node: object): boolean, accordion?(d: object): boolean,
+ *          tools?(node: object, d: object): ({head: HTMLElement[], body: HTMLElement, refresh(): void, shape: string}|null), fullPage?: boolean}} api
    * Optional, for the LIVE console: `chain` puts a bar on top (the channel's inserts), `hidden`
    * leaves out the controls the console already has, `accordion` folds the controls by group
    * (one open at a time, so the editor never scrolls); without setSidechain there is no Sidechain button.
+ * For RIG: `tools` adds the block's power, MIDI, remove, widths, assets and branches (block-tools.js),
+ * `fullPage` makes the editor take the whole window.
    */
   function create(api) {
-    const dlg = el('dialog', { class: 'block-editor plate', 'aria-label': t('editor.dialogLabel', { name: '' }) });
+    const dlg = el('dialog', { class: 'block-editor plate' + (api.fullPage ? ' full' : ''), 'aria-label': t('editor.dialogLabel', { name: '' }) });
     document.body.append(dlg);
     let view = null;
+    let pending = null; // the block being opened, before its view exists
     let raf = 0;
     let lastFrame = 0;
 
@@ -93,7 +97,7 @@
       const opts = el('div', { class: 'be-opts' });
       const controls = new Map();
       for (const q of d.params) {
-        if (q.id === MODEL_PARAM || (api.hidden && api.hidden(q, d))) continue;
+        if (q.id === MODEL_PARAM || (api.hidden && api.hidden(q, d, view ? view.node : pending))) continue;
         const c = control(q, (v) => set(q.id, v));
         if (Sc.canDrive(q)) {
           c.root.dataset.param = q.id;
@@ -219,7 +223,9 @@
       const d = global.HepGraphicEq.present(base, api.client.valueOf(node.id, 'bands'), I18n.num);
       const model = modelRow(d);
       const m = meters();
+      pending = node;
       const ctl = controlsFor(d);
+      const tools = api.tools ? api.tools(node, d) : null;
       const folded = api.accordion && api.accordion(d) ? accordionFor(ctl, d) : null;
       const chain = api.chain ? api.chain(node) : null;
       const vizHost = el('div', { class: 'lcd be-viz' });
@@ -243,10 +249,13 @@
           el('div', { class: 'screw' }),
           el('div', { class: 'who' }, el('strong', { class: 'etch', text: d.name }), sub),
           el('div', { class: 'spacer' }),
-          el('div', { class: 'screw' })),
+          ...(tools ? tools.head : []),
+          tools ? el('button', { class: 'mbtn icon', type: 'button', title: t('editor.close'), 'aria-label': t('editor.close'), onclick: close },
+            global.HepBlockTools.icon('close')) : el('div', { class: 'screw' })),
         el('div', { class: 'be-body' + (folded ? ' folded' : '') },
           chain || '',
           presets ? presets.root : '',
+          tools ? tools.body : '',
           model ? model.root : el('span', { class: 'model-text', text: d.description }),
           el('div', { class: 'be-row' }, vizHost, m.root),
           scHost,
@@ -261,7 +270,7 @@
       view = {
         nodeId: node.id, node, d, base, model, m, ctl, presets, sub, foot, abBtn, viz: global.HepViz.create(vizHost),
         live: new Map(), history: { gr: [], hold: null }, tele: null, slot: 'A', slots: { A: null, B: null }, t0: performance.now(),
-        scBtn, scHost, panel: null, assign: false,
+        scBtn, scHost, panel: null, assign: false, tools,
       };
       dlg.classList.remove('sc-assign');
       dlg.setAttribute('aria-label', t('editor.dialogLabel', { name: d.name }));
@@ -280,6 +289,7 @@
       if (!view) return;
       if (view.model) view.model.refresh();
       if (view.presets) view.presets.refresh();
+      if (view.tools) view.tools.refresh();
       markDriven();
       for (const [id, c] of view.ctl.controls) if (!c.isActive()) c.refresh(valueOf(id));
       const synced = p('sync', 0) >= 0.5;
@@ -302,6 +312,7 @@
       if (!view) return;
       const node = doc.nodes.find((n) => n.id === view.nodeId);
       if (!node || node.type !== view.d.type) return close();
+      if (view.tools && view.tools.shape !== global.HepBlockTools.shapeOf(node)) return open(node, view.base); // branches, assets
       view.node = node;
       refresh();
     }

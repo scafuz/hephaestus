@@ -108,12 +108,11 @@
         ondragend: () => { host.classList.remove('moving'); root.classList.remove('dragging'); },
         'aria-pressed': selected ? 'true' : 'false', 'aria-keyshortcuts': 'Delete B',
         'aria-description': node.bypass ? I18n.t('graph.bypassed') : undefined,
-        // A click re-renders the graph (new elements), so the browser's dblclick never fires: e.detail counts clicks.
-        onclick: (e) => (e.detail >= 2 ? actions.onOpen(node.id) : actions.onSelect(node.id)),
+        // A click (or Enter, Space) opens the full-page block editor; it also selects the block.
+        onclick: () => actions.onOpen(node.id),
         onkeydown: (e) => {
           if (e.key === 'Delete') { e.preventDefault(); actions.onRemove(node.id); }
           if ((e.key === 'b' || e.key === 'B') && !routing && actions.onBypass) { e.preventDefault(); actions.onBypass(node.id); }
-          if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); actions.onOpen(node.id); }
         },
       },
       el('span', { class: 'name etch' }, el('span', { class: 'led' }), el('span', { class: 'id pp', text: node.id }), sidechainBadge(node, d), d ? channelBadge(ch) : null),

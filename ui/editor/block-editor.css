@@ -161,3 +161,18 @@ button.sc-badge { cursor: pointer; }
 .be-acc-head:focus-visible { outline: 2px solid var(--knob-accent, #ff8a2a); outline-offset: -2px; border-radius: 8px; }
 .be-acc-body { display: none; padding: 4px 14px 14px; flex-direction: column; gap: 12px; }
 .be-acc.open .be-acc-body { display: flex; }
+
+/* RIG: the block editor takes the whole window (a click on a block opens it). */
+.block-editor.full { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; border-radius: 0; border: 0; }
+.block-editor.full .be-body { max-width: 1280px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.be-head .mbtn.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; position: relative; }
+.be-head .mbtn.icon .ico { stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.be-head .mbtn.power { color: var(--amber); }
+.be-head .mbtn.power.off { color: var(--dim); }
+.be-head .mbtn.danger:hover, .be-head .mbtn.danger:focus-visible { color: var(--red); }
+.be-head .mbtn .count { position: absolute; top: 2px; right: 4px; font-size: 9px; color: var(--amber); }
+.be-tools { display: flex; flex-direction: column; gap: 10px; }
+.be-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.be-tools .branches .mbtn.icon .ico { stroke: currentColor; stroke-width: 2; fill: none; }
+.block-editor.full[open] { display: flex; flex-direction: column; }
+.block-editor.full .be-body { flex: 1 0 auto; }
