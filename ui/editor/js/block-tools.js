@@ -47,7 +47,8 @@
    *          addBranch(n: string): void, removeBranch(n: string, b: number): void,
    *          assets(): object[], assetOf(n: string, slot: string): (string|null), setAsset(n: string, slot: string, id: string): void,
    *          importAsset(n: string, slot: object, file: File): void, browseAssets(n: string, slot: object): void,
-   *          categoryTrail(path: string): string}} api
+   *          categoryTrail(path: string): string, feedable(n: string): object[], ports(): {count: number, names: string[]},
+ *          feed(to: string, port: (number|null)): void}} api
    */
   function create(api) {
     /** The tools of `node` (descriptor `d`): head buttons, a body section, and refresh(). */
@@ -69,7 +70,8 @@
         browse: () => api.browseAssets(id, slot),
         categoryTrail: (path) => api.categoryTrail(path),
       }));
-      const body = el('div', { class: 'be-tools' }, el('div', { class: 'be-tools-row' }, ch, width), branchBox(node) || '', ...pickers.map((p) => p.root));
+      const inputs = el('div', { class: 'be-inputs' });
+      const body = el('div', { class: 'be-tools' }, el('div', { class: 'be-tools-row' }, ch, width), branchBox(node) || '', inputs, ...pickers.map((p) => p.root));
 
       function refresh() {
         const off = api.isBypassed(id);
@@ -82,6 +84,7 @@
         ch.replaceChildren(channelBadge(info), ' ' + t('inspector.channels', { mode: channelText(info) }));
         width.replaceChildren(...widthSwitches(id));
         for (const p of pickers) p.refresh();
+        inputs.replaceChildren(...inputPickers(id));
       }
       refresh();
       // A split or mix has no bypass: the engine passes its branches through anyway.
@@ -98,6 +101,26 @@
           disabled: n >= G().MAX_BRANCHES, onclick: () => api.addBranch(node.id) }, icon('plus', 16)),
         ...[...Array(n).keys()].map((b) => el('button', { class: 'mbtn', type: 'button', text: t('inspector.removeBranch', { n: b + 1 }),
           title: t('inspector.removeBranchTitle'), onclick: () => api.removeBranch(node.id, b) })));
+    }
+
+    /** A picker per input wired by choice (a vocoder's voice, a free mix branch): which interface input feeds it. */
+    function inputPickers(id) {
+      const list = api.feedable(id);
+      if (!list.length) return [];
+      const { count, names } = api.ports();
+      const portName = (p) => 'IN ' + (p + 1) + (names[p] ? ' · ' + names[p] : '');
+      const row = (f) => {
+        const label = f.kind === 'aux' ? f.name : t('graph.branch', { n: f.branch + 1 });
+        const src = f.source;
+        const options = [el('option', { value: '', text: t('graph.noInput') }),
+          ...Array.from({ length: count }, (_, p) => el('option', { value: String(p), text: portName(p) }))];
+        if (src && src.kind === 'block') options.push(el('option', { value: 'block', text: t('graph.fromBlock', { block: src.id }), disabled: true }));
+        const select = el('select', { class: 'lcd asset-select', 'aria-label': label, title: t('graph.inputTitle'),
+          onchange: (e) => api.feed(f.to, e.target.value === '' ? null : Number(e.target.value)) }, ...options);
+        select.value = !src ? '' : src.kind === 'in' ? String(src.port) : 'block';
+        return el('label', { class: 'be-input' }, el('span', { class: 'lab etch', text: label }), select);
+      };
+      return [el('span', { class: 'lab etch be-inputs-title', text: t('graph.inputs') }), ...list.map(row)];
     }
 
     /** Input / output mono or stereo, where the block can choose (HepGraphWidth). */

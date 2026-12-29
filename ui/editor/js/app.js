@@ -137,9 +137,7 @@
   }
 
   function insert(cableKeyOf, type) {
-    if (rigIo.PSEUDO.has(type)) {
-      return typeof cableKeyOf === 'function' ? rigIo.click(type) : rigIo.insert(cableKeyOf, type);
-    }
+    if (rigIo.PSEUDO.has(type)) return typeof cableKeyOf === 'function' ? rigIo.click(type) : rigIo.insert(cableKeyOf, type);
     enqueue((g) => insertBlock(g, typeof cableKeyOf === 'function' ? cableKeyOf(g) : cableKeyOf, type));
   }
 
@@ -310,6 +308,12 @@
     openMidi: (n) => midiPanel.open(n),
     midiCount: (n) => (client.midi() ? window.HepMidiModel.mappingsOf(client.midi(), n).length : 0),
     remove: (n) => { blockEditor.close(); remove(n); },
+    feedable: (n) => (graphDoc() ? window.HepGraphMix.feedable(graphDoc(), catalog(), n) : []),
+    ports: () => {
+      const p = interfacePorts(graphDoc());
+      return { count: p.in, names: p.names.in };
+    },
+    feed: (to, port) => rigIo.feed(to, port),
   });
 
   const budgetUs = () => (client.state.telemetry ? client.state.telemetry.host.budgetUs : 0);
@@ -398,7 +402,8 @@
     const parallel = offerParallel ? [{ type: PARALLEL, category: 'routing', name: t('library.parallel'), description: t('library.parallelTitle'), parallel: true }] : [];
     // IN, OUT and SPLIT: the rig's ends and a split whose branches end anywhere (ADR-0007).
     const ioTile = (type, key) => ({ type, category: 'io', name: t('library.io.' + key), description: t('library.io.' + key + 'Title'), parallel: true });
-    const io = [ioTile(rigIo.IN, 'in'), ioTile(rigIo.OUT, 'out'), ...(types.has(G.SPLIT) ? [ioTile(rigIo.SPLIT, 'split')] : [])]
+    const io = [ioTile(rigIo.IN, 'in'), ioTile(rigIo.OUT, 'out'), ...(types.has(G.SPLIT) ? [ioTile(rigIo.SPLIT, 'split')] : []),
+      ...(types.has(G.MIX) ? [ioTile(rigIo.MIX, 'mix')] : [])]
       .filter((d) => matches([d.name, d.description, sectionName('io')]));
     // Parallel first in its section, then by name.
     const byName = (a, b) => (b.parallel ? 1 : 0) - (a.parallel ? 1 : 0) || a.name.localeCompare(b.name, I18n.lang());

@@ -136,6 +136,10 @@
     if (f.node === t.node || (f.node !== G.IN && reaches(graph, t.node, f.node))) fail(`${t.node} already feeds ${f.node}: that would be a loop`, 'loop', { block: t.node });
     if (graph.connections.some((c) => c.to === to)) fail(`${to} is already fed`, 'inputFed', { block: t.node });
     const d = catalog.get(target.type);
+    if (target.type === G.MIX && G.routeChannels(target) === 2) { // a stereo branch: a mono source feeds both sides
+      const branch = t.port - (t.port % 2);
+      return withConnections(graph, graph.connections.concat([{ from, to: G.endOf(t.node, branch) }, { from: right || from, to: G.endOf(t.node, branch + 1) }]));
+    }
     const single = G.isAux(d, t.port) || target.type === G.MIX;
     const added = right && single ? fold(from, right, to) : [{ from, to }];
     return withConnections(graph, graph.connections.concat(added));

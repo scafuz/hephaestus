@@ -198,13 +198,47 @@
       const n = nodeOf(graph, cur);
       if (!n) return null;
       if (n.type === (forward ? MIX : SPLIT)) {
-        if (depth === 0) return cur;
+        if (depth === 0) return closes(graph, forward ? id : cur, forward ? cur : id) ? cur : null;
         depth--;
       } else if (n.type === (forward ? SPLIT : MIX)) {
         depth++;
       }
     }
     return null;
+  }
+
+  /** Whether the signal flows from block `from` to block `to` along the cables. */
+  function flowsTo(graph, from, to) {
+    const seen = new Set();
+    const queue = [from];
+    while (queue.length) {
+      const id = queue.shift();
+      if (id === to) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const c of graph.connections) if (parseEnd(c.from).node === id) queue.push(parseEnd(c.to).node);
+    }
+    return false;
+  }
+
+  /**
+   * A split and a mix make one parallel only if every branch of the split reaches the mix
+   * and every branch of the mix comes from the split: a reamp split (a branch to an OUT)
+   * and a mix bringing in another input are not a pair (ADR-0007).
+   */
+  function closes(graph, splitId, mixId) {
+    const split = nodeOf(graph, splitId);
+    const mix = nodeOf(graph, mixId);
+    if (branchCount(split) !== branchCount(mix)) return false;
+    const sCh = routeChannels(split);
+    const mCh = routeChannels(mix);
+    for (let b = 0; b < branchCount(split); b++) {
+      const outs = graph.connections.filter((c) => c.from === endOf(splitId, b * sCh));
+      if (!outs.length || !outs.every((c) => flowsTo(graph, parseEnd(c.to).node, mixId))) return false;
+      const ins = graph.connections.filter((c) => c.to === endOf(mixId, b * mCh));
+      if (!ins.length || !ins.every((c) => flowsTo(graph, splitId, parseEnd(c.from).node))) return false;
+    }
+    return true;
   }
 
   const withConfig = (node, patch) => Object.assign({}, node, { config: Object.assign({}, node.config, patch) });

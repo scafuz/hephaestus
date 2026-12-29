@@ -145,13 +145,12 @@
      * An open end or an IN from the library dropped on a free one wires it.
      */
     function socketsEl(node, d, graph) {
-      const roles = (d && d.inputRoles) || [];
-      const aux = roles.map((r, i) => (r === 'aux' ? i : -1)).filter((i) => i >= 0);
-      if (!aux.length) return null;
-      return el('span', { class: 'sockets' }, ...aux.map((i) => {
-        const to = G.endOf(node.id, i);
-        const name = (d.inputNames && d.inputNames[i]) || 'In ' + (i + 1);
-        const fed = graph.connections.some((c) => c.to === to);
+      const list = global.HepGraphMix.feedable(graph, catalogOf, node.id);
+      if (!list.length) return null;
+      return el('span', { class: 'sockets' }, ...list.map((f) => {
+        const to = f.to;
+        const name = f.kind === 'aux' ? f.name : I18n.t('graph.branch', { n: f.branch + 1 });
+        const fed = !!f.source;
         const sock = el('span', { class: 'socket' + (fed ? ' fed' : ''), 'data-node': 'sock@' + to, text: name,
           title: I18n.t(fed ? 'graph.socketFed' : 'graph.socketTitle', { name }) });
         if (!fed) {
@@ -235,7 +234,8 @@
         for (const c of G.cables(view.sub, catalogOf)) {
           for (const piece of byEnd(c, view.ends)) {
             const a = anchor(piece.from, 'out', c.fromBranch);
-            const b = c.aux ? anchor('sock@' + piece.edges[0].to, 'in', 0) || anchor(piece.to, 'in', c.toBranch) : anchor(piece.to, 'in', c.toBranch);
+            // Into a socket (a vocoder's voice, a free mix branch) the cable lands on it.
+            const b = anchor('sock@' + piece.edges[0].to, 'in', 0) || anchor(piece.to, 'in', c.toBranch);
             if (!a || !b) continue;
             const [lane, lanes] = laneOf(graph, c);
             for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) drawSegment(piece, cablePath(p, q, lane, lanes));

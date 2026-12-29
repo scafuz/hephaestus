@@ -44,12 +44,13 @@
     if (!G.isRouting(node)) throw new Error(id + ' is not a split or mix');
     const other = G.pairOf(graph, id);
     if (!other && node.type === SPLIT) return [id, null]; // its branches end on OUTs (ADR-0007)
-    if (!other) throw new Error('no matching split for ' + id);
+    if (!other) return [null, id]; // a mix bringing other inputs in (graph-mix.js)
     return node.type === SPLIT ? [id, other] : [other, id];
   }
 
   function addBranch(graph, catalog, id) {
     const [splitId, mixId] = endsOf(graph, id);
+    if (!splitId) return addMixBranch(graph, mixId);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     if (n >= MAX_BRANCHES) throw fail(`at most ${MAX_BRANCHES} branches`, 'graph.maxBranches', { max: MAX_BRANCHES });
@@ -106,6 +107,7 @@
   function removeBranch(graph, catalog, id, b) {
     const [splitId, mixId] = endsOf(graph, id);
     if (!mixId) return removeOpenBranch(graph, catalog, splitId, b);
+    if (!splitId) return removeMixBranch(graph, catalog, mixId, b);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     const sCh = G.routeChannels(split);
@@ -164,6 +166,43 @@
     return carryStereo(series, catalog);
   }
 
+  /** A mix with no split gets one more input branch, free for an IN or an open end. */
+  function addMixBranch(graph, mixId) {
+    const n = G.branchCount(nodeOf(graph, mixId));
+    if (n >= MAX_BRANCHES) throw fail(`at most ${MAX_BRANCHES} branches`, 'graph.maxBranches', { max: MAX_BRANCHES });
+    return Object.assign({}, graph, { nodes: graph.nodes.map((x) => (x.id === mixId ? withConfig(x, { branches: n + 1 }) : x)) });
+  }
+
+  /** Branch `b` of a mix with no split loses its feed; with one branch left the mix goes. */
+  function removeMixBranch(graph, catalog, mixId, b) {
+    const mix = nodeOf(graph, mixId);
+    const n = G.branchCount(mix);
+    const ch = G.routeChannels(mix);
+    if (b < 0 || b >= n) throw new Error('no branch ' + b);
+    const own = (end) => {
+      const e = parseEnd(end);
+      return e.node === mixId && Math.floor(e.port / ch) === b;
+    };
+    const next = Object.assign({}, graph, {
+      nodes: graph.nodes.map((x) => (x.id === mixId ? Object.assign(withConfig(x, { branches: n - 1 }), { params: shiftLevels(x.params || {}, b, n - 1) }) : x)),
+      connections: graph.connections.filter((c) => !own(c.to)).map((c) => ({ from: c.from, to: shiftEnd(c.to, mixId, b, ch) })),
+    });
+    return n - 1 < 2 ? dissolveMix(next, catalog, mixId) : next;
+  }
+
+  /** A mix with no split goes: its first branch carries on in series, the other inputs are dropped. */
+  function dissolveMix(graph, catalog, mixId) {
+    const ch = G.routeChannels(nodeOf(graph, mixId));
+    const sources = [...Array(ch).keys()].map((c) => graph.connections.filter((x) => x.to === endOf(mixId, c)).map((x) => x.from));
+    const dests = graph.connections.filter((x) => parseEnd(x.from).node === mixId);
+    const added = dests.flatMap((x) => sources[Math.min(parseEnd(x.from).port, ch - 1)].map((src) => ({ from: src, to: x.to })));
+    const touches = (c) => parseEnd(c.from).node === mixId || parseEnd(c.to).node === mixId;
+    return Object.assign({}, graph, {
+      nodes: graph.nodes.filter((x) => x.id !== mixId),
+      connections: G.dedupe(graph.connections.filter((c) => !touches(c)).concat(added)),
+    });
+  }
+
   /**
    * Removes split and mix and keeps every block: the branches play one after
    * the other (branch 1, then 2, …); empty branches vanish.
@@ -171,6 +210,7 @@
   function dissolve(graph, catalog, id) {
     const [splitId, mixId] = endsOf(graph, id);
     if (!mixId) return dissolveOpen(graph, catalog, splitId);
+    if (!splitId) return dissolveMix(graph, catalog, mixId);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     const sCh = G.routeChannels(split);

@@ -17,6 +17,7 @@
     mixer: 'M6 3V21 M12 3V21 M18 3V21 M4 14H8 M10 8H14 M16 12H20',
     input: 'M2 12H14 M10 8L14 12L10 16 M15 4H21V20H15',
     output: 'M9 12H21 M17 8L21 12L17 16 M9 4H3V20H9',
+    join: 'M2 6H6C10 6 10 12 14 12H22 M2 18H6C10 18 10 12 14 12 M19 9L22 12L19 15',
     split: 'M2 12H8 M8 12C12 12 12 6 16 6H22 M8 12C12 12 12 18 16 18H22 M19 3L22 6L19 9 M19 15L22 18L19 21',
     phase: `${C(12, 12, 8)} M6 18L18 6`,
     tuner: `M3 17a9 9 0 0 1 18 0 M12 17L16 9 M12 8V6 M6.5 11.5L5 10 M17.5 11.5L19 10 M8 21H16 ${C(12, 17, 1)}`,
@@ -92,7 +93,7 @@
     'hep.phaser': 'phaser', 'hep.pitch': 'pitch', 'hep.preamp': 'preamp', 'hep.reverb': 'reverb', 'hep.rotary': 'rotary',
     'hep.split': 'split', 'hep.strip': 'fader', 'hep.bus': 'bus', 'hep.matrix': 'matrix', 'hep.synth': 'synth', 'hep.tremolo': 'tremolo', 'hep.vocoder': 'vocoder', 'hep.tuner': 'tuner', 'hep.wah': 'wah',
     'hep:parallel': 'split', // the editor's split + mix pair
-    'hep:in': 'input', 'hep:out': 'output', 'hep:split': 'split', // the library's IN, OUT and SPLIT (ADR-0007)
+    'hep:in': 'input', 'hep:out': 'output', 'hep:split': 'split', 'hep:mix': 'join', // the library's IN, OUT, SPLIT and MIX (ADR-0007)
   });
 
   const FALLBACK = 'block';

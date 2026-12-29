@@ -13,7 +13,8 @@
   const IN = 'hep:in';
   const OUT = 'hep:out';
   const SPLIT = 'hep:split';
-  const PSEUDO = new Set([IN, OUT, SPLIT]);
+  const MIX = 'hep:mix';
+  const PSEUDO = new Set([IN, OUT, SPLIT, MIX]);
 
   /**
    * @param {{enqueue(build: function): void, catalog(): Map, ports(g: object): {in: number, out: number},
@@ -37,12 +38,18 @@
       return p === null ? null : keep(Ends.addEnd(g, catalog(), kind, [p]));
     });
 
-    /** A library tile dropped on a cable ("<key>") or an open end ("open:<end>"). */
-    function insert(target, type) {
-      if (!PSEUDO.has(type)) return enqueue((g) => api.insertBlock(g, target, type));
+    /** A library tile dropped on a cable ("<key>") or an open end ("open:<end>"); a function picks it from the graph. */
+    function insert(at, type) {
+      if (!PSEUDO.has(type)) return enqueue((g) => api.insertBlock(g, typeof at === 'function' ? at(g) : at, type));
       if (type === IN) return toast(t('io.inGoesAlone'));
       return enqueue((g) => {
+        const target = typeof at === 'function' ? at(g) : at;
+        if (!target) return toast(t('toast.noCable')), null;
         const open = target.startsWith('open:');
+        if (type === MIX) {
+          const id = G.uniqueId(g, 'mix');
+          return { doc: global.HepGraphMix.insertMix(g, catalog(), target, id), select: id };
+        }
         if (type === SPLIT) {
           if (open) return toast(t('io.splitOnCable')), null;
           const doc = Wire.insertSplit(g, catalog(), target, 2);
@@ -56,12 +63,27 @@
       });
     }
 
-    /** A library tile clicked: IN and OUT appear unwired, SPLIT goes after the selection. */
+    /** A library tile clicked: IN and OUT appear unwired, SPLIT and MIX go after the selection. */
     function click(type) {
       if (type === IN) return addEnd('in');
       if (type === OUT) return addEnd('out');
-      return insert(null, type);
+      return insert((g) => G.cableAfter(g, selected()), type);
     }
+
+    /**
+     * What feeds input `to` (a vocoder's voice, a free branch of a mix): interface input `port`,
+     * through its IN (made when there is none), or nothing (null).
+     */
+    const feed = (to, port) => enqueue((g) => {
+      const t0 = G.parseEnd(to);
+      const node = g.nodes.find((n) => n.id === t0.node);
+      const pair = node && node.type === G.MIX && G.routeChannels(node) === 2 ? G.endOf(t0.node, t0.port + 1) : null;
+      const cut = Object.assign({}, g, { connections: g.connections.filter((c) => c.to !== to && c.to !== pair) });
+      if (port === null) return keep(cut);
+      const owner = Ends.ends(cut, catalog()).find((e) => e.kind === 'in' && e.ports.includes(port));
+      const withIn = owner ? cut : Ends.addEnd(cut, catalog(), 'in', [port]);
+      return keep(Wire.connect(withIn, catalog(), G.endOf(G.IN, owner ? owner.ports[0] : port), to));
+    });
 
     /** An IN from the library dropped on a socket: a new IN on a free port, wired there. */
     const inToSocket = (to, type) => enqueue((g) => {
@@ -72,7 +94,7 @@
     });
 
     return {
-      PSEUDO, IN, OUT, SPLIT, insert, click, inToSocket, addEnd,
+      PSEUDO, IN, OUT, SPLIT, MIX, insert, click, inToSocket, addEnd, feed,
       connect: (from, to) => enqueue((g) => keep(Wire.connect(g, catalog(), from, to))),
       disconnect: (from, to) => enqueue((g) => keep(Wire.disconnect(g, catalog(), from, to))),
       rebind: (id, port) => enqueue((g) => keep(Ends.rebind(g, catalog(), id, port))),
@@ -84,5 +106,5 @@
     };
   }
 
-  global.HepRigIoActions = { create, IN, OUT, SPLIT };
+  global.HepRigIoActions = { create, IN, OUT, SPLIT, MIX };
 })(typeof window !== 'undefined' ? window : globalThis);

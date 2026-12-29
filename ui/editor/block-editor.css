@@ -176,3 +176,8 @@ button.sc-badge { cursor: pointer; }
 .be-tools .branches .mbtn.icon .ico { stroke: currentColor; stroke-width: 2; fill: none; }
 .block-editor.full[open] { display: flex; flex-direction: column; }
 .block-editor.full .be-body { flex: 1 0 auto; }
+.be-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.be-inputs:empty { display: none; }
+.be-input { display: flex; align-items: center; gap: 8px; }
+.be-input .lab, .be-inputs-title { font-size: 11px; color: var(--label); }
+.be-input select { min-width: 180px; }
