@@ -9,6 +9,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Windows: one C runtime for every target, linked statically. clap-wrapper links its
+# libraries statically when nothing is set, so the plugins cannot mix runtimes; the
+# apps and plugins then need no Visual C++ redistributable either.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(HEP_BUILD_TESTS "Build unit tests" ON)
 option(HEP_BUILD_APPS "Build command line apps" ON)
