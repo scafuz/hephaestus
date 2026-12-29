@@ -4,6 +4,7 @@
 #include "lan_gate.hpp"
 
 #include <ixwebsocket/IXHttpServer.h>
+#include <ixwebsocket/IXNetSystem.h>
 
 #include <iostream>
 
@@ -186,6 +187,10 @@ void WsServer::onMessage(const Client& weak, const ix::WebSocketMessagePtr& msg,
 WsServer::~WsServer() { stop(); }
 
 std::string WsServer::start() {
+    // Windows: Winsock must be started once per process before any socket call (a no-op
+    // elsewhere). A test or a plugin may be the first user of sockets in its process.
+    static const bool net = ix::initNetSystem();
+    if (!net) return "cannot start the network system";
     const auto [ok, error] = server_->listen();
     if (!ok) return error;
     started_ = true; // stop() must run even if start() fails half way
