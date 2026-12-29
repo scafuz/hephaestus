@@ -86,3 +86,23 @@ test('without open ends the layout is unchanged', () => {
   assert.deepEqual(L.placeholders(g).columns, [['a']]);
   assert.equal(L.placeholders(g).opens.size, 0);
 });
+
+test('an IN that feeds deep in the chain sits in the column before its block', () => {
+  const g = { version: 1, io: { inputs: 2, outputs: 1 },
+    nodes: [{ id: 'gate', type: 'x' }, { id: 'drive', type: 'x' }, { id: 'mix', type: 'hep.mix', config: { branches: 2, channels: 1 } }],
+    connections: [{ from: 'in:0', to: 'gate:0' }, { from: 'gate:0', to: 'drive:0' }, { from: 'drive:0', to: 'mix:0' }, { from: 'in:1', to: 'mix:1' }, { from: 'mix:0', to: 'out:0' }] };
+  const lay = L.placeholders(g);
+  const ins = [{ id: 'in:0', kind: 'in', ports: [0] }, { id: 'in:1', kind: 'in', ports: [1] }];
+  const placed = L.placeIns(lay, ins, g);
+  assert.deepEqual(placed.lead.map((e) => e.id), ['in:0']);
+  assert.deepEqual(placed.columns, [['gate'], ['drive', 'end@in:1'], ['mix']]);
+});
+
+test('every IN feeding the first column, or nothing, leads the chain', () => {
+  const g = { version: 1, io: { inputs: 2, outputs: 1 }, nodes: [{ id: 'a', type: 'x' }],
+    connections: [{ from: 'in:0', to: 'a:0' }, { from: 'a:0', to: 'out:0' }] };
+  const ins = [{ id: 'in:0', kind: 'in', ports: [0] }, { id: 'in:1', kind: 'in', ports: [1] }];
+  const placed = L.placeIns(L.placeholders(g), ins, g);
+  assert.deepEqual(placed.lead.map((e) => e.id), ['in:0', 'in:1']);
+  assert.deepEqual(placed.columns, [['a']]);
+});

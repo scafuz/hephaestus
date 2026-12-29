@@ -334,11 +334,12 @@
     }
 
     /** The columns of one lane: its blocks, parallel placeholders and passes. */
-    function laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf) {
+    function laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf, cardOf) {
       const { sub, lay } = view;
       const slotById = new Map([...lay.slots.values()].map((x) => [x.id, x]));
       const passById = new Map([...lay.passes.values()].flatMap((p) => p.ids.map((id) => [id, p])));
-      return lay.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
+      return view.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
+        if (id.startsWith('end@')) return cardOf(id.slice(4));
         if (slotById.has(id)) return slotEl(slotById.get(id));
         if (lay.opens.has(id)) return openEl(lay.opens.get(id));
         if (passById.has(id)) return el('div', { class: 'branch-pass' + (passById.get(id).small ? ' small' : ''), 'data-node': id, 'aria-hidden': 'true' });
@@ -407,13 +408,16 @@
       };
       laneViews = chains.map((chain) => {
         const sub = Ends.subgraph(graph, chain);
-        return { key: chain.key, chain, ends: chain.ins.concat(chain.outs), sub, lay: L.placeholders(sub, opens.filter((o) => owns(chain, o.from))) };
+        const lay = L.placeholders(sub, opens.filter((o) => owns(chain, o.from)));
+        const placed = L.placeIns(lay, chain.ins, sub); // an IN feeding deep sits by its block
+        return { key: chain.key, chain, ends: chain.ins.concat(chain.outs), sub, lay, lead: placed.lead, columns: placed.columns };
       });
       const column = (list) => el('div', { class: 'graph-col' }, ...list.map((e) => endCard(graph, catalog, e, io, ends, warnOf(e.id))));
       const rows = laneViews.flatMap((view, i) => {
         const items = [
-          ...(view.chain.ins.length ? [{ el: column(view.chain.ins), w: IO_W }] : []),
-          ...laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf).map((c) => ({ el: c, w: COL_W })),
+          ...(view.lead.length ? [{ el: column(view.lead), w: IO_W }] : []),
+          ...laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf,
+            (endId) => endCard(graph, catalog, view.chain.ins.find((e) => e.id === endId), io, ends, warnOf(endId))).map((c) => ({ el: c, w: COL_W })),
           ...(view.chain.outs.length ? [{ el: column(view.chain.outs), w: IO_W }] : []),
         ];
         return chunkRows(items, width).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : '') }, ...r));

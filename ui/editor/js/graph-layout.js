@@ -123,7 +123,28 @@
     return start.concat(mid, [{ id: cable.to }]);
   }
 
-  const api = { SLOT_SEP, PASS_SEP, OPEN_SEP, placeholders, route, branchRank };
+  /**
+   * IN cards of a chain: those feeding the first column (or nothing) lead it; one feeding only
+   * blocks further on (a mix branch, a vocoder's voice) joins the column before its first
+   * block, as "end@<id>". → { lead: ends[], columns }.
+   */
+  function placeIns(lay, ins, graph) {
+    const colOf = new Map(lay.columns.flatMap((ids, i) => ids.map((id) => [id, i])));
+    const deep = new Map(); // end id → column
+    const lead = ins.filter((end) => {
+      const targets = graph.connections.filter((c) => {
+        const f = G.parseEnd(c.from);
+        return f.node === G.IN && end.ports.includes(f.port);
+      }).map((c) => G.parseEnd(c.to).node).filter((id) => colOf.has(id));
+      const first = targets.length ? Math.min(...targets.map((id) => colOf.get(id))) : 0;
+      if (first > 0) deep.set(end.id, first - 1);
+      return first === 0;
+    });
+    const columns = lay.columns.map((ids, i) => ids.concat([...deep].filter(([, c]) => c === i).map(([id]) => 'end@' + id)));
+    return lead.length || !ins.length ? { lead, columns } : { lead: [ins[0]], columns: lay.columns };
+  }
+
+  const api = { SLOT_SEP, PASS_SEP, OPEN_SEP, placeholders, placeIns, route, branchRank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraphLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);
