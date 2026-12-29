@@ -47,15 +47,21 @@
    * cable of its own.
    * @returns {{key: string, from: string, to: string, fromBranch: number, toBranch: number, edges: {from: string, to: string}[]}[]}
    */
-  function cables(graph) {
+  function cables(graph, catalog) {
     const byKey = new Map();
+    // With a catalog, a cable into an auxiliary input (a vocoder's voice) is a cable of its own.
+    const auxAt = (id, port) => {
+      const n = catalog && nodeOf(graph, id);
+      return !!n && isAux(catalog.get(n.type), port);
+    };
     for (const c of graph.connections) {
       const f = parseEnd(c.from);
       const t = parseEnd(c.to);
-      const key = sideKey(graph, f.node, f.port) + '>' + sideKey(graph, t.node, t.port);
+      const aux = auxAt(t.node, t.port);
+      const key = sideKey(graph, f.node, f.port) + '>' + sideKey(graph, t.node, t.port) + (aux ? '@' + t.port : '');
       if (!byKey.has(key)) {
         byKey.set(key, { key, from: f.node, to: t.node, fromBranch: branchOf(nodeOf(graph, f.node), f.port),
-          toBranch: branchOf(nodeOf(graph, t.node), t.port), edges: [] });
+          toBranch: branchOf(nodeOf(graph, t.node), t.port), edges: [], aux });
       }
       byKey.get(key).edges.push(c);
     }
@@ -281,7 +287,7 @@
    * stereo carries its right side on (propagateStereo).
    */
   function insertNode(graph, catalog, key, type, id, base) {
-    const cable = cables(graph).find((c) => c.key === key);
+    const cable = cables(graph, catalog).find((c) => c.key === key);
     if (!cable) throw new Error('unknown cable ' + key);
     const d = catalog.get(type);
     if (!d) throw new Error('unknown node type ' + type);

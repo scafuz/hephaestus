@@ -152,7 +152,7 @@
 
   /** A split on a cable: branch 1 carries the cable on, the other branches are open. */
   function insertSplit(graph, catalog, key, branches) {
-    const cable = G.cables(graph).find((c) => c.key === key);
+    const cable = G.cables(graph, catalog).find((c) => c.key === key);
     if (!cable) throw new Error('unknown cable ' + key);
     const n = Math.max(2, Math.min(G.MAX_BRANCHES, branches || 2));
     const edges = cable.edges;

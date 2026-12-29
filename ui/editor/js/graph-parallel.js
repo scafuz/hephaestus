@@ -13,8 +13,8 @@
   const withConfig = (node, patch) => Object.assign({}, node, { config: Object.assign({}, node.config, patch) });
   const fail = (message, i18n, vars) => Object.assign(new Error(message), { i18n, vars });
 
-  function cableOf(graph, key) {
-    const cable = G.cables(graph).find((c) => c.key === key);
+  function cableOf(graph, key, catalog) {
+    const cable = G.cables(graph, catalog).find((c) => c.key === key);
     if (!cable) throw new Error('unknown cable ' + key);
     return cable;
   }
@@ -22,7 +22,7 @@
   /** Split + mix on a cable, `branches` empty branches (pass-through), mono or stereo like the cable. */
   function insertParallel(graph, catalog, key, branches) {
     const n = Math.max(2, Math.min(MAX_BRANCHES, branches || 2));
-    const edges = cableOf(graph, key).edges;
+    const edges = cableOf(graph, key, catalog).edges;
     const ch = edges.length >= 2 ? 2 : 1;
     const splitId = G.uniqueId(graph, 'split');
     const mixId = G.uniqueId(Object.assign({}, graph, { nodes: graph.nodes.concat([{ id: splitId }]) }), 'mix');
@@ -218,10 +218,10 @@
     const node = nodeOf(graph, id);
     if (!node) throw new Error('unknown node ' + id);
     if (G.isRouting(node)) throw fail('a split or mix (routing) cannot be moved: remove the parallel instead', 'graph.cannotMoveRouting');
-    const cable = cableOf(graph, key);
+    const cable = cableOf(graph, key, catalog);
     if (cable.from === id || cable.to === id) return graph; // dropped next to itself
     const without = G.removeNode(graph, catalog, id);
-    cableOf(without, key);
+    cableOf(without, key, catalog);
     return G.insertNode(without, catalog, key, node.type, id, node);
   }
 

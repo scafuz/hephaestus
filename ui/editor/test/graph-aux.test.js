@@ -88,3 +88,17 @@ test('a real stereo pair of main inputs is still stereo', () => {
   ]);
   assert.equal(G.channelMode(g, catalog, 'fl').mode, 'stereo');
 });
+
+test('a cable into an auxiliary input is a cable of its own', () => {
+  const list = G.cables(vocoded(), catalog);
+  const into = list.filter((c) => c.to === 'voc');
+  assert.equal(into.length, 2);
+  const aux = into.find((c) => c.edges.some((e) => e.to === 'voc:1'));
+  assert.equal(aux.edges.length, 1);
+  assert.equal(aux.aux, true);
+  // dropping a block on the guitar's cable leaves the mic alone
+  const main = into.find((c) => !c.aux);
+  const next = G.insertNode(vocoded(), catalog, main.key, 'hep.drive', 'drive');
+  assert.deepEqual(next.connections.filter((c) => c.to === 'voc:1').map((c) => c.from), ['in:1']);
+  assert.ok(next.connections.some((c) => c.from === 'in:0' && c.to === 'drive:0'));
+});

@@ -166,3 +166,28 @@ test('diagnose: an unwired voice input is fine', () => {
   const g = graph([{ id: 'voc', type: 'hep.vocoder' }], [{ from: 'in:0', to: 'voc:0' }, { from: 'voc:0', to: 'out:0' }, { from: 'voc:1', to: 'out:1' }]);
   assert.deepEqual(E.diagnose(g, catalog), []);
 });
+
+test('components: one per connected chain, with its INs, OUTs and blocks; an unwired end stands alone', () => {
+  const g = E.addEnd(fourCable(), catalog, 'out', [0]);
+  assert.deepEqual(E.components(g, catalog).map((c) => [c.key, c.ins.map((e) => e.id), c.outs.map((e) => e.id), c.nodes]), [
+    ['in:0', ['in:0'], ['out:2'], ['drive']],
+    ['in:1', ['in:1'], ['out:3'], ['delay']],
+    ['out:0', [], ['out:0'], []],
+  ]);
+});
+
+test('components: a split to two OUTs is one chain with both OUTs', () => {
+  const g = graph([{ id: 'split', type: 'hep.split', config: { branches: 2, channels: 1 } }, { id: 'drive', type: 'hep.drive' }], [
+    { from: 'in:0', to: 'split:0' }, { from: 'split:0', to: 'drive:0' }, { from: 'drive:0', to: 'out:0' }, { from: 'split:1', to: 'out:2' },
+  ]);
+  const [c] = E.components(g, catalog);
+  assert.deepEqual([c.ins.map((e) => e.id), c.outs.map((e) => e.id), c.nodes], [['in:0'], ['out:0', 'out:2'], ['split', 'drive']]);
+  assert.equal(E.components(g, catalog).length, 1);
+});
+
+test('components: the sub-graph of a chain keeps only its blocks and cables', () => {
+  const [, second] = E.components(fourCable(), catalog);
+  const sub = E.subgraph(fourCable(), second);
+  assert.deepEqual(sub.nodes.map((n) => n.id), ['delay']);
+  assert.deepEqual(sub.connections.map((c) => c.from + '>' + c.to), ['in:1>delay:0', 'delay:0>out:3']);
+});

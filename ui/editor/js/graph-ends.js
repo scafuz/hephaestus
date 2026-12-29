@@ -175,7 +175,63 @@
     return withEnds(wired, list.map((e) => (e.id === id ? makeEnd(e.kind, ports, true) : e)));
   }
 
-  const api = { FOLD_DB, ends, diagnose, withEnds, addEnd, removeEnd, rebind, freePort, setEndWidth, fail, inUse };
+  /**
+   * Connected chains of the graph, for the view: {key, ins, outs, nodes} with the ends and
+   * block ids each holds, ordered by first IN; chains without an IN (an OUT not wired yet) last.
+   */
+  function components(graph, catalog) {
+    const list = ends(graph, catalog);
+    const parent = new Map();
+    const find = (x) => {
+      if (!parent.has(x)) parent.set(x, x);
+      let r = x;
+      while (parent.get(r) !== r) r = parent.get(r);
+      parent.set(x, r);
+      return r;
+    };
+    const union = (a, b) => parent.set(find(a), find(b));
+    const endOfPort = (kind, port) => list.find((e) => e.kind === kind && e.ports.includes(port));
+    const keyOf = (end) => {
+      const e = G.parseEnd(end);
+      if (e.node === G.IN || e.node === G.OUT) {
+        const owner = endOfPort(e.node === G.IN ? 'in' : 'out', e.port);
+        return owner ? owner.id : e.node + ':' + e.port;
+      }
+      return e.node;
+    };
+    list.forEach((e) => find(e.id));
+    graph.nodes.forEach((n) => find(n.id));
+    graph.connections.forEach((c) => union(keyOf(c.from), keyOf(c.to)));
+    const byRoot = new Map();
+    const group = (x) => {
+      const r = find(x);
+      if (!byRoot.has(r)) byRoot.set(r, { ins: [], outs: [], nodes: [] });
+      return byRoot.get(r);
+    };
+    list.forEach((e) => group(e.id)[e.kind === 'in' ? 'ins' : 'outs'].push(e));
+    graph.nodes.forEach((n) => group(n.id).nodes.push(n.id));
+    const out = [...byRoot.values()].map((c) => Object.assign({ key: (c.ins[0] || c.outs[0] || { id: 'n:' + c.nodes[0] }).id }, c));
+    const rank = (c) => (c.ins.length ? c.ins[0].ports[0] : 1e9);
+    return out.sort((a, b) => rank(a) - rank(b) || (a.outs[0] ? a.outs[0].ports[0] : 1e9) - (b.outs[0] ? b.outs[0].ports[0] : 1e9));
+  }
+
+  /** The graph restricted to one chain of components(): its blocks and the cables touching them or its ports. */
+  function subgraph(graph, chain) {
+    const ids = new Set(chain.nodes);
+    const ports = { in: new Set(chain.ins.flatMap((e) => e.ports)), out: new Set(chain.outs.flatMap((e) => e.ports)) };
+    const inChain = (end) => {
+      const e = G.parseEnd(end);
+      if (e.node === G.IN) return ports.in.has(e.port);
+      if (e.node === G.OUT) return ports.out.has(e.port);
+      return ids.has(e.node);
+    };
+    return Object.assign({}, graph, {
+      nodes: graph.nodes.filter((n) => ids.has(n.id)),
+      connections: graph.connections.filter((c) => inChain(c.from) && inChain(c.to)),
+    });
+  }
+
+  const api = { FOLD_DB, ends, components, subgraph, diagnose, withEnds, addEnd, removeEnd, rebind, freePort, setEndWidth, fail, inUse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraphEnds = api;
 })(typeof window !== 'undefined' ? window : globalThis);
