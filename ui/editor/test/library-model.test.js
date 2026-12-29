@@ -23,7 +23,7 @@ test('every engine category has a library section', () => {
 });
 
 test('sections follow the signal chain', () => {
-  assert.deepEqual(L.SECTIONS.map((s) => s.id), ['drive', 'sim', 'mod', 'time', 'util']);
+  assert.deepEqual(L.SECTIONS.map((s) => s.id), ['io', 'drive', 'sim', 'mod', 'time', 'util']); // IN and OUT first: a chain starts there
 });
 
 test('simulators gather amps, NAM, preamps, cabs and IRs', () => {

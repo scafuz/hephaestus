@@ -10,6 +10,7 @@
 
   /** Sections in display order; `categories` are the engine's. */
   const SECTIONS = Object.freeze([
+    { id: 'io', categories: ['io'] },                             // IN, OUT, SPLIT: the rig's ends and branches (ADR-0007)
     { id: 'drive', categories: ['drive', 'dynamics', 'filter'] }, // gain, dynamics and EQ: tone shaping around the amp
     { id: 'sim', categories: ['amp', 'cab'] },                    // amp, preamp, NAM, cab sim, IR
     { id: 'mod', categories: ['modulation', 'pitch', 'synth'] },

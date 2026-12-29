@@ -11,11 +11,13 @@
   const { el, levelBar, grBar, fmtDb, channelBadge, fixedWidth, dbSamples } = global.HepWidgets;
   const G = global.HepGraph;
   const L = global.HepGraphLayout;
-  const IO = global.HepGraphIo;
+  const Ends = global.HepGraphEnds;
+  const Wire = global.HepGraphWire;
   const SVG = 'http://www.w3.org/2000/svg';
   const I18n = global.HepI18n;
   const DRAG_TYPE = 'text/x-hep-type';   // a library block being dragged
   const NODE_DRAG = 'text/x-hep-node';   // a block of the graph being moved
+  const END_DRAG = 'text/x-hep-end';     // an open end being dragged to an OUT or a socket (io-card.js)
   const MAX_IO_METERS = 4;
   const COL_W = 124 + 44;  // block width + column gap (editor.css)
   const IO_W = 84 + 44;
@@ -52,51 +54,29 @@
     let ioBoxes = []; // { kind, meters: [{port, bar}], db }
     let laneViews = []; // { key, sub, lay } of the drawn lanes
     let cableEls = [];
+    let catalogOf = new Map();
     let grid = null;
     let svg = null;
 
-    const ioId = (kind, laneKey) => kind + '@' + laneKey;
+    const ioId = (endId) => 'end@' + endId;
 
-    /**
-     * The input or output block of a lane: the port names, a picker of the free ports
-     * (a stereo end takes two side by side) and its meters.
-     */
-    const ioBox = (graph, lane, kind, ports, multi) => {
-      const mine = kind === 'in' ? lane.ins : lane.outs;
-      const meters = mine.slice(0, MAX_IO_METERS).map((p) => ({ port: p, bar: levelBar(10, 64, false) }));
-      const db = fixedWidth(el('span', { class: 'mono', style: 'font-size:10px;color:var(--amber);text-align:center', text: '−∞' }), dbSamples());
-      ioBoxes.push({ kind, meters, db });
-      const names = (ports.names && ports.names[kind]) || [];
-      const tag = kind === 'in' ? 'IN ' : 'OUT ';
-      const nameOf = (p) => names[p] || tag + (p + 1);
-      const label = mine.map(nameOf).join(' · ') || tag.trim();
-      const width = Math.max(1, mine.length);
-      const free = new Set(IO.freePorts(graph, kind, ports[kind] || 0, lane.key));
-      const fits = (p) => Array.from({ length: width }, (_, i) => p + i).every((q) => free.has(q));
-      const text = (p) => tag + (width > 1 ? (p + 1) + '-' + (p + width) : String(p + 1));
-      const picker = mine.length && ports[kind] ? el('select', { class: 'lcd io-port', 'aria-label': I18n.t(kind === 'in' ? 'io.inputPort' : 'io.outputPort'),
-        title: I18n.t('io.portTitle'), onchange: (e) => {
-          // Shows the port in use until the engine takes the new graph (a refused move changes nothing).
-          const port = Number(e.target.value);
-          e.target.value = String(mine[0]);
-          actions.onPort(lane.key, kind, port);
-        } },
-        ...Array.from({ length: ports[kind] }, (_, p) => el('option', { value: String(p), text: text(p), disabled: !fits(p) && p !== mine[0] })))
-        : null;
-      if (picker) picker.value = String(mine[0]);
-      // Mono or stereo: stereo takes the next port too, when it is free and on the interface.
-      const canStereo = mine.length > 1 || (mine.length === 1 && mine[0] + 1 < (ports[kind] || 0) && free.has(mine[0] + 1));
-      const widthBtn = (stereo) => el('button', { class: 'mbtn io-w' + (stereo === mine.length > 1 ? ' on' : ''), type: 'button',
-        text: I18n.t(stereo ? 'io.stereo' : 'io.mono'), 'aria-pressed': String(stereo === mine.length > 1),
-        disabled: stereo && !canStereo, title: I18n.t(stereo ? (canStereo ? 'io.stereoTitle' : 'io.stereoBlocked') : 'io.monoTitle'),
-        onclick: () => { if (stereo !== mine.length > 1) actions.onWidth(lane.key, kind, stereo); } });
-      const widthSwitch = mine.length ? el('div', { class: 'io-width', role: 'group', 'aria-label': I18n.t('io.width') }, widthBtn(false), widthBtn(true)) : null;
-      const remove = multi && kind === 'in' ? el('button', { class: 'io-remove', type: 'button', text: '✕', title: I18n.t('io.removeLane'),
-        'aria-label': I18n.t('io.removeLane'), onclick: () => actions.onRemoveLane(lane.key) }) : null;
-      return el('div', { class: 'io-box brushed', 'data-node': ioId(kind, lane.key) }, remove || '',
-        el('span', { class: 'etch pp io-label', text: label, title: label }), picker || '', widthSwitch || '',
-        el('div', { class: 'meters' }, ...meters.map((m) => m.bar.root)), db);
-    };
+    /** IN or OUT card of an end (io-card.js), registered for the meters. */
+    function endCard(graph, catalog, end, io, ends, warn) {
+      const names = (io.names && io.names[end.kind]) || [];
+      const count = io[end.kind] || 0;
+      const used = new Set(ends.filter((e) => e.kind === end.kind && e.id !== end.id).flatMap((e) => e.ports));
+      const free = new Set(Array.from({ length: count }, (_, p) => p).filter((p) => !used.has(p)));
+      const card = global.HepIoCard.create({
+        end, count, names, free, warn,
+        removable: ends.filter((e) => e.kind === end.kind).length > 1,
+        onPort: (port) => actions.onEndPort(end.id, port),
+        onWidth: (stereo) => actions.onEndWidth(end.id, stereo),
+        onRemove: () => actions.onEndRemove(end.id),
+        onConnect: (from) => actions.onConnect(from, G.endOf(G.OUT, end.ports[0])),
+      });
+      ioBoxes.push(card);
+      return card.root;
+    }
 
     /** "SC" on a block with parameters hooked to a sidechain; the title lists them. */
     function sidechainBadge(node, d) {
@@ -108,7 +88,7 @@
         'aria-label': I18n.t('sidechain.blockTitle') });
     }
 
-    function blockEl(node, d, selected, readout, ch) {
+    function blockEl(node, d, selected, readout, ch, graph, warn) {
       const inM = levelBar(6, 46, false);
       const outM = levelBar(6, 46, false);
       const grMeter = d && d.meters.find((m) => m.kind === 'gainReduction');
@@ -142,7 +122,34 @@
       el('span', { class: 'body' },
         el('span', { class: 'meters' }, inM.root, outM.root, gr && gr.root),
         el('span', { class: 'read mono' }, read, cpu)));
+      const sockets = socketsEl(node, d, graph);
+      if (sockets) root.append(sockets);
+      if (warn) {
+        root.classList.add('warn');
+        root.title = warn;
+      }
       return { root, inM, outM, gr, grId: grMeter && grMeter.id, cpu, read };
+    }
+
+    /**
+     * The auxiliary inputs of a block (a vocoder's voice): a socket each, where cables arrive.
+     * An open end or an IN from the library dropped on a free one wires it.
+     */
+    function socketsEl(node, d, graph) {
+      const roles = (d && d.inputRoles) || [];
+      const aux = roles.map((r, i) => (r === 'aux' ? i : -1)).filter((i) => i >= 0);
+      if (!aux.length) return null;
+      return el('span', { class: 'sockets' }, ...aux.map((i) => {
+        const to = G.endOf(node.id, i);
+        const name = (d.inputNames && d.inputNames[i]) || 'In ' + (i + 1);
+        const fed = graph.connections.some((c) => c.to === to);
+        const sock = el('span', { class: 'socket' + (fed ? ' fed' : ''), 'data-node': 'sock@' + to, text: name,
+          title: I18n.t(fed ? 'graph.socketFed' : 'graph.socketTitle', { name }) });
+        if (!fed) {
+          dropTarget(sock, [END_DRAG, DRAG_TYPE], (type, value) => (type === END_DRAG ? actions.onConnect(value, to) : actions.onInsertAtSocket(to, value)));
+        }
+        return sock;
+      }));
     }
 
     /** Placeholder of an empty branch: a drop target for library blocks and moved blocks. */
@@ -211,15 +218,47 @@
       svg.setAttribute('height', String(grid.scrollHeight));
       cableEls = [];
       for (const view of laneViews) {
-        const end = (id, kind) => (id === (kind === 'in' ? G.IN : G.OUT) ? ioId(kind, view.key) : id);
-        for (const c of G.cables(view.sub)) {
-          const a = anchor(end(c.from, 'in'), 'out', c.fromBranch);
-          const b = anchor(end(c.to, 'out'), 'in', c.toBranch);
-          if (!a || !b) continue;
-          const [lane, lanes] = laneOf(graph, c);
-          for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) drawSegment(c, cablePath(p, q, lane, lanes));
+        for (const c of G.cables(view.sub, catalogOf)) {
+          for (const piece of byEnd(c, view.ends)) {
+            const a = anchor(piece.from, 'out', c.fromBranch);
+            const b = c.aux ? anchor('sock@' + piece.edges[0].to, 'in', 0) || anchor(piece.to, 'in', c.toBranch) : anchor(piece.to, 'in', c.toBranch);
+            if (!a || !b) continue;
+            const [lane, lanes] = laneOf(graph, c);
+            for (const [p, q] of segmentsOf(L.route(c, view.lay), a, b, anchor)) drawSegment(piece, cablePath(p, q, lane, lanes));
+          }
+        }
+        for (const o of view.lay.opens.values()) { // a dashed stub from the source to its drop box
+          const e = G.parseEnd(o.from);
+          const src = e.node === G.IN ? ioId(endOfPort(view.ends, 'in', e.port).id) : e.node;
+          const a = anchor(src, 'out', G.branchOf(graph.nodes.find((n) => n.id === e.node), e.port));
+          const b = anchor(o.id, 'in', 0);
+          if (a && b) drawStub(cablePath(a, b, 0, 1));
         }
       }
+    }
+
+    const endOfPort = (ends, kind, port) => ends.find((x) => x.kind === kind && x.ports.includes(port)) || { id: kind + ':' + port };
+
+    /** A cable's edges grouped by the IN and OUT cards they leave from or reach. */
+    function byEnd(c, ends) {
+      const groups = new Map();
+      for (const edge of c.edges) {
+        const f = G.parseEnd(edge.from);
+        const t = G.parseEnd(edge.to);
+        const from = f.node === G.IN ? ioId(endOfPort(ends, 'in', f.port).id) : c.from;
+        const to = t.node === G.OUT ? ioId(endOfPort(ends, 'out', t.port).id) : c.to;
+        const k = from + '>' + to;
+        if (!groups.has(k)) groups.set(k, Object.assign({}, c, { from, to, edges: [] }));
+        groups.get(k).edges.push(edge);
+      }
+      return [...groups.values()];
+    }
+
+    function drawStub(d) {
+      const line = document.createElementNS(SVG, 'path');
+      line.setAttribute('d', d);
+      line.setAttribute('class', 'cable open');
+      svg.append(line);
     }
 
     /**
@@ -256,7 +295,8 @@
       });
       const setDrop = (on) => lines.forEach((l) => l.classList.toggle('drop', on));
       const title = document.createElementNS(SVG, 'title');
-      title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: c.from, to: c.to });
+      const named = (id) => (id.startsWith('end@') ? id.slice(4).toUpperCase().replace(':', ' ') : id);
+      title.textContent = I18n.t(stereo ? 'graph.cableStereo' : 'graph.cableMono', { from: named(c.from), to: named(c.to) });
       hit.append(title);
       hit.ondragover = (e) => {
         const types = e.dataTransfer.types;
@@ -280,18 +320,54 @@
     }
 
     /** The columns of one lane: its blocks, parallel placeholders and passes. */
-    function laneColumns(sub, lay, catalog, graph, selectedId, readoutOf) {
+    function laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf) {
+      const { sub, lay } = view;
       const slotById = new Map([...lay.slots.values()].map((x) => [x.id, x]));
       const passById = new Map([...lay.passes.values()].flatMap((p) => p.ids.map((id) => [id, p])));
       return lay.columns.map((ids) => el('div', { class: 'graph-col' }, ...ids.map((id) => {
         if (slotById.has(id)) return slotEl(slotById.get(id));
+        if (lay.opens.has(id)) return openEl(lay.opens.get(id));
         if (passById.has(id)) return el('div', { class: 'branch-pass' + (passById.get(id).small ? ' small' : ''), 'data-node': id, 'aria-hidden': 'true' });
         const node = sub.nodes.find((n) => n.id === id);
         const d = catalog.get(node.type);
-        const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id));
+        const b = blockEl(node, d, id === selectedId, readoutOf(node, d), G.channelMode(graph, catalog, id), graph, warnOf(id));
         blocks.set(id, b);
         return b.root;
       })));
+    }
+
+    /** Accepts a drag of `types` on `root`, marking it while it hovers. */
+    function dropTarget(root, types, onDrop) {
+      root.ondragover = (e) => {
+        if (!types.some((x) => e.dataTransfer.types.includes(x))) return;
+        e.preventDefault();
+        root.classList.add('drop');
+      };
+      root.ondragleave = () => root.classList.remove('drop');
+      root.ondrop = (e) => {
+        root.classList.remove('drop');
+        host.classList.remove('moving');
+        const type = types.find((x) => e.dataTransfer.types.includes(x));
+        if (!type) return;
+        e.preventDefault();
+        onDrop(type, e.dataTransfer.getData(type));
+      };
+    }
+
+    /**
+     * An open end (graph-wire.js): drop a library block or an OUT here to carry the chain on;
+     * drag it onto an OUT card or a socket to wire it there.
+     */
+    function openEl(open) {
+      const root = el('div', { class: 'open-end', 'data-node': open.id, draggable: 'true', tabindex: '0',
+        title: I18n.t('graph.openEndTitle'), 'aria-label': I18n.t('graph.openEndTitle'),
+        ondragstart: (e) => {
+          e.dataTransfer.setData(END_DRAG, open.from);
+          e.dataTransfer.effectAllowed = 'link';
+        } },
+      el('span', { class: 'etch', text: '+' }), el('span', { class: 'sub', text: I18n.t('graph.openEnd') }));
+      dropTarget(root, [DRAG_TYPE], (type, value) => actions.onInsert(open.key, value));
+      return root;
     }
 
     /**
@@ -302,29 +378,46 @@
     function render(graph, catalog, setup, selectedId, readoutOf, ports) {
       blocks = new Map();
       ioBoxes = [];
-      const found = IO.lanes(graph);
-      const lanes = found.length ? found : [{ key: 'in0', ins: [], outs: [], nodes: [] }];
+      catalogOf = catalog;
       const io = ports || { in: 0, out: 0, names: {} };
+      const ends = Ends.ends(graph, catalog);
+      const chains = Ends.components(graph, catalog);
+      const opens = Wire.openEnds(graph, catalog);
+      const findings = Ends.diagnose(graph, catalog);
+      const warnOf = (at) => findings.filter((f) => f.at === at).map((f) => I18n.t(f.i18n, f.vars)).join('\n') || null;
       const width = Math.max(2 * COL_W, host.clientWidth - 32);
       lastPerRowWidth = width;
-      laneViews = lanes.map((lane) => {
-        const sub = found.length ? IO.subgraph(graph, lane) : graph;
-        return { key: lane.key, lane, sub, lay: L.placeholders(sub) };
+      const owns = (chain, from) => {
+        const e = G.parseEnd(from);
+        return e.node === G.IN ? chain.ins.some((x) => x.ports.includes(e.port)) : chain.nodes.includes(e.node);
+      };
+      laneViews = chains.map((chain) => {
+        const sub = Ends.subgraph(graph, chain);
+        return { key: chain.key, chain, ends: chain.ins.concat(chain.outs), sub, lay: L.placeholders(sub, opens.filter((o) => owns(chain, o.from))) };
       });
+      const column = (list) => el('div', { class: 'graph-col' }, ...list.map((e) => endCard(graph, catalog, e, io, ends, warnOf(e.id))));
       const rows = laneViews.flatMap((view, i) => {
         const items = [
-          { el: el('div', { class: 'graph-col' }, ioBox(graph, view.lane, 'in', io, lanes.length > 1)), w: IO_W },
-          ...laneColumns(view.sub, view.lay, catalog, graph, selectedId, readoutOf).map((c) => ({ el: c, w: COL_W })),
-          { el: el('div', { class: 'graph-col' }, ioBox(graph, view.lane, 'out', io, lanes.length > 1)), w: IO_W },
+          ...(view.chain.ins.length ? [{ el: column(view.chain.ins), w: IO_W }] : []),
+          ...laneColumns(view, catalog, graph, selectedId, readoutOf, warnOf).map((c) => ({ el: c, w: COL_W })),
+          ...(view.chain.outs.length ? [{ el: column(view.chain.outs), w: IO_W }] : []),
         ];
         return chunkRows(items, width).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : '') }, ...r));
       });
       svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('class', 'cables');
-      grid = el('div', { class: 'graph-grid' }, ...rows, svg);
-      host.replaceChildren(grid);
+      grid = el('div', { class: 'graph-grid' }, ...(rows.length ? rows : [el('div', { class: 'graph-empty sub', text: I18n.t('graph.empty') })]), svg);
+      host.replaceChildren(warningsEl(findings), grid);
       requestAnimationFrame(() => drawCables(graph));
-      return { nodeCount: graph.nodes.length, lanes: found };
+      return { nodeCount: graph.nodes.length, chains, findings };
+    }
+
+    /** Errors and warnings of the graph (graph-diagnose.js), above it; notes stay on their cards. */
+    function warningsEl(findings) {
+      const shown = findings.filter((f) => f.level !== 'info');
+      if (!shown.length) return el('div', { class: 'graph-warnings', hidden: true });
+      return el('ul', { class: 'graph-warnings', role: 'status' },
+        ...shown.map((f) => el('li', { class: f.level, text: I18n.t(f.i18n, f.vars) })));
     }
 
     /** Telemetry update, in place. */
@@ -374,5 +467,5 @@
     };
   }
 
-  global.HepGraphView = { create, DRAG_TYPE, NODE_DRAG };
+  global.HepGraphView = { create, DRAG_TYPE, NODE_DRAG, END_DRAG };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,31 @@
+/* IN / OUT cards, open ends, sockets and graph warnings (ADR-0007). */
+.io-box .io-head { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; }
+.io-box .io-remove { all: unset; position: static; cursor: pointer; display: grid; place-items: center; width: 16px; height: 16px; color: var(--dim); }
+.io-box .io-remove .ico { stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; }
+.io-box .io-remove:hover, .io-box .io-remove:focus-visible { color: var(--red); }
+.io-box .io-w .ico { stroke: currentColor; stroke-width: 2; fill: none; }
+.io-box .io-db { font-size: 10px; color: var(--amber); text-align: center; }
+.io-box.drop { box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(255,176,32,.45); }
+.io-box.warn, .block.warn { box-shadow: 0 0 0 1px #c9822a, inset 0 0 0 1px rgba(201,130,42,.35); }
+.block.warn.sel { box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(255,176,32,.45); }
+
+.open-end { width: 124px; height: 56px; padding: 8px; border-radius: 8px; border: 1px dashed #5b4a2a; display: flex; flex-direction: column;
+  justify-content: center; gap: 2px; color: var(--dim); cursor: grab; box-sizing: border-box; }
+.open-end .etch { font-size: 14px; color: var(--amber); line-height: 1; }
+.open-end .sub { font-size: 10px; }
+.open-end.drop, .open-end:focus-visible { border-color: var(--amber); color: var(--amber); outline: none; }
+.cables path.cable.open { stroke-dasharray: 4 4; stroke-width: 2; opacity: .7; filter: none; }
+
+.block .sockets { position: absolute; left: -6px; bottom: 6px; display: flex; flex-direction: column; gap: 3px; }
+.block { position: relative; }
+.block .socket { font: 600 8px 'Chakra Petch', sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 2px 5px;
+  border-radius: 3px; background: #0d0e10; color: var(--dim); border: 1px dashed #5b4a2a; }
+.block .socket.fed { border-style: solid; border-color: var(--amber); color: var(--amber); }
+.block .socket.drop { background: var(--amber); color: #1a1205; }
+
+.graph-warnings { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.graph-warnings[hidden] { display: none; }
+.graph-warnings li { font-size: 11px; padding: 4px 8px; border-radius: 4px; background: rgba(201,130,42,.12); color: #e0a95a; border: 1px solid rgba(201,130,42,.4); }
+.graph-warnings li.error { background: rgba(220,70,60,.14); color: #ff8a7a; border-color: rgba(220,70,60,.5); }
+.graph-empty { padding: 30px; text-align: center; }
+.io-box .io-head .io-label { flex: 1 1 auto; min-width: 0; max-width: none; text-align: left; }

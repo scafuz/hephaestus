@@ -1,5 +1,6 @@
 /*
  * Layout placeholders for the graph view. Pure, never mutates its input.
+ * - open: an open end (a block or IN feeding nothing, a free split branch) gets a box to drop on;
  * - slot: an empty branch (split → mix directly) gets a box to drop blocks on;
  * - pass: a cable that skips columns (a branch shorter than its neighbours)
  *   runs through invisible passes, one per skipped column, so it stays on its
@@ -12,6 +13,7 @@
   const G = typeof module !== 'undefined' && module.exports ? require('./graph-model.js') : global.HepGraph;
   const SLOT_SEP = '~'; // "<split>~<branch>"
   const PASS_SEP = '^'; // "<from>^<to>^<k>"
+  const OPEN_SEP = '~'; // "open~<end>": a drop box at an open end (graph-wire.js openEnds)
   const pairKey = (from, to) => from + '>' + to;
   const isSplit = (graph, id) => graph.nodes.some((n) => n.id === id && n.type === G.SPLIT);
 
@@ -34,6 +36,15 @@
     return Object.assign({}, graph, {
       nodes: graph.nodes.concat([...slots.values()].map((s) => ({ id: s.id, type: 'slot' }))),
       connections: graph.connections.concat(extra),
+    });
+  }
+
+  /** Open ends as nodes fed by their source (an IN's open end lands in the first column). */
+  function withOpens(graph, opens) {
+    if (!opens.size) return graph;
+    return Object.assign({}, graph, {
+      nodes: graph.nodes.concat([...opens.values()].map((o) => ({ id: o.id, type: 'open' }))),
+      connections: graph.connections.concat([...opens.values()].map((o) => ({ from: o.from, to: G.endOf(o.id, 0) }))),
     });
   }
 
@@ -89,16 +100,17 @@
   /**
    * @returns {{layoutGraph: object, columns: string[][], slots: Map<string, object>, passes: Map<string, {ids: string[], small: boolean}>}}
    */
-  function placeholders(graph) {
+  function placeholders(graph, openEnds) {
+    const opens = new Map((openEnds || []).map((o) => ['open' + OPEN_SEP + o.from, { id: 'open' + OPEN_SEP + o.from, key: o.key, from: o.from, stereo: !!o.stereo }]));
     const slots = slotsOf(graph);
-    const slotted = withSlots(graph, slots);
+    const slotted = withOpens(withSlots(graph, slots), opens);
     const passes = passesOf(slotted, new Set([...slots.values()].map((s) => s.id)));
     const layoutGraph = withPasses(slotted, passes);
     const columns = G.layout(layoutGraph).columns.map((ids) => ids
       .map((id, i) => ({ id, i, rank: branchRank(layoutGraph, id) }))
       .sort((x, y) => x.rank - y.rank || x.i - y.i)
       .map((x) => x.id));
-    return { layoutGraph, columns, slots, passes };
+    return { layoutGraph, columns, slots, passes, opens };
   }
 
   /** Waypoints of a cable, ends included: its slot (drawn around) and passes (drawn through). */
@@ -111,7 +123,7 @@
     return start.concat(mid, [{ id: cable.to }]);
   }
 
-  const api = { SLOT_SEP, PASS_SEP, placeholders, route, branchRank };
+  const api = { SLOT_SEP, PASS_SEP, OPEN_SEP, placeholders, route, branchRank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.HepGraphLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);

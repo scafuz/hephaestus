@@ -70,3 +70,19 @@ test('placeholders never change the graph', () => {
   L.placeholders(g);
   assert.equal(JSON.stringify(g), before);
 });
+
+test('an open end gets a drop box in the column after its source', () => {
+  const g = { version: 1, io: { inputs: 2, outputs: 2 },
+    nodes: [{ id: 'gate', type: 'hep.gate' }, { id: 'split', type: 'hep.split', config: { branches: 2, channels: 1 } }],
+    connections: [{ from: 'in:0', to: 'gate:0' }, { from: 'gate:0', to: 'split:0' }, { from: 'split:0', to: 'out:0' }] };
+  const lay = L.placeholders(g, [{ key: 'open:split:1', from: 'split:1' }, { key: 'open:in:1', from: 'in:1' }]);
+  assert.deepEqual(lay.columns, [['gate', 'open~in:1'], ['split'], ['open~split:1']]);
+  assert.deepEqual([...lay.opens.values()].map((o) => [o.id, o.key, o.from]),
+    [['open~split:1', 'open:split:1', 'split:1'], ['open~in:1', 'open:in:1', 'in:1']]);
+});
+
+test('without open ends the layout is unchanged', () => {
+  const g = { version: 1, io: { inputs: 1, outputs: 1 }, nodes: [{ id: 'a', type: 'x' }], connections: [{ from: 'in:0', to: 'a:0' }, { from: 'a:0', to: 'out:0' }] };
+  assert.deepEqual(L.placeholders(g).columns, [['a']]);
+  assert.equal(L.placeholders(g).opens.size, 0);
+});

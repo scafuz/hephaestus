@@ -120,20 +120,26 @@
   const Par = window.HepGraphParallel;
   const PARALLEL = 'hep:parallel'; // library pseudo-type: a split + mix pair
 
+  /** A library block on a cable ("<key>") or an open end ("open:<end>"): the edit, or null. */
+  function insertBlock(g, key, type) {
+    if (!key) {
+      toast(t('toast.noCable'));
+      return null;
+    }
+    if (type === PARALLEL) {
+      if (key.startsWith('open:')) return toast(t('io.splitOnCable')), null;
+      const doc = Par.insertParallel(g, catalog(), key, 2);
+      return { doc, select: doc.nodes.find((n) => n.type === G.SPLIT && !g.nodes.some((x) => x.id === n.id)).id };
+    }
+    const id = G.uniqueId(g, baseId(type));
+    return { doc: window.HepGraphWire.insertAt(g, catalog(), key, type, id), select: id };
+  }
+
   function insert(cableKeyOf, type) {
-    enqueue((g) => {
-      const key = typeof cableKeyOf === 'function' ? cableKeyOf(g) : cableKeyOf;
-      if (!key) {
-        toast(t('toast.noCable'));
-        return null;
-      }
-      if (type === PARALLEL) {
-        const doc = Par.insertParallel(g, catalog(), key, 2);
-        return { doc, select: doc.nodes.find((n) => n.type === G.SPLIT && !g.nodes.some((x) => x.id === n.id)).id };
-      }
-      const id = G.uniqueId(g, baseId(type));
-      return { doc: G.insertNode(g, catalog(), key, type, id), select: id };
-    });
+    if (rigIo.PSEUDO.has(type)) {
+      return typeof cableKeyOf === 'function' ? rigIo.click(type) : rigIo.insert(cableKeyOf, type);
+    }
+    enqueue((g) => insertBlock(g, typeof cableKeyOf === 'function' ? cableKeyOf(g) : cableKeyOf, type));
   }
 
   function move(key, id) {
@@ -157,9 +163,8 @@
     return doc;
   });
 
-  // --- paths: input block → blocks → output block (graph-io.js); every port once ---------
-  const IO = window.HepGraphIo;
-  /** Ports the interface offers and their names: what the input and output blocks pick from. */
+  // --- inputs, outputs and free wiring (ADR-0007: graph-ends.js, graph-wire.js) ----------
+  /** Ports the interface offers and their names: what the IN and OUT cards pick from. */
   function interfacePorts(g) {
     const setup = client.state.setup || {};
     const sim = client.state.hello && client.state.hello.mode === 'sim';
@@ -168,24 +173,9 @@
     return { in: count(setup.deviceInputs, g.io.inputs), out: count(setup.deviceOutputs, g.io.outputs),
       names: { in: names(setup.inputPorts), out: names(setup.outputPorts) } };
   }
-  const setWidth = (lane, kind, stereo) =>
-    enqueue((g) => ({ doc: IO.setWidth(g, catalog(), lane, kind, stereo, interfacePorts(g)[kind]), select: selected }));
-  const movePort = (lane, kind, port) => enqueue((g) => ({ doc: IO.movePort(g, lane, kind, port), select: selected }));
-  const removeLane = (lane) => enqueue((g) => {
-    if (IO.lanes(g).length < 2) return null; // the last path stays
-    const doc = IO.removeLane(g, lane);
-    if (!doc.nodes.some((n) => n.id === selected)) selected = null;
-    return { doc, select: selected };
-  });
-  const addLane = () => enqueue((g) => {
-    const ports = interfacePorts(g);
-    const free = IO.firstFree(g, ports.in, ports.out);
-    if (!free) {
-      toast(t('io.noFreePorts'));
-      return null;
-    }
-    toast(t('io.laneAdded', { input: free.input + 1, output: free.output + 1 }));
-    return { doc: IO.addLane(g, free.input, free.output), select: selected };
+  const rigIo = window.HepRigIoActions.create({
+    enqueue, catalog, ports: interfacePorts, selected: () => selected, toast, t,
+    insertBlock: (g, target, type) => insertBlock(g, target, type),
   });
 
   function load(doc) {
@@ -200,9 +190,11 @@
     onRemove: remove,
     onOpen: (id) => openEditor(id),
     onBypass: (id) => toggleBypass(id),
-    onPort: (lane, kind, port) => movePort(lane, kind, port),
-    onWidth: (lane, kind, stereo) => setWidth(lane, kind, stereo),
-    onRemoveLane: (lane) => removeLane(lane),
+    onEndPort: (id, port) => rigIo.rebind(id, port),
+    onEndWidth: (id, stereo) => rigIo.setWidth(id, stereo),
+    onEndRemove: (id) => rigIo.remove(id),
+    onConnect: (from, to) => rigIo.connect(from, to),
+    onInsertAtSocket: (to, type) => rigIo.inToSocket(to, type),
   });
 
   function toggleBypass(id) {
@@ -398,9 +390,13 @@
     const offerParallel = types.has(G.SPLIT) && types.has(G.MIX)
       && matches([t('library.parallel'), t('library.parallelTitle'), sectionName('util'), 'parallel split mix']);
     const parallel = offerParallel ? [{ type: PARALLEL, category: 'routing', name: t('library.parallel'), description: t('library.parallelTitle'), parallel: true }] : [];
+    // IN, OUT and SPLIT: the rig's ends and a split whose branches end anywhere (ADR-0007).
+    const ioTile = (type, key) => ({ type, category: 'io', name: t('library.io.' + key), description: t('library.io.' + key + 'Title'), parallel: true });
+    const io = [ioTile(rigIo.IN, 'in'), ioTile(rigIo.OUT, 'out'), ...(types.has(G.SPLIT) ? [ioTile(rigIo.SPLIT, 'split')] : [])]
+      .filter((d) => matches([d.name, d.description, sectionName('io')]));
     // Parallel first in its section, then by name.
     const byName = (a, b) => (b.parallel ? 1 : 0) - (a.parallel ? 1 : 0) || a.name.localeCompare(b.name, I18n.lang());
-    const items = L.group([...parallel, ...blocks], byName).flatMap((g) => [
+    const items = L.group([...io, ...parallel, ...blocks], byName).flatMap((g) => [
       el('div', { class: 'lib-cat etch', text: sectionName(g.id) }),
       ...g.items.map((d) => libTile(d.parallel
         ? { type: d.type, name: d.name, title: d.description, parallel: true }
@@ -489,7 +485,6 @@
   $('lib-search').oninput = renderLibrary;
   $('lib-toggle').onclick = () => setLibraryCollapsed(!$('library').classList.contains('collapsed'));
   setLibraryCollapsed(savedLibraryCollapsed());
-  $('btn-lane').onclick = addLane;
   $('btn-reset').onclick = () => client.resetPeaks().catch((e) => toast(describeError(e)));
   // Header menu (gear): audio, MIDI, files, open, export, language; closes on any choice or outside click.
   const menu = $('header-menu');
