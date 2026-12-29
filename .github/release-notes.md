@@ -1,5 +1,11 @@
 **Alpha build — for testing, not for the stage yet.**
 
+### New in this alpha
+- **A new RIG screen**: the graph takes the whole width; a click on a block opens its full editor; block cards show the preset's name; tempo and TAP sit in the main display.
+- **IN, OUT, SPLIT and MIX blocks**, dragged from the library: route several interface inputs and outputs, split to separate outputs (reamping), or bring another input into a chain with a MIX.
+- **Vocoder**: a channel vocoder whose second input (the voice) is picked right in its editor, with factory presets.
+- Cables that wrap to the next row keep their own tracks, and the engine's warnings on a graph show above it.
+
 ### Install
 Two apps, one download each: **Hephaestus** (RIG, the multi-effect) and **Hephaestus LIVE** (the mixing console).
 - **macOS** (Apple Silicon and Intel, macOS 13 or later): download the `.dmg` below, open it and drag the app into **Applications**.
