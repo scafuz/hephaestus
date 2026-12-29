@@ -63,14 +63,15 @@
         stereoTitle: 'Two ports side by side (left, right), e.g. to and from a stereo outboard unit',
         stereoBlocked: 'Stereo needs the next port free on the interface',
         errors: {
-          inputInUse: 'Input {n} is used by another path',
-          outputInUse: 'Output {n} is used by another path',
+          inputInUse: 'Input {n} already belongs to another IN',
+          outputInUse: 'Output {n} already belongs to another OUT',
+          badPorts: 'An IN or OUT takes one port, or two side by side',
           noInput: 'The interface has no input {n}',
           noOutput: 'The interface has no output {n}',
           outputFirst: 'Make the output stereo first: this path has no blocks to carry two sides',
           monoOnly: 'The first block ({block}) is mono only: it cannot take a stereo input',
           noPath: 'That path is no longer there',
-          noEnd: 'This path has no input or output to change',
+          noEnd: 'That IN or OUT is no longer there',
         },
       },
       rigbar: {
@@ -223,6 +224,14 @@
         cableStereo: '{from} → {to} · stereo (L + R) · drop a block here',
         noInputs: '{name} has no inputs: it cannot go on a cable',
         noOutputs: '{name} has no outputs: it cannot go on a cable',
+        warn: {
+          loop: '{block} feeds itself back: the engine refuses a loop',
+          danglingBranch: '{block} leads nowhere: end it on an OUT or a mix',
+          unfedBlock: 'Nothing feeds {block}',
+          unusedIn: 'IN {n} feeds nothing',
+          silentOut: 'Nothing reaches OUT {n}',
+          foldToMono: 'OUT {n} is mono: left and right are summed (−6 dB each)',
+        },
       },
       ports: {
         title: 'Input and output levels',

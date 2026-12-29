@@ -62,14 +62,15 @@
         stereoTitle: 'Due porte vicine (sinistra, destra), per esempio verso e da un’outboard stereo',
         stereoBlocked: 'Per lo stereo serve la porta successiva libera sull’interfaccia',
         errors: {
-          inputInUse: 'L’ingresso {n} è usato da un altro percorso',
-          outputInUse: 'L’uscita {n} è usata da un altro percorso',
+          inputInUse: 'L’ingresso {n} appartiene già a un altro IN',
+          outputInUse: 'L’uscita {n} appartiene già a un altro OUT',
+          badPorts: 'Un IN o un OUT prende una porta, o due vicine',
           noInput: 'L’interfaccia non ha l’ingresso {n}',
           noOutput: 'L’interfaccia non ha l’uscita {n}',
           outputFirst: 'Prima rendi stereo l’uscita: questo percorso non ha blocchi che portino due lati',
           monoOnly: 'Il primo blocco ({block}) è solo mono: non può prendere un ingresso stereo',
           noPath: 'Quel percorso non c’è più',
-          noEnd: 'Questo percorso non ha ingressi o uscite da cambiare',
+          noEnd: 'Quell’IN o OUT non c’è più',
         },
       },
       rigbar: {
@@ -222,6 +223,14 @@
         cableStereo: '{from} → {to} · stereo (L + R) · trascina qui un blocco',
         noInputs: '{name} non ha ingressi: non si inserisce su un cavo',
         noOutputs: '{name} non ha uscite: non si inserisce su un cavo',
+        warn: {
+          loop: '{block} rientra su se stesso: il motore non accetta anelli',
+          danglingBranch: '{block} non porta da nessuna parte: chiudilo su un OUT o su un mix',
+          unfedBlock: 'Niente alimenta {block}',
+          unusedIn: 'L’IN {n} non alimenta nulla',
+          silentOut: 'Non arriva nulla all’OUT {n}',
+          foldToMono: 'L’OUT {n} è mono: sinistro e destro vengono sommati (−6 dB ciascuno)',
+        },
       },
       ports: {
         title: 'Livelli di ingressi e uscite',
