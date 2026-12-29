@@ -224,6 +224,11 @@
         cableStereo: '{from} → {to} · stereo (L + R) · drop a block here',
         noInputs: '{name} has no inputs: it cannot go on a cable',
         noOutputs: '{name} has no outputs: it cannot go on a cable',
+        errors: {
+          loop: '{block} already feeds this chain: that would be a loop',
+          outputFed: 'Output {n} is already fed: join the branches in a mix first',
+          inputFed: 'That input of {block} is already wired',
+        },
         warn: {
           loop: '{block} feeds itself back: the engine refuses a loop',
           danglingBranch: '{block} leads nowhere: end it on an OUT or a mix',

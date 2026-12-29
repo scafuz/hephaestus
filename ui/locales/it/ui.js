@@ -223,6 +223,11 @@
         cableStereo: '{from} → {to} · stereo (L + R) · trascina qui un blocco',
         noInputs: '{name} non ha ingressi: non si inserisce su un cavo',
         noOutputs: '{name} non ha uscite: non si inserisce su un cavo',
+        errors: {
+          loop: '{block} alimenta già questa catena: sarebbe un anello',
+          outputFed: 'L’uscita {n} è già alimentata: unisci prima i rami in un mix',
+          inputFed: 'Quell’ingresso di {block} è già collegato',
+        },
         warn: {
           loop: '{block} rientra su se stesso: il motore non accetta anelli',
           danglingBranch: '{block} non porta da nessuna parte: chiudilo su un OUT o su un mix',

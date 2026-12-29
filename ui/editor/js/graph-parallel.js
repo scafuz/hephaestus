@@ -43,7 +43,8 @@
     const node = nodeOf(graph, id);
     if (!G.isRouting(node)) throw new Error(id + ' is not a split or mix');
     const other = G.pairOf(graph, id);
-    if (!other) throw new Error('no matching ' + (node.type === SPLIT ? 'mix' : 'split') + ' for ' + id);
+    if (!other && node.type === SPLIT) return [id, null]; // its branches end on OUTs (ADR-0007)
+    if (!other) throw new Error('no matching split for ' + id);
     return node.type === SPLIT ? [id, other] : [other, id];
   }
 
@@ -52,6 +53,9 @@
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     if (n >= MAX_BRANCHES) throw fail(`at most ${MAX_BRANCHES} branches`, 'graph.maxBranches', { max: MAX_BRANCHES });
+    if (!mixId) { // a new open branch: the player drops blocks on it and ends it on an OUT
+      return Object.assign({}, graph, { nodes: graph.nodes.map((x) => (x.id === splitId ? withConfig(x, { branches: n + 1 }) : x)) });
+    }
     const sCh = G.routeChannels(split);
     const mCh = G.routeChannels(nodeOf(graph, mixId)); // a mono split can feed a stereo mix (a branch turned stereo)
     const added = [];
@@ -101,6 +105,7 @@
   /** Deletes branch `b` with its blocks; with two branches the parallel dissolves into the remaining one. */
   function removeBranch(graph, catalog, id, b) {
     const [splitId, mixId] = endsOf(graph, id);
+    if (!mixId) return removeOpenBranch(graph, catalog, splitId, b);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     const sCh = G.routeChannels(split);
@@ -125,12 +130,47 @@
     return n - 1 < 2 ? dissolve(narrowed, catalog, splitId) : narrowed;
   }
 
+  /** Branch `b` of a split with no mix goes, with its blocks and its cables to OUTs. */
+  function removeOpenBranch(graph, catalog, splitId, b) {
+    const split = nodeOf(graph, splitId);
+    const n = G.branchCount(split);
+    const ch = G.routeChannels(split);
+    if (b < 0 || b >= n) throw new Error('no branch ' + b);
+    const gone = branchNodes(graph, splitId, null, b);
+    const own = (end) => {
+      const e = parseEnd(end);
+      return e.node === splitId && Math.floor(e.port / ch) === b;
+    };
+    const kept = graph.connections.filter((c) => !gone.has(parseEnd(c.from).node) && !gone.has(parseEnd(c.to).node) && !own(c.from));
+    const next = Object.assign({}, graph, {
+      nodes: graph.nodes.filter((x) => !gone.has(x.id)).map((x) => (x.id === splitId ? withConfig(x, { branches: n - 1 }) : x)),
+      connections: kept.map((c) => ({ from: shiftEnd(c.from, splitId, b, ch), to: c.to })),
+    });
+    return n - 1 < 2 ? dissolveOpen(next, catalog, splitId) : next;
+  }
+
+  /** A split with no mix goes: branch 1 stays in series, the other branches lose their feed. */
+  function dissolveOpen(graph, catalog, splitId) {
+    const ch = G.routeChannels(nodeOf(graph, splitId));
+    const sources = [...Array(ch).keys()].map((c) => graph.connections.filter((x) => x.to === endOf(splitId, c)).map((x) => x.from));
+    const heads = [...Array(ch).keys()].map((c) => graph.connections.filter((x) => x.from === endOf(splitId, c)).map((x) => x.to));
+    const added = [];
+    heads.forEach((list, c) => list.forEach((head) => sources[Math.min(c, sources.length - 1)].forEach((src) => added.push({ from: src, to: head }))));
+    const touches = (c) => parseEnd(c.from).node === splitId || parseEnd(c.to).node === splitId;
+    const series = Object.assign({}, graph, {
+      nodes: graph.nodes.filter((x) => x.id !== splitId),
+      connections: G.dedupe(graph.connections.filter((c) => !touches(c)).concat(added)),
+    });
+    return carryStereo(series, catalog);
+  }
+
   /**
    * Removes split and mix and keeps every block: the branches play one after
    * the other (branch 1, then 2, …); empty branches vanish.
    */
   function dissolve(graph, catalog, id) {
     const [splitId, mixId] = endsOf(graph, id);
+    if (!mixId) return dissolveOpen(graph, catalog, splitId);
     const split = nodeOf(graph, splitId);
     const n = G.branchCount(split);
     const sCh = G.routeChannels(split);

@@ -239,6 +239,15 @@
     };
   }
 
+  /** A mono split with no mix becomes stereo: branch output b moves to 2b (its right side, 2b+1, carries on later). */
+  function stereoSplit(nodes, connections, splitId) {
+    const moved = connections.map((c) => {
+      const f = parseEnd(c.from);
+      return f.node === splitId ? { from: endOf(splitId, f.port * 2), to: c.to } : c;
+    });
+    return { nodes: nodes.map((n) => (n.id === splitId ? withConfig(n, { channels: 2 }) : n)), connections: moved };
+  }
+
   /** Inverse of stereoMix: keeps the left input of each pair, at port b. */
   function monoMix(nodes, connections, mixId) {
     const kept = connections.filter((c) => {
@@ -349,7 +358,13 @@
         if (t.node === 'in' || t.port !== 0) continue;
         if (target && target.type === SPLIT) {
           const mixId = pairOf(Object.assign({}, graph, { nodes, connections }), t.node);
-          if (!mixId || routeChannels(target) === 2) continue;
+          if (routeChannels(target) === 2) continue;
+          if (!mixId) { // a split whose branches end on OUTs: each branch carries stereo on by itself
+            ({ nodes, connections } = stereoSplit(nodes, connections, t.node));
+            connections = connections.concat([{ from: right, to: endOf(t.node, 1) }]);
+            for (let b = 0; b < branchCount(target); b++) queue.push({ left: endOf(t.node, 2 * b), right: endOf(t.node, 2 * b + 1) });
+            continue;
+          }
           ({ nodes, connections } = stereoParallel(nodes, connections, t.node, mixId));
           connections = connections.concat([{ from: right, to: endOf(t.node, 1) }]);
           for (let b = 0; b < branchCount(target); b++) queue.push({ left: endOf(t.node, 2 * b), right: endOf(t.node, 2 * b + 1) });
