@@ -239,6 +239,12 @@
     loaded: (rig) => rigBar.fromLibrary(rig) });
   const rigBar = window.HepRigBar.create({ client, catalog, graph: graphDoc, load: (doc) => load(doc), openLibrary: () => rigs.open(), toast, describeError });
   $('rig-nav-host').replaceWith(rigBar.nav);
+  { // One main display: the rig's name, then its tempo and TAP (canvas Main).
+    const name = rigBar.nav.querySelector('.rig-lcd');
+    const display = el('div', { class: 'lcd rig-display' });
+    name.replaceWith(display);
+    display.append(name, $('tempo'));
+  }
   $('header-buttons').append(...rigBar.buttons);
   const audio = window.HepAudioPanel.create({ client, toast, describeError });
   const midiPanel = window.HepMidiPanel.create({ client, graph: graphDoc, catalog, toast, describeError });

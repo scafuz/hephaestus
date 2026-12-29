@@ -35,10 +35,21 @@
 .block .name .id { flex: 1 1 auto; }
 .block .kind { display: block; min-height: 13px; }
 
-/* Tempo and TAP sit in the header, beside the rig's name (canvas Main). */
-.rig-header .header-tempo .tempo { padding: 4px 6px 4px 10px; }
-.rig-header .header-tempo .tempo .tempo-val { font-size: 20px; line-height: 22px; }
-.rig-header .header-tempo .tempo .tap { height: 40px; width: 56px; }
+/* Tempo and TAP sit inside the main display, after the rig's name (canvas Main). */
+.rig-display { flex: 1 1 auto; min-width: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 0; box-sizing: border-box; }
+.rig-display .rig-lcd { background: none; box-shadow: none; border: 0; flex: 1 1 auto; }
+.rig-display .header-tempo { flex: none; display: flex; align-items: center; border-left: 1px solid #23201a; padding-left: 10px; height: 34px; }
+.rig-display .tempo { background: none; box-shadow: none; border: 0; padding: 0; gap: 8px; height: 34px; }
+.rig-display .tempo .tempo-src { display: none; }
+.rig-display .tempo .tempo-val { font-size: 17px; line-height: 20px; }
+.rig-display .tempo .beat { width: 7px; height: 7px; }
+.rig-display .tempo .nudge { gap: 2px; }
+.rig-display .tempo .nudge .mbtn { width: 24px; height: 15px; min-height: 0; font-size: 10px; }
+.rig-display .tempo .tap { width: 48px; height: 32px; min-height: 0; font-size: 12px; }
+.rig-nav { flex: 0 1 620px; }
 .graph-head .mbtn.icon { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
-.rig-header .header-tempo .tempo .nudge .mbtn { height: 17px; }
 @media (max-width: 1560px) { .rig-header .brand-text { display: none; } }
+
+/* Rows keep the main line straight: columns start at the top, extra cards stack below. */
+.graph-row { align-items: flex-start; }
+.graph-row .open-end { margin-top: 34px; } /* (124 − 56) / 2: on the blocks' midline */

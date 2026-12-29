@@ -21,6 +21,7 @@
   const MAX_IO_METERS = 4;
   const COL_W = 124 + 44;  // block width + column gap (editor.css)
   const IO_W = 84 + 44;
+  const MID_Y = 124 / 2;   // the blocks' midline: cables leave IN / OUT cards there, so the main line stays straight
   const ROW_GAP = 34;      // .graph-grid row gap (editor.css)
   const RETURN_INSET = 14;
   const STEREO_GAP = 2.5;  // px between the centre of a stereo cable and each of its two lines
@@ -30,7 +31,7 @@
    * Splits column elements into rows that fit `width` (at least two per row). A column marked
    * `keep` (an IN feeding the next one) moves to the new row with the column it feeds.
    */
-  function chunkRows(items, width) {
+  function chunkRows(items, width, indent = 0) {
     const rows = [];
     let row = [];
     let used = 0;
@@ -39,7 +40,7 @@
         const carried = row.length >= 3 && row[row.length - 1].keep ? [row.pop()] : [];
         rows.push(row.map((x) => x.el));
         row = carried;
-        used = carried.reduce((n, x) => n + x.w, 0);
+        used = indent + carried.reduce((n, x) => n + x.w, 0);
       }
       row.push(it);
       used += it.w;
@@ -200,7 +201,9 @@
         const row = e.closest('.graph-row').getBoundingClientRect();
         const node = graph.nodes.find((n) => n.id === id);
         const spread = node && ((node.type === G.SPLIT && side === 'out') || (node.type === G.MIX && side === 'in'));
-        const y = spread ? r.top + ((branch + 0.5) / G.branchCount(node)) * r.height : r.top + r.height / 2;
+        const card = id.startsWith('end@') || id.startsWith('open~');
+        const y = spread ? r.top + ((branch + 0.5) / G.branchCount(node)) * r.height
+          : card ? r.top + Math.min(MID_Y, r.height / 2) : r.top + r.height / 2;
         return { x: (side === 'out' ? r.right : r.left) - box.left, y: y - box.top, rowBottom: row.bottom - box.top };
       };
       svg.replaceChildren();
@@ -408,7 +411,10 @@
             .map((c, k) => ({ el: c, w: COL_W, keep: view.columns[k].some((id) => id.startsWith('end@')) })),
           ...(view.chain.outs.length ? [{ el: column(view.chain.outs), w: IO_W }] : []),
         ];
-        return chunkRows(items, width).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : '') }, ...r));
+        // Wrapped rows start under the first block, not under the INs: every row shares one grid of columns.
+        const indent = view.lead.length ? IO_W : 0;
+        return chunkRows(items, width, indent).map((r, j) => el('div', { class: 'graph-row' + (i > 0 && j === 0 ? ' lane-start' : ''),
+          style: j > 0 && indent ? `padding-left:${indent}px` : '' }, ...r));
       });
       svg = document.createElementNS(SVG, 'svg');
       svg.setAttribute('class', 'cables');
