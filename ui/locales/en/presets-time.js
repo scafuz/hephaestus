@@ -1,4 +1,4 @@
-/* English names of the factory presets: hep.delay, hep.reverb, hep.synth. */
+/* English names of the factory presets: hep.delay, hep.reverb, hep.synth, hep.vocoder. */
 (function (root) {
   'use strict';
   const messages = {
@@ -82,6 +82,18 @@
         'envelope-funk': 'Envelope Funk',
         'auto-filter': 'Auto-Filter',
         'layered-lead': 'Layered Lead',
+      },
+      'hep.vocoder': {
+        'classic-robot': 'Classic Robot',
+        'crisp-speech': 'Crisp Speech',
+        'vintage-8': 'Vintage 8 Bands',
+        'choir': 'Choir',
+        'deep-voice': 'Deep Voice',
+        'chipmunk': 'High Voice',
+        'whisper': 'Whisper',
+        'slow-pad': 'Slow Pad',
+        'blend-talk': 'Blend Talk',
+        'wide-stereo': 'Wide Stereo',
       },
     },
   };

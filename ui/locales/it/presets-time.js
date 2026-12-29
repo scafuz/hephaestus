@@ -1,4 +1,4 @@
-/* Italian names of the factory presets: hep.delay, hep.reverb, hep.synth. */
+/* Italian names of the factory presets: hep.delay, hep.reverb, hep.synth, hep.vocoder. */
 (function (root) {
   'use strict';
   const messages = {
@@ -82,6 +82,18 @@
         'envelope-funk': 'Funk a inviluppo',
         'auto-filter': 'Filtro automatico',
         'layered-lead': 'Lead stratificato',
+      },
+      'hep.vocoder': {
+        'classic-robot': 'Robot classico',
+        'crisp-speech': 'Parlato nitido',
+        'vintage-8': 'Vintage 8 bande',
+        'choir': 'Coro',
+        'deep-voice': 'Voce profonda',
+        'chipmunk': 'Voce acuta',
+        'whisper': 'Sussurro',
+        'slow-pad': 'Pad lento',
+        'blend-talk': 'Voce miscelata',
+        'wide-stereo': 'Stereo largo',
       },
     },
   };

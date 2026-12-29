@@ -1,5 +1,5 @@
 /*
- * Factory presets: hep.delay, hep.reverb, hep.synth. Each preset lists only
+ * Factory presets: hep.delay, hep.reverb, hep.synth, hep.vocoder. Each preset lists only
  * what differs from the block's defaults; enums by the engine's English label,
  * bools true/false.
  * Names: ui/locales/<lang>/presets-time.js.
@@ -100,6 +100,20 @@
     { id: 'envelope-funk', params: { source: 'Guitar', direct: 100, square: 30, cutoff: 500, resonance: 60, filter_env: 80, filter_decay: 220, velocity: 80, ensemble: 0, dynamics: 70, level: 0 } },
     { id: 'auto-filter', params: { source: 'Guitar', direct: 100, cutoff: 800, resonance: 50, filter_env: 0, wobble: 50, lfo_rate: 2, ensemble: 20, dynamics: 70, level: 1 } },
     { id: 'layered-lead', params: { source: 'Both', wave1: 'Saw', wave2: 'Square', direct: 70, cutoff: 2200, resonance: 20, filter_env: 35, vibrato: 10, ensemble: 25, level: -3 } },
+  ];
+
+  // Carrier on input 1 (guitar or synth), voice on input 2.
+  P['hep.vocoder'] = [
+    { id: 'classic-robot', params: { bands: '16', attack: 3, release: 40, noise: 10, sibilance: 30, width: 40 } },
+    { id: 'crisp-speech', params: { bands: '32', attack: 2, release: 35, noise: 15, sibilance: 55, width: 50 } },
+    { id: 'vintage-8', params: { bands: '8', attack: 8, release: 90, noise: 5, sibilance: 20, width: 30, level: 2 } },
+    { id: 'choir', params: { bands: '24', attack: 15, release: 220, noise: 5, sibilance: 15, width: 90, level: 1 } },
+    { id: 'deep-voice', params: { bands: '24', formant: -5, attack: 6, release: 80, noise: 8, sibilance: 25, width: 50 } },
+    { id: 'chipmunk', params: { bands: '24', formant: 6, attack: 3, release: 50, noise: 10, sibilance: 40, width: 50 } },
+    { id: 'whisper', params: { bands: '32', attack: 2, release: 60, noise: 80, sibilance: 70, width: 60, level: 3 } },
+    { id: 'slow-pad', params: { bands: '16', attack: 60, release: 450, noise: 0, sibilance: 10, width: 100 } },
+    { id: 'blend-talk', params: { bands: '16', attack: 4, release: 60, noise: 10, sibilance: 30, width: 50, mix: 60 } },
+    { id: 'wide-stereo', params: { bands: '24', attack: 5, release: 70, noise: 10, sibilance: 35, width: 100 } },
   ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = P;
